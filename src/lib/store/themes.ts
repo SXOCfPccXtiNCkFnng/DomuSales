@@ -82,9 +82,11 @@ const plain = (s: string) =>
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
-/** Temas da loja, do mais forte para o mais fraco (sempre termina em "achados"). */
+/** Temas da loja, do mais forte para o mais fraco (sempre termina em "achados").
+ * A descrição da pessoa (hint) pesa mais que o nome e os produtos. */
 export function detectThemes(input: { name?: string; hint?: string; products: { title: string; category?: string }[] }): ThemeId[] {
-  const text = plain([input.name, input.hint, input.hint, ...input.products.map((p) => `${p.title} ${p.category ?? ''}`)].filter(Boolean).join(' | '));
+  const hint = input.hint?.trim() ? `${input.hint} ${input.hint} ${input.hint}` : '';
+  const text = plain([hint, input.name, ...input.products.map((p) => `${p.title} ${p.category ?? ''}`)].filter(Boolean).join(' | '));
   const scores = THEMES.filter((t) => t.id !== 'achados')
     .map((t) => ({ id: t.id, score: t.words.reduce((s, w) => s + (text.split(w).length - 1), 0) }))
     .filter((t) => t.score > 0)

@@ -335,17 +335,19 @@ export default function StoreView({
       {/* Destaques */}
       {highlights.length > 0 && (
         <div className="border-b border-slate-200 bg-white">
-          <ul className={`mx-auto grid max-w-6xl gap-6 px-5 py-8 sm:px-8 ${highlights.length === 3 ? 'sm:grid-cols-3' : highlights.length === 2 ? 'sm:grid-cols-2' : ''}`}>
+          <ul className={`mx-auto grid max-w-6xl gap-4 px-5 py-10 sm:gap-5 sm:px-8 sm:py-12 ${highlights.length === 3 ? 'sm:grid-cols-3' : highlights.length === 2 ? 'sm:grid-cols-2' : ''}`}>
             {highlights.map((h, i) => {
               const Icon = HIGHLIGHT_ICONS[i % HIGHLIGHT_ICONS.length];
               return (
-                <li key={h.title} className="flex gap-3.5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: c }}>
-                    <Icon className="h-[18px] w-[18px]" aria-hidden />
+                <li key={h.title} className="flex gap-4 rounded-xl bg-slate-50/80 p-5 sm:flex-col sm:gap-4 sm:p-6">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white sm:h-14 sm:w-14" style={{ background: c }}>
+                    <Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden />
                   </span>
-                  <div>
-                    <p className="store-head !tracking-normal text-domu-navy" style={{ fontSize: "calc(16px * var(--store-head-scale, 1))" }}>{h.title}</p>
-                    {h.text && <p className="mt-0.5 text-sm leading-relaxed text-slate-600">{h.text}</p>}
+                  <div className="min-w-0">
+                    <p className="store-head !tracking-normal text-domu-navy" style={{ fontSize: 'calc(1.15rem * var(--store-head-scale, 1))' }}>
+                      {h.title}
+                    </p>
+                    {h.text && <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{h.text}</p>}
                   </div>
                 </li>
               );

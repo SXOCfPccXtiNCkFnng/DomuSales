@@ -16,7 +16,7 @@ export const MAX_PRODUCTS = 100;
 export const HEADLINE_MAX = 80;
 export const ABOUT_MAX = 480;
 export const HIGHLIGHT_TITLE_MAX = 40;
-export const HIGHLIGHT_TEXT_MAX = 110;
+export const HIGHLIGHT_TEXT_MAX = 140;
 export const HIGHLIGHTS_MAX = 3;
 /** Foto enviada pela pessoa: já reduzida no navegador (até 1920 px de largura). */
 export const UPLOAD_MAX_BYTES = 3 * 1024 * 1024;

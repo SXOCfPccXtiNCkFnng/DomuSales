@@ -44,7 +44,7 @@ async function guard(kind: keyof typeof LIMITS): Promise<{ ok: true; accountId: 
 function toBrief(input: StoreBrief): StoreBrief {
   return {
     name: String(input?.name ?? '').slice(0, 60),
-    hint: String(input?.hint ?? '').slice(0, 240),
+    hint: String(input?.hint ?? '').slice(0, 400),
     color: /^#[0-9a-fA-F]{6}$/.test(String(input?.color)) ? input.color : '#0560F0',
     products: (Array.isArray(input?.products) ? input.products : []).slice(0, 30).map((p) => ({
       title: String(p?.title ?? '').slice(0, 160),

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ImageOff, Loader2, PenLine, RefreshCw, Upload, Wand2 } from 'lucide-react';
 import { createStoreImageAction, writeStoreTextsAction } from '@/lib/store/ai-actions';
 import { prepareAndUpload } from '@/lib/store/image-client';
@@ -14,9 +14,18 @@ import {
   type Highlight,
   type StoreErrors,
 } from '@/lib/store/rules';
-import type { StoreBrief } from '@/lib/ai/store-ai';
+import { HINT_MAX, type StoreBrief } from '@/lib/ai/store-ai';
 import { HERO_STYLES, STORE_FONTS, type HeroStyle, type StoreFont } from '@/lib/store/look';
 import { fontSet } from '@/components/store/fonts';
+
+/** Frases que vão rodando enquanto a imagem demora (pode levar até ~1 min). */
+const IMAGE_STEPS = [
+  'Lendo o nome e o assunto da sua loja…',
+  'Montando a cena da imagem…',
+  'Gerando a foto com a IA…',
+  'Ajustando luz e enquadramento…',
+  'Quase pronto, ainda um instante…',
+];
 
 const input =
   'h-11 w-full rounded-md bg-white px-3 text-[15px] text-domu-ink outline-none ring-1 ring-slate-300 transition placeholder:text-slate-400 focus:ring-2 focus:ring-domu-blue aria-[invalid=true]:ring-red-400';
@@ -53,6 +62,7 @@ export default function StoreLookStep({
 }) {
   const [mode, setMode] = useState<Mode>(look.heroImage ? (look.heroImage.startsWith('/fundos/') || look.heroImage.startsWith('data:') ? 'ia' : 'upload') : 'ia');
   const [imgBusy, setImgBusy] = useState(false);
+  const [imgStep, setImgStep] = useState(0);
   const [txtBusy, setTxtBusy] = useState(false);
   const [imgNote, setImgNote] = useState<string | null>(null);
   const [imgError, setImgError] = useState<string | null>(null);
@@ -60,9 +70,20 @@ export default function StoreLookStep({
   const [txtError, setTxtError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
+  // Enquanto a imagem gera, troca a frase a cada ~4s para não parecer travado.
+  useEffect(() => {
+    if (!imgBusy) {
+      setImgStep(0);
+      return;
+    }
+    const t = window.setInterval(() => setImgStep((i) => Math.min(i + 1, IMAGE_STEPS.length - 1)), 4000);
+    return () => window.clearInterval(t);
+  }, [imgBusy]);
+
   const makeImage = async () => {
     setImgBusy(true);
     setImgError(null);
+    setImgNote(null);
     const r = await createStoreImageAction({ ...brief, hint: look.hint }, look.heroImage || undefined);
     setImgBusy(false);
     if (!r.ok) return setImgError(r.message);
@@ -103,7 +124,9 @@ export default function StoreLookStep({
     set('highlights', padHighlights(r.texts.highlights));
     setTxtNote(
       r.source === 'ia'
-        ? 'Textos escritos pela IA com base no nome e nos produtos. Revise e ajuste do seu jeito.'
+        ? look.hint.trim()
+          ? 'Textos escritos com base no que você contou sobre a loja. Revise e ajuste do seu jeito.'
+          : 'Textos escritos com base no nome e nos produtos. Se quiser um tom mais certo, preencha “Sobre o que é a sua loja?” e peça de novo.'
         : status.ai
           ? 'A IA não respondeu agora, então usamos um modelo pronto. Revise e ajuste do seu jeito.'
           : 'Modo demonstração: sem a chave da IA, usamos um modelo pronto para o tema da sua loja. Revise e ajuste do seu jeito.',
@@ -123,19 +146,26 @@ export default function StoreLookStep({
         <p className="mt-1 text-sm text-slate-500">A IA usa o nome da loja e os produtos que você escolheu, para tudo combinar. Você pode mudar o que quiser.</p>
       </div>
 
-      {/* Sobre a loja (guia a IA) */}
+      {/* Assunto da loja (guia a IA — prioridade nos textos e na imagem) */}
       <div className="grid gap-1.5">
-        <label htmlFor="look-hint" className="text-sm font-medium text-slate-700">
-          Conte em poucas palavras como é a sua loja <span className="font-normal text-slate-400">(opcional, ajuda a IA)</span>
-        </label>
-        <input
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor="look-hint" className="text-sm font-medium text-slate-700">
+            Sobre o que é a sua loja? <span className="font-normal text-slate-400">(a IA usa isso nos textos e na imagem)</span>
+          </label>
+          <span className="text-xs tabular-nums text-slate-400">
+            {look.hint.length}/{HINT_MAX}
+          </span>
+        </div>
+        <textarea
           id="look-hint"
           value={look.hint}
-          maxLength={240}
+          maxLength={HINT_MAX}
+          rows={3}
           onChange={(e) => set('hint', e.target.value)}
-          placeholder="Ex.: maquiagem e skincare para o dia a dia, com um clima leve e feminino"
-          className={input}
+          placeholder="Ex.: doces caseiros para festa, com clima aconchegante e feito em casa. Ou: maquiagem leve para o dia a dia."
+          className={`${input} h-auto resize-none py-2.5 leading-relaxed`}
         />
+        <p className="text-[13px] text-slate-500">Quanto mais claro o assunto, melhor a IA escreve. Ela não precisa citar Shopee nem outras lojas.</p>
       </div>
 
       {/* Cor */}
@@ -251,19 +281,44 @@ export default function StoreLookStep({
 
         {mode !== 'none' && (
           <div className="grid gap-3 rounded-lg bg-slate-50 p-4">
-            {look.heroImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={look.heroImage} alt="Imagem de fundo escolhida" className="aspect-[16/7] w-full rounded-md object-cover" />
-            ) : (
-              <div className="flex aspect-[16/7] w-full items-center justify-center rounded-md bg-white text-sm text-slate-400 ring-1 ring-dashed ring-slate-300">
-                {mode === 'ia' ? 'A imagem criada aparece aqui' : 'A foto enviada aparece aqui'}
-              </div>
-            )}
+            <div className="relative overflow-hidden rounded-md">
+              {look.heroImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={look.heroImage}
+                  alt="Imagem de fundo escolhida"
+                  className={`aspect-[16/7] w-full object-cover transition ${imgBusy ? 'scale-[1.02] opacity-40' : ''}`}
+                />
+              ) : (
+                <div className="flex aspect-[16/7] w-full items-center justify-center bg-white text-sm text-slate-400 ring-1 ring-dashed ring-slate-300">
+                  {mode === 'ia' ? 'A imagem criada aparece aqui' : 'A foto enviada aparece aqui'}
+                </div>
+              )}
+              {imgBusy && (
+                <div
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0B0C10]/55 px-6 text-center backdrop-blur-[2px]"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <Loader2 className="h-8 w-8 animate-spin text-white" aria-hidden />
+                  <div>
+                    <p className="font-display text-base font-bold text-white">{mode === 'ia' ? 'Criando a imagem…' : 'Enviando a foto…'}</p>
+                    <p className="mt-1.5 max-w-sm text-sm text-white/85">{IMAGE_STEPS[imgStep]}</p>
+                    {mode === 'ia' && <p className="mt-3 text-xs text-white/65">Isso pode levar até cerca de 1 minuto. Pode deixar esta aba aberta.</p>}
+                  </div>
+                  <div className="mt-1 flex gap-1.5" aria-hidden>
+                    {IMAGE_STEPS.map((_, i) => (
+                      <span key={i} className={`h-1 w-6 rounded-sm transition ${i <= imgStep ? 'bg-white' : 'bg-white/30'}`} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               {mode === 'ia' ? (
                 <button type="button" onClick={makeImage} disabled={imgBusy || !brief.name.trim()} className="btn-dark h-11 min-h-0 disabled:opacity-60">
                   {imgBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : look.heroImage ? <RefreshCw className="h-4 w-4" aria-hidden /> : <Wand2 className="h-4 w-4" aria-hidden />}
-                  {imgBusy ? 'Criando a imagem…' : look.heroImage ? 'Criar outra' : 'Criar imagem com IA'}
+                  {imgBusy ? 'Criando…' : look.heroImage ? 'Criar outra' : 'Criar imagem com IA'}
                 </button>
               ) : (
                 <>
@@ -277,7 +332,7 @@ export default function StoreLookStep({
               )}
             </div>
             {imgError && <p className="text-[13px] text-red-600" role="alert">{imgError}</p>}
-            {!imgError && imgNote && <p className="text-[13px] text-slate-600">{imgNote}</p>}
+            {!imgError && !imgBusy && imgNote && <p className="text-[13px] text-slate-600">{imgNote}</p>}
             {errors.heroImage && <p className="text-[13px] text-red-600">{errors.heroImage}</p>}
           </div>
         )}
@@ -299,7 +354,7 @@ export default function StoreLookStep({
         {!txtError && txtNote && <p className="rounded-md bg-domu-blue-soft/60 px-3.5 py-2.5 text-[13px] text-domu-navy">{txtNote}</p>}
 
         <TextField id="look-headline" label="Frase do topo" value={look.headline} max={HEADLINE_MAX} error={errors.headline} placeholder="Ex.: Os achados que eu uso e indico de verdade" onChange={(v) => set('headline', v)} />
-        <TextField id="look-tagline" label="Frase de apoio" value={look.tagline} max={TAGLINE_MAX} error={errors.tagline} placeholder="Ex.: Beleza e casa, das lojas que você já conhece." onChange={(v) => set('tagline', v)} />
+        <TextField id="look-tagline" label="Frase de apoio" value={look.tagline} max={TAGLINE_MAX} error={errors.tagline} placeholder="Ex.: Beleza e cuidados para o dia a dia, escolhidos com carinho." onChange={(v) => set('tagline', v)} />
         <TextField
           id="look-about"
           label="Sobre a loja"
@@ -311,28 +366,56 @@ export default function StoreLookStep({
           onChange={(v) => set('about', v)}
         />
 
-        <div className="grid gap-2">
-          <p className="text-sm font-medium text-slate-700">Destaques <span className="font-normal text-slate-400">(até 3, aparecem logo abaixo do topo)</span></p>
-          <div className="grid gap-3 lg:grid-cols-3">
+        <div className="grid gap-3">
+          <div>
+            <p className="text-sm font-medium text-slate-700">Destaques</p>
+            <p className="text-xs text-slate-500">Até 3. Aparecem logo abaixo do topo da loja, em destaque.</p>
+          </div>
+          <div className="grid gap-4">
             {padHighlights(look.highlights).map((h, i) => (
-              <div key={i} className="grid gap-2 rounded-md bg-slate-50 p-3">
-                <input
-                  value={h.title}
-                  maxLength={HIGHLIGHT_TITLE_MAX}
-                  onChange={(e) => setHighlight(i, 'title', e.target.value)}
-                  placeholder={['Ex.: Compra segura', 'Ex.: Escolhidos a dedo', 'Ex.: Pronta entrega'][i]}
-                  aria-label={`Título do destaque ${i + 1}`}
-                  className={`${input} h-10 text-sm font-semibold`}
-                />
-                <textarea
-                  value={h.text}
-                  maxLength={HIGHLIGHT_TEXT_MAX}
-                  onChange={(e) => setHighlight(i, 'text', e.target.value)}
-                  rows={2}
-                  placeholder="Uma frase curta"
-                  aria-label={`Texto do destaque ${i + 1}`}
-                  className={`${input} h-auto resize-none py-2 text-sm`}
-                />
+              <div key={i} className="grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-[auto_1fr] sm:gap-4 sm:p-5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-sm font-bold text-domu-navy ring-1 ring-slate-200" aria-hidden>
+                  {i + 1}
+                </span>
+                <div className="grid min-w-0 gap-3">
+                  <div className="grid gap-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <label htmlFor={`hl-title-${i}`} className="text-[13px] font-medium text-slate-600">
+                        Título
+                      </label>
+                      <span className="text-xs tabular-nums text-slate-400">
+                        {h.title.length}/{HIGHLIGHT_TITLE_MAX}
+                      </span>
+                    </div>
+                    <input
+                      id={`hl-title-${i}`}
+                      value={h.title}
+                      maxLength={HIGHLIGHT_TITLE_MAX}
+                      onChange={(e) => setHighlight(i, 'title', e.target.value)}
+                      placeholder={['Ex.: Escolhidos a dedo', 'Ex.: Pronta entrega', 'Ex.: Do meu jeito'][i]}
+                      className={`${input} font-semibold`}
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <label htmlFor={`hl-text-${i}`} className="text-[13px] font-medium text-slate-600">
+                        Texto
+                      </label>
+                      <span className="text-xs tabular-nums text-slate-400">
+                        {h.text.length}/{HIGHLIGHT_TEXT_MAX}
+                      </span>
+                    </div>
+                    <textarea
+                      id={`hl-text-${i}`}
+                      value={h.text}
+                      maxLength={HIGHLIGHT_TEXT_MAX}
+                      onChange={(e) => setHighlight(i, 'text', e.target.value)}
+                      rows={3}
+                      placeholder="Uma frase que explica o destaque para quem visita a loja"
+                      className={`${input} h-auto min-h-[5.5rem] resize-y py-2.5 text-[15px] leading-relaxed`}
+                    />
+                  </div>
+                </div>
               </div>
             ))}
           </div>
