@@ -1,0 +1,122 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-domu-paper text-domu-ink antialiased;
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[1400px] px-5 sm:px-8 lg:px-12;
+  }
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition duration-200 active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-domu-blue;
+  }
+  .btn-primary {
+    @apply btn bg-domu-blue text-white hover:-translate-y-px hover:bg-domu-blue-dark hover:shadow-lift;
+  }
+  .btn-dark {
+    @apply btn bg-domu-navy text-white hover:-translate-y-px hover:bg-domu-navy-2 hover:shadow-lift;
+  }
+  .btn-ghost {
+    @apply btn border border-slate-200 bg-white text-domu-ink hover:-translate-y-px hover:border-slate-300 hover:shadow-card;
+  }
+  .card {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card;
+  }
+  /* Blocos do painel: fundo branco sobre o cinza, sem borda (só uma sombra quase invisível). */
+  .panel {
+    @apply rounded-lg bg-white shadow-[0_1px_2px_rgb(15_23_42/0.06)];
+  }
+  .panel-link {
+    @apply panel transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_-12px_rgb(15_23_42/0.25)];
+  }
+  /* Fontes da loja (variáveis definidas em components/store/fonts.ts) */
+  .store-head {
+    font-family: var(--store-head, var(--font-display));
+    font-weight: var(--store-head-weight, 800);
+    letter-spacing: var(--store-head-tracking, -0.035em);
+  }
+  .store-accent {
+    font-family: var(--store-accent, var(--font-serif));
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+  .card-link {
+    @apply card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[.14em] text-domu-blue;
+  }
+  .link-draw {
+    @apply bg-[length:0%_1.5px] bg-left-bottom bg-no-repeat transition-[background-size] duration-300 hover:bg-[length:100%_1.5px];
+    background-image: linear-gradient(currentColor, currentColor);
+  }
+}
+
+/*
+ * Tema escuro da página inicial (classe .dark no <html>, botão no menu).
+ * Troca as cores claras dentro de .landing; o que tem a classe .theme-keep (telas de
+ * celular, logos, cartões sobre fotos) continua claro.
+ */
+.dark { color-scheme: dark; }
+.dark body:has(.landing),
+.dark .landing { background-color: #07080b; color: #e5e7eb; }
+.dark .landing .bg-white:where(:not(.theme-keep, .theme-keep *)) { background-color: #111318; }
+.dark .landing :is(.bg-white\/85, .bg-white\/90, .bg-white\/95):where(:not(.theme-keep, .theme-keep *)) { background-color: rgb(17 19 24 / .9); }
+.dark .landing .bg-domu-paper:where(:not(.theme-keep, .theme-keep *)) { background-color: #1a1c22; }
+.dark .landing :is(.text-domu-navy, .text-domu-ink):where(:not(.theme-keep, .theme-keep *)) { color: #f4f5f7; }
+.dark .landing :is(.text-slate-700, .text-slate-800, .text-slate-900):where(:not(.theme-keep, .theme-keep *)) { color: #d4d7dd; }
+.dark .landing .text-slate-600:where(:not(.theme-keep, .theme-keep *)) { color: #a3a8b3; }
+.dark .landing .text-slate-500:where(:not(.theme-keep, .theme-keep *)) { color: #8b909b; }
+.dark .landing .text-slate-400:where(:not(.theme-keep, .theme-keep *)) { color: #6b7080; }
+.dark .landing .text-emerald-700:where(:not(.theme-keep, .theme-keep *)) { color: #34d399; }
+.dark .landing :is(.border-slate-100, .border-slate-200, .border-slate-200\/80, .divide-slate-200 > *):where(:not(.theme-keep, .theme-keep *)) { border-color: rgb(255 255 255 / .08); }
+.dark .landing :is(.bg-slate-100, .bg-slate-200):where(:not(.theme-keep, .theme-keep *)) { background-color: rgb(255 255 255 / .08); }
+.dark .landing :is(.ring-slate-200, .ring-slate-900\/5, .ring-slate-900\/\[\.06\]):where(:not(.theme-keep, .theme-keep *)) { --tw-ring-color: rgb(255 255 255 / .08); }
+.dark .landing .shadow-card:where(:not(.theme-keep, .theme-keep *)) { box-shadow: 0 0 0 1px rgb(255 255 255 / .06); }
+.dark .landing .bg-domu-navy:where(:not(section, .theme-keep, .theme-keep *)) { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .09); }
+.dark .landing .text-domu-blue:where(:not(.theme-keep, .theme-keep *)) { color: #5b9bff; }
+.dark .landing .text-domu-blue\/80:where(:not(.theme-keep, .theme-keep *)) { color: rgb(91 155 255 / .85); }
+.dark .landing .bg-domu-blue\/50:where(:not(.theme-keep, .theme-keep *)) { background-color: rgb(91 155 255 / .5); }
+.dark .landing .btn-dark:where(:not(.theme-keep, .theme-keep *)) { background-color: #fff; color: #0b0c10; }
+
+/* Faixa de logos: anda sozinha e para quando o mouse passa por cima. */
+.marquee {
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.marquee-track {
+  animation: marquee var(--marquee-time, 60s) linear infinite;
+}
+.marquee-track[data-reverse] {
+  animation-direction: reverse;
+}
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* A faixa de logos anda sempre (devagar), mesmo com as animações do sistema desligadas. */
+  .marquee-track { animation-duration: 90s !important; animation-iteration-count: infinite !important; }
+
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

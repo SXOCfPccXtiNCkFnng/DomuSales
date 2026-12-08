@@ -1,0 +1,165 @@
+import { CheckCircle2, CircleAlert, Info, XCircle } from 'lucide-react';
+import { PageHeader, PanelTitle } from '@/components/painel/ui';
+import { ActionButton } from '@/components/interno/ActionButton';
+import { cleanExpiredSessionsAction } from '@/lib/interno/actions';
+import { requireAdmin } from '@/lib/interno/guard';
+import { countOf, int } from '@/lib/interno/queries';
+
+type Status = 'ok' | 'warn' | 'fail' | 'info';
+type Check = { label: string; status: Status; detail: string };
+
+const ICON = {
+  ok: <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden />,
+  warn: <CircleAlert className="h-5 w-5 shrink-0 text-amber-500" aria-hidden />,
+  fail: <XCircle className="h-5 w-5 shrink-0 text-red-600" aria-hidden />,
+  info: <Info className="h-5 w-5 shrink-0 text-slate-400" aria-hidden />,
+};
+const WORD: Record<Status, string> = {
+  ok: 'Certo',
+  warn: 'Atenção',
+  fail: 'Com problema',
+  info: 'Para depois',
+};
+
+const has = (name: string) => Boolean(process.env[name]?.trim());
+
+export default async function InternoSaude() {
+  const { db } = await requireAdmin();
+  const started = Date.now();
+  const ping = await db.from('accounts').select('id', { count: 'exact', head: true });
+  const latency = Date.now() - started;
+
+  // Cada migração deixa algo que dá para conferir sem mexer em nada.
+  const probes: [string, PromiseLike<{ error: unknown }>][] = [
+    ['0001 e 0002 (contas, lojas e login)', db.from('sessions').select('token_hash', { head: true, count: 'exact' })],
+    ['0003 (WhatsApp da loja)', db.from('stores').select('whatsapp').limit(1)],
+    ['0004 (página da loja)', db.from('stores').select('hero_style, font, highlights').limit(1)],
+    ['0005 (configurações da conta)', db.from('accounts').select('preferences, phone').limit(1)],
+    [
+      '0006 (visitas e números do painel)',
+      db.rpc('store_stats', {
+        p_account: '00000000-0000-0000-0000-000000000000',
+        p_days: 1,
+      }),
+    ],
+    ['0007 (painel interno)', db.rpc('interno_daily', { p_days: 1 })],
+  ];
+  const results = await Promise.all(probes.map(([, p]) => p));
+  const migrations: Check[] = probes.map(([label], i) => ({
+    label: `Migração ${label}`,
+    status: results[i].error ? 'fail' : 'ok',
+    detail: results[i].error ? 'Ainda não rodou. Rode o arquivo no SQL Editor do Supabase.' : 'Aplicada.',
+  }));
+
+  const bucket = await db.storage.getBucket('lojas');
+  const now = new Date().toISOString();
+  const [expired, active, locked] = await Promise.all([
+    countOf(db.from('sessions').select('*', { count: 'exact', head: true }).lt('expires_at', now)),
+    countOf(db.from('sessions').select('*', { count: 'exact', head: true }).gte('expires_at', now)),
+    countOf(db.from('accounts').select('*', { count: 'exact', head: true }).gt('locked_until', now)),
+  ]);
+
+  const checks: Check[] = [
+    {
+      label: 'Banco de dados',
+      status: ping.error ? 'fail' : latency > 1500 ? 'warn' : 'ok',
+      detail: ping.error ? `Não respondeu: ${ping.error.message}` : `Respondeu em ${latency} ms.`,
+    },
+    ...migrations,
+    {
+      label: 'Fotos das lojas (Storage)',
+      status: bucket.error ? 'fail' : bucket.data?.public ? 'ok' : 'warn',
+      detail: bucket.error
+        ? 'O bucket "lojas" não existe. Ele é criado pela migração 0004.'
+        : bucket.data?.public
+          ? 'Bucket "lojas" pronto e público.'
+          : 'O bucket "lojas" existe, mas não está público: as fotos não vão aparecer na loja.',
+    },
+    {
+      label: 'Endereço do site',
+      status: has('NEXT_PUBLIC_APP_URL') ? 'ok' : 'warn',
+      detail: has('NEXT_PUBLIC_APP_URL') ? process.env.NEXT_PUBLIC_APP_URL! : 'NEXT_PUBLIC_APP_URL vazio: links e Google usam sales.domutech.digital.',
+    },
+    {
+      label: 'IA (Gemini)',
+      status: has('GEMINI_API_KEY') ? 'ok' : 'warn',
+      detail: has('GEMINI_API_KEY') ? 'Chave configurada: textos e imagens da loja saem da IA.' : 'Sem GEMINI_API_KEY: a criação de loja usa textos prontos e fotos da biblioteca.',
+    },
+    {
+      label: 'Serviço de e-mail',
+      status: 'info',
+      detail: 'Ainda não existe. Sem ele não há recuperar senha nem confirmação de e-mail.',
+    },
+    {
+      label: 'Shopee Afiliados',
+      status: 'info',
+      detail: has('SHOPEE_AFFILIATE_APP_ID') ? 'Chaves no .env, mas a integração ainda não foi feita.' : 'Integração ainda não feita (depende da aprovação da Shopee).',
+    },
+    {
+      label: 'PainelDomu (atendente e disparos)',
+      status: 'info',
+      detail: has('DOMU_PANEL_URL') ? 'Endereço no .env, mas a ligação ainda não foi feita.' : 'Ligação com o PainelDomu ainda não feita.',
+    },
+    {
+      label: 'Cobrança da assinatura',
+      status: 'info',
+      detail: 'Ainda não existe. Os planos são trocados à mão em Contas.',
+    },
+  ];
+  const fails = checks.filter((c) => c.status === 'fail').length;
+  const warns = checks.filter((c) => c.status === 'warn').length;
+
+  return (
+    <>
+      <PageHeader
+        title="Saúde do sistema"
+        subtitle={
+          fails
+            ? `${fails} ${fails === 1 ? 'item com problema' : 'itens com problema'}.`
+            : warns
+              ? `Tudo funcionando, ${warns} ${warns === 1 ? 'ponto' : 'pontos'} de atenção.`
+              : 'Tudo funcionando.'
+        }
+      />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="panel">
+          <ul className="divide-y divide-slate-100">
+            {checks.map((c) => (
+              <li key={c.label} className="flex gap-3 px-5 py-4">
+                {ICON[c.status]}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-semibold text-domu-navy">{c.label}</p>
+                    <span className="text-xs font-semibold text-slate-500">{WORD[c.status]}</span>
+                  </div>
+                  <p className="mt-0.5 break-words text-sm text-slate-600">{c.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="panel h-fit p-5">
+          <PanelTitle title="Sessões" hint="Aparelhos conectados em todas as contas." />
+          <dl className="mt-4 grid gap-2 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-slate-600">Conectados agora</dt>
+              <dd className="font-semibold tabular-nums text-domu-navy">{int(active)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-600">Sessões vencidas guardadas</dt>
+              <dd className="font-semibold tabular-nums text-domu-navy">{int(expired)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-600">Contas travadas por senha</dt>
+              <dd className="font-semibold tabular-nums text-domu-navy">{int(locked)}</dd>
+            </div>
+          </dl>
+          <div className="mt-4">
+            <ActionButton action={cleanExpiredSessionsAction} label="Apagar sessões vencidas" />
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}

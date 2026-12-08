@@ -1,0 +1,188 @@
+# Domu Sales: contexto do projeto
+
+Produto da Domu Tech, em `sales.domutech.digital` (mesmo padrão de `painel.domutech.digital` e
+`pulse.domutech.digital`). Loja de vitrine para **afiliados** e pequenos vendedores: a pessoa cola
+links de afiliado, a Domu Sales monta e hospeda a loja, mostra cliques e vendas de todos os canais
+num painel só, dá **Dicas da IA** semanais e tem **atendente de IA no WhatsApp**. Inspiração de
+mercado: seellfy.com (construtor de loja de afiliado).
+
+## Decisões já tomadas
+
+- **Projeto separado do PainelDomu** (repo, Supabase e marca próprios). O PainelDomu continua sendo
+  a ferramenta de disparo e atendimento no WhatsApp. **Não copiar o motor de WhatsApp para cá:** o
+  atendente e os disparos do Domu Sales vão chamar o PainelDomu por uma API interna
+  (`DOMU_PANEL_URL` / `DOMU_PANEL_API_KEY` no `.env.example`).
+- Nome em inglês, fácil de pronunciar: "Sales" (venceu "Seller").
+- Começar validando com afiliados; venda presencial entra no mesmo painel (plano Pro).
+- **Posicionamento (decisão do Alan, dez/2026):** não falar "loja de afiliado" para o cliente. A
+  Domu Sales é uma **loja online "sem precisar ter produto"** (frase principal da página, escolhida pelo Alan; os produtos próprios também entram): produtos das lojas parceiras (Shopee, ML etc.,
+  sem estoque, ganha comissão) e os **produtos que a pessoa tem em mãos** (canal `ESTOQUE_PROPRIO`,
+  `isOwn()` em demo.ts). Por enquanto o pedido dos produtos próprios vai pelo **WhatsApp da loja**
+  (`store.whatsapp`, link wa.me); pagamento online (Pix/cartão) ainda não foi decidido.
+- **Programas de afiliados:** todos ficam numa lista única em `src/lib/channels.ts` (20 programas:
+  marketplaces, redes, produtos digitais e venda direta, mais PRESENCIAL e OUTRO). Todos
+  funcionam colando o link (`detectChannel` reconhece o programa pelo domínio). Programa novo = uma
+  linha nesse arquivo. A página inicial mostra só os 7 mais conhecidos (`featured`: Shopee, Mercado
+  Livre, Amazon, Magalu, Shein, TikTok Shop e Hotmart), decisão do Alan; os outros seguem funcionando. A coluna `channel` no banco não tem CHECK, de propósito.
+- `sync: 'api'` em channels.ts é só uma expectativa, **ainda não confirmada** programa a programa.
+  Fatos já levantados: a Shopee Affiliate Open API (GraphQL) leva cerca de 5 a 15 dias para aprovar;
+  o Mercado Livre não tem API pública de afiliados (dados do produto vêm da API pública do ML, e o
+  link é colado); a API de produtos da Amazon exige 10 vendas nos últimos 30 dias; a Hotmart tem
+  API de desenvolvedores.
+- Preços na página inicial (**Essencial R$ 49,90 e Pro R$ 99,90 por mês**) são **provisórios**,
+  ainda não validados pelo Alan.
+
+## Estado atual (dezembro de 2026)
+
+- Telas prontas com **dados de exemplo** (`src/lib/demo.ts`): página inicial, `/entrar` e `/cadastro`
+  (de demonstração), `/painel` (lojas, produtos, programas, vendas, dicas, atendente, configurações),
+  loja pública `/<slug>` (exemplo: `/achadinhos-da-ana`) e o redirecionamento `/r/<id>`.
+- Logos oficiais dos 20 programas em `public/logos` (campo `logo` em channels.ts; nos ícones
+  pequenos e quadrados vale o `badge`, `*-cor.png`, no formato do ícone do app: Shopee, Magalu,
+  TikTok sobre preto e Hotmart com chama branca no laranja). Fotos dos produtos
+  de exemplo em `public/produtos`: fotos livres (Wikimedia Commons/Unsplash, créditos no rodapé), só
+  para a demonstração.
+- Login e cadastro próprios (sem Supabase Auth), em `src/lib/auth`: senha com scrypt, sessão no
+  banco (tabela `sessions`, só o hash do token) e cookie httpOnly `ds_sessao` de 30 dias; senha
+  com 8+ caracteres, letra e número; 5 erros bloqueiam a conta por 15 min; `middleware.ts`
+  protege `/painel`. Sem as variáveis do Supabase no `.env`, tudo roda em **modo demonstração**
+  (qualquer cadastro/login entra no painel de exemplo). Ainda faltam: recuperar senha (precisa
+  de um serviço de e-mail) e confirmação de e-mail. Termos (`/termos`) e privacidade
+  (`/privacidade`) existem como **rascunho** para um advogado revisar (`components/LegalPage.tsx`,
+  e-mail de contato `LEGAL_CONTACT` ainda a confirmar com o Alan).
+- Barra lateral do painel encolhe para só os ícones (botão ao lado do logo ou Ctrl+B). Encolhida,
+  abre por cima do conteúdo ao passar o mouse ou com o Tab do teclado (só CSS, grupo `side`). A escolha fica no cookie `ds_barra` (`lib/painel-ui.ts`), lido no
+  `painel/layout.tsx` para a página já abrir do jeito certo.
+- Painel (dez/2026): ocupa a largura toda (sem `max-w`), fundo `#F3F4F7` e blocos `.panel`
+  (branco, sem borda; pedido do Alan: "menos borda"). Números da demonstração em
+  `src/lib/metrics.ts` (180 dias por canal, semente fixa); gráfico interativo em
+  `components/painel/TrendChart.tsx` (SVG próprio, sem biblioteca). A tela Programas mostra só os
+  7 programas em destaque, com logo e cor de cada um (`ChannelIcon` em brand.tsx).
+- Criação de loja em `/painel/lojas/nova` (4 passos com prévia ao vivo). Regras em
+  `src/lib/store/rules.ts` (endereço de 3 a 40 caracteres, lista de endereços reservados, WhatsApp
+  obrigatório quando há produto próprio, até 100 produtos por loja); salvar em `src/lib/store/actions.ts`.
+  A loja pública `/<slug>` e o `/r/<id>` leem do banco quando ele está ligado (`lib/store/queries.ts`).
+  Na demonstração, a loja criada fica só no navegador (localStorage) e o catálogo "Em alta" é de
+  exemplo (no modo real só entram link colado e produto próprio, até a API da Shopee).
+  Passos: nome e endereço, produtos, **visual e textos** (`StoreLookStep.tsx`), pedidos e publicar.
+  Os produtos vêm antes do visual de propósito: a IA usa o nome e os produtos para criar a imagem
+  e os textos. A página da loja fica em `components/store/StoreView.tsx`, que também serve a prévia
+  "Ver loja inteira": topo com imagem de fundo, frase do topo, destaques (até 3) e "Sobre a loja".
+  A pessoa escolhe o **estilo do topo** (Clássico, Centralizado, Dividido) e a **fonte dos títulos**
+  (Moderna, Elegante, Delicada, Marcante), listas em `lib/store/look.ts` e fontes em
+  `components/store/fonts.ts` (classes `.store-head`/`.store-accent` no globals.css). O rodapé da loja
+  tem marca, links da loja, "Como comprar" e o aviso de comissão.
+  Filtros da vitrine em `lib/store/filters.ts`: com 2+ categorias, filtra por categoria; loja de um
+  nicho só, por faixa de preço; produto próprio junto com parceiro, "Pronta entrega". Cada produto
+  tem categoria opcional na criação, com sugestões do nicho (`subcats` em themes.ts).
+- Editar loja em `/painel/lojas/<slug>/editar` (mesma tela da criação, `StoreWizard` com `initial`;
+  `updateStoreAction` mantém o id dos produtos que ficam, para não perder cliques e vendas). Na
+  demonstração edita a loja de teste do localStorage. Produto colado ou próprio aceita foto (toque na
+  miniatura; `lib/store/image-client.ts` reduz no navegador e envia).
+- Google sem configurar nada (`src/lib/seo.ts`): cada produto tem página própria
+  `/<loja>/p/<id>-<nome>` (redireciona se o nome mudar); título, descrição e canônico automáticos;
+  dados estruturados schema.org (OnlineStore, ItemList, Product com preço, BreadcrumbList);
+  imagem de compartilhamento gerada por loja (`[loja]/opengraph-image.tsx`); `sitemap.xml` com lojas
+  e produtos no ar; `robots.txt` fecha painel, login e `/r/` (que também manda noindex). A loja de
+  exemplo fica fora do Google (`noindex`). A criação mostra como a loja aparece no Google e no WhatsApp.
+- IA da criação de loja (`src/lib/ai/store-ai.ts` e `src/lib/store/ai-actions.ts`): Gemini com
+  `GEMINI_API_KEY` (modelos opcionais em `GEMINI_TEXT_MODEL` e `GEMINI_IMAGE_MODEL`). **Sem a chave**,
+  os textos saem de modelos prontos por tema e a imagem é uma foto da biblioteca `public/fundos`
+  (fotos livres CC0, créditos em `lib/store/themes.ts`, aparecem no rodapé da loja); o tema sai do
+  nome e dos produtos (`detectThemes`). "Enviar foto" reduz a foto no navegador (1920 px, WebP) e
+  guarda no Storage, bucket público `lojas` (pasta da conta); só com o banco ligado. Na demonstração
+  a foto vira data URL e fica no localStorage. Limites diários por conta guardados na memória
+  (30 textos, 12 imagens, 30 envios), provisórios até existir uma tabela de uso.
+- Configurações (`/painel/configuracoes`, `components/painel/SettingsView.tsx`): perfil (nome e
+  WhatsApp de contato da pessoa, para os avisos), trocar e-mail (pede a senha), trocar senha (fecha
+  os outros aparelhos), aparelhos conectados, plano com uso (lojas e produtos), avisos (liga/desliga,
+  salva na hora, coluna `accounts.preferences`), conexões, baixar meus dados (JSON, LGPD) e excluir
+  conta (senha + palavra EXCLUIR; apaga também a pasta no Storage). Regras em `lib/account/rules.ts`,
+  ações em `lib/account/actions.ts`, leitura em `lib/account/queries.ts`. Na demonstração confere
+  tudo e avisa que nada foi gravado. Planos num lugar só: `src/lib/plans.ts` (página inicial e
+  configurações usam o mesmo). Troca de plano e pagamento ainda não existem ("em breve").
+- Modo real do painel (dez/2026): cada página do painel é de servidor e busca em
+  `lib/painel/queries.ts` (sem banco ou sem conta, devolve a demonstração) e passa para a tela
+  'use client'. Ações em `lib/painel/actions.ts`: lançar e apagar venda manual (presencial ou pedido
+  no WhatsApp; só apaga venda sem `external_id`), ligar programa e salvar a tag de afiliado
+  (`affiliate_accounts`), tirar a loja do ar ou colocar de volta e excluir loja (digitando o endereço).
+  Histórico vai serializado (`SerialDay`, `serialize`/`hydrate`/`fillDays` em metrics.ts); as somas
+  são funções SQL (`painel_history`, `product_stats`, `store_stats`). Conta real sem loja vê o
+  `Onboarding`. Na tela Produtos, colar link leva para criar loja ou para editar a loja certa
+  (`?passo=produtos&link=`).
+- Cliques e visitas: `/r/<id>?l=<loja>&o=vitrine|produto|destaque` grava o clique depois da
+  resposta (`after()`, RPC `register_click`), ignorando robôs e pré-carregamento (`lib/track.ts`).
+  Visita da loja: `VisitBeacon` (uma vez por sessão) chama `/api/visita` (RPC `count_store_visit`,
+  tabela `store_visits`).
+- Pedido dos produtos próprios: carrinho no navegador (`components/store/cart.ts`, localStorage
+  `ds_pedido_<loja>`) e `OrderCart.tsx` (botão "Adicionar ao pedido" e barra que manda a lista com o
+  total pelo WhatsApp da loja).
+- Loja fora do ar mostra `StorePaused` (noindex). "Divulgar" em Minhas lojas abre o `ShareKit`
+  (textos prontos para bio, status e legenda). QR code ainda não: instalar `qrcode` foi barrado pela
+  permissão, falta o Alan liberar.
+- Limites do plano (`plans.ts`, travados no servidor por `planLimitError` em store/actions.ts):
+  Essencial 1 loja e 100 produtos, Pro 3 lojas e sem limite de produtos; `MAX_PRODUCTS` é 100 por
+  loja. Provisório até o Alan confirmar.
+- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql` e `0007_interno.sql`. O Alan criou o projeto Supabase,
+  preencheu o `.env` e rodou de 0001 a 0006 (dez/2026); **0007 ainda falta rodar**. Tudo com RLS negando acesso; só o servidor acessa, com a service role.
+- Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
+  com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
+  Abas: Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
+  ativação), Contas (trocar plano, liberar conta travada, desconectar aparelhos), Lojas (tirar do
+  ar), Programas (uso por programa, para escolher a próxima integração) e Saúde do sistema
+  (migrações, Storage, variáveis, limpar sessões vencidas). Somas nas funções SQL da 0007
+  (`lib/interno/queries.ts`), ações em `lib/interno/actions.ts`. Link "Interno" na barra lateral só
+  para admin. Ainda sem verificação em duas etapas (o PainelDomu exige).
+- As lojas de exemplo (`/achadinhos-da-ana`, `/beleza-e-cursos`) continuam abrindo com o banco
+  ligado, e esses endereços (e `interno`) estão reservados em rules.ts.
+- Nada commitado ainda e nada no ar.
+
+## Próximos passos
+
+1. Do lado do Alan: criar o projeto no Supabase, criar o projeto no Vercel e apontar o DNS de
+   `sales.domutech.digital`, pedir acesso à API de afiliados da Shopee e criar o repositório git.
+2. Rodar a migration 0007, pôr `PLATFORM_ADMIN_EMAILS` no `.env` e testar o modo real tela por tela.
+3. Integrações de vendas: **uma de cada vez** (decisão do Alan). Só começar a próxima quando a
+   atual estiver funcionando. A ordem vai pelos programas com **mais gente vendendo** no Brasil
+   (Shopee e Mercado Livre na frente, os de nicho depois). Antes de definir a ordem final,
+   pesquisar o volume de afiliados de cada programa.
+4. Dicas da IA (Gemini) e atendente/disparo pela API interna do PainelDomu.
+
+**Decisão do Alan (dez/2026): montar a estrutura primeiro.** Integrações e o que depende de conta
+externa ficam para depois, na lista abaixo. Não começar nada daqui sem o Alan pedir.
+
+## Anotado para depois
+
+**Integrações (uma de cada vez, ver passo 3)**
+- Shopee Affiliate Open API (GraphQL, aprovação de 5 a 15 dias): catálogo "Em alta" de verdade
+  (hoje só existe na demonstração), nome/preço/foto vindo sozinho do link colado, vendas e comissões.
+- Mercado Livre: sem API de afiliados; nome, preço e foto pela API pública de produtos a partir do link.
+- Amazon: API de produtos só depois de 10 vendas em 30 dias. Hotmart: API de desenvolvedores.
+- Quando a integração trouxer o preço, ele **atualiza sozinho**; o **nome editado pela pessoa fica**
+  (ela pode renomear produtos de parceiros na vitrine; ver `ProductInfo` no StoreWizard).
+- Vendas vindas dos programas (hoje só entram as lançadas à mão).
+- IA de verdade: `GEMINI_API_KEY` (textos e imagem da loja já prontos para usar a chave).
+- Recuperar senha e confirmação de e-mail (precisa de serviço de e-mail).
+- Pagamento online dos produtos próprios (Pix/cartão), ainda não decidido.
+
+**Google (o automático já está feito; isto é o que falta)**
+- Alan, uma vez só: verificar `sales.domutech.digital` no Google Search Console e enviar o
+  `sitemap.xml` (vale para todas as lojas; o cliente não faz nada).
+- Descrição de cada produto escrita pela IA (texto único por página de produto ajuda no Google).
+- Endereço antigo da loja levar para o novo quando a pessoa muda o endereço (tabela de redirecionamento).
+- Google Merchant Center (produtos grátis na aba Shopping): feed de produtos a partir do banco.
+- Domínio próprio da loja (coluna `stores.custom_domain` já existe).
+
+**Estrutura que ainda falta (modo real)**
+- Alan confirmar os limites dos planos e o e-mail de contato dos termos; advogado revisar os textos.
+- Verificação em duas etapas para o `/interno`.
+- QR code no kit de divulgação (precisa liberar a instalação do pacote `qrcode`).
+- Troca de plano e pagamento da assinatura (configurações mostram "em breve").
+
+## Como trabalhar aqui
+
+- Stack: Next.js 15 (App Router), Tailwind 3, lucide-react e Supabase. `npm run dev` roda na
+  **porta 3001**, para não conflitar com o PainelDomu.
+- Textos em português do Brasil, simples e diretos. Cores da marca em `tailwind.config.ts`
+  (azul `#0560F0` só como destaque e preto `#0B0C10` nas áreas escuras: o token `domu-navy` virou preto em dez/2026, decisão de visual mais premium; nada de violeta). A página inicial tem tema escuro (botão no menu, classe `.dark` no html, regras em globals.css dentro de `.landing`; o que precisa ficar claro leva `theme-keep`). A hero usa a imagem `public/hero-loja.webp` (enviada pelo Alan) sobre fundo `#000820`, que é a cor da borda da imagem. Cantos discretos (pedido do Alan, pílulas e cantos muito redondos "têm cara de IA"): botões e etiquetas `rounded-lg`/`rounded-md`, cartões no máximo `rounded-xl`; nada de `rounded-full` em botão. Destaque dos títulos sempre na serifa itálica (inclusive na hero); sem ícones enfeitando selos e sem cartões flutuando.
+- Commit e push só quando o Alan pedir. Nunca expor segredos do `.env`.

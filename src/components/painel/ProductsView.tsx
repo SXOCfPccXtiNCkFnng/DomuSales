@@ -1,0 +1,177 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, Link2, Plus, Search } from 'lucide-react';
+import { PageHeader } from '@/components/painel/ui';
+import { ChannelBadge, ProductThumb } from '@/components/brand';
+import { brl, isOwn, type Product } from '@/lib/demo';
+import { CHANNEL_LABELS, detectChannel } from '@/lib/channels';
+import type { PanelProduct } from '@/lib/painel/queries';
+import { slugify } from '@/lib/store/rules';
+
+type StoreRef = { slug: string; name: string };
+
+const editHref = (slug: string, link?: string) => `/painel/lojas/${slug}/editar?passo=produtos${link ? `&link=${encodeURIComponent(link)}` : ''}`;
+
+export default function ProductsView({ products, stores, trending, demo }: { products: PanelProduct[]; stores: StoreRef[]; trending: Product[]; demo: boolean }) {
+  const router = useRouter();
+  const [tab, setTab] = useState<'meus' | 'alta'>(demo ? 'alta' : 'meus');
+  const [category, setCategory] = useState('Todas');
+  const [q, setQ] = useState('');
+  const [link, setLink] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [choose, setChoose] = useState(false);
+  const source: Product[] = tab === 'alta' ? trending : products;
+  const categories = useMemo(() => ['Todas', ...Array.from(new Set(source.map((p) => p.category).filter(Boolean)))], [source]);
+  const term = slugify(q.trim());
+  const list = source.filter((p) => (category === 'Todas' || p.category === category) && (!term || slugify(p.title).includes(term)));
+  const detected = link.trim() ? detectChannel(link) : null;
+
+  const addLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!detected) return setNotice('Cole o link completo do produto, começando com https://');
+    setNotice(null);
+    // Sem loja: cria a primeira já com o link. Uma loja: vai direto. Mais de uma: escolhe.
+    if (stores.length === 0) return router.push(`/painel/lojas/nova?link=${encodeURIComponent(link.trim())}`);
+    if (stores.length === 1) return router.push(editHref(stores[0].slug, link.trim()));
+    setChoose(true);
+  };
+
+  const tabs: { id: 'meus' | 'alta'; label: string }[] = [
+    { id: 'meus', label: `Meus produtos${products.length ? ` (${products.length})` : ''}` },
+    { id: 'alta', label: 'Em alta' },
+  ];
+
+  return (
+    <>
+      <PageHeader title="Produtos" subtitle="Cole o link de uma loja parceira ou cadastre um produto seu. Os números são dos últimos 7 dias." />
+
+      <form onSubmit={addLink} className="panel flex flex-col gap-2 p-4 sm:flex-row sm:items-center">
+        <label className="flex h-11 flex-1 items-center gap-2 rounded-md bg-slate-50 px-3 ring-1 ring-transparent focus-within:bg-white focus-within:ring-domu-blue">
+          <Link2 className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+          <span className="sr-only">Link do produto</span>
+          <input
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              setNotice(null);
+              setChoose(false);
+            }}
+            placeholder="Cole o link de afiliado da Shopee, Mercado Livre, Amazon, Magalu, Shein, TikTok Shop ou Hotmart"
+            className="h-full w-full bg-transparent text-sm outline-none"
+          />
+          {detected && <ChannelBadge channel={detected} small />}
+        </label>
+        <button type="submit" className="btn-primary">
+          <Plus className="h-4 w-4" aria-hidden /> Adicionar produto
+        </button>
+      </form>
+      {notice && <p className="mt-2 text-sm text-red-600">{notice}</p>}
+      {choose && detected && (
+        <div className="panel mt-2 p-4">
+          <p className="text-sm font-medium text-slate-700">
+            Link {detected === 'OUTRO' ? 'de outra loja' : `da ${CHANNEL_LABELS[detected]}`} reconhecido. Em qual loja ele entra?
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {stores.map((s) => (
+              <Link key={s.slug} href={editHref(s.slug, link.trim())} className="btn-ghost h-10 min-h-0 text-sm">
+                {s.name} <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => {
+              setTab(t.id);
+              setCategory('Todas');
+            }}
+            aria-pressed={tab === t.id}
+            className={`btn h-10 min-h-0 ${tab === t.id ? 'bg-domu-navy text-white' : 'bg-white text-slate-700 shadow-[0_1px_2px_rgb(15_23_42/0.06)]'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+        {categories.length > 2 && <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />}
+        {categories.length > 2 &&
+          categories.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCategory(c)}
+              aria-pressed={category === c}
+              className={`rounded-md px-3 py-2 text-xs font-semibold transition ${category === c ? 'bg-domu-blue text-white' : 'text-slate-600 hover:bg-white'}`}
+            >
+              {c}
+            </button>
+          ))}
+        {source.length > 8 && (
+          <label className="ml-auto flex h-10 w-full items-center gap-2 rounded-md bg-white px-3 shadow-[0_1px_2px_rgb(15_23_42/0.06)] focus-within:ring-2 focus-within:ring-domu-blue sm:w-64">
+            <Search className="h-4 w-4 text-slate-400" aria-hidden />
+            <span className="sr-only">Buscar produto</span>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto" className="h-full w-full bg-transparent text-sm outline-none" />
+          </label>
+        )}
+      </div>
+
+      {tab === 'alta' && trending.length === 0 ? (
+        <section className="panel mt-4 max-w-2xl p-6">
+          <p className="font-display text-lg font-bold text-domu-navy">Os produtos em alta chegam com a Shopee</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-500">
+            Quando a integração com a Shopee for ligada, os mais vendidos aparecem aqui para você colocar na loja com um toque. Por enquanto, cole o link do produto acima.
+          </p>
+        </section>
+      ) : tab === 'meus' && products.length === 0 ? (
+        <section className="panel mt-4 max-w-2xl p-6">
+          <p className="font-display text-lg font-bold text-domu-navy">Nenhum produto ainda</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-500">Cole o link de afiliado acima ou cadastre um produto seu dentro da loja.</p>
+          <Link href={stores.length ? editHref(stores[0].slug) : '/painel/lojas/nova'} className="btn-dark mt-4 inline-flex">
+            {stores.length ? 'Cadastrar produto na loja' : 'Criar minha loja'}
+          </Link>
+        </section>
+      ) : list.length === 0 ? (
+        <p className="mt-6 text-sm text-slate-500">Nenhum produto com esse filtro.</p>
+      ) : (
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+          {list.map((p) => {
+            const mine = 'stores' in p ? (p as PanelProduct).stores : [];
+            const target = tab === 'alta' ? stores[0]?.slug : mine[0]?.slug;
+            return (
+              <div key={p.id} className="group panel-link flex flex-col p-3">
+                <ProductThumb product={p} className="aspect-square !rounded-md text-base" />
+                <div className="mt-3">
+                  <ChannelBadge channel={p.channel} small />
+                </div>
+                <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-slate-800">{p.title}</p>
+                <div className="mt-2 flex items-end justify-between">
+                  <p className="font-display text-lg font-bold text-domu-navy">{brl(p.price)}</p>
+                  <span className="text-[11px] font-semibold text-emerald-700">{isOwn(p) ? 'Estoque próprio' : p.commissionPct ? `${p.commissionPct}%` : ''}</span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  {p.sales7d} vendas · {p.clicks7d} cliques
+                </p>
+                {tab === 'meus' && mine.length > 0 && <p className="mt-0.5 truncate text-[11px] text-slate-400">Em {mine.map((s) => s.name).join(', ')}</p>}
+                {target ? (
+                  <Link href={editHref(target)} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
+                    {tab === 'alta' ? 'Adicionar à loja' : 'Editar na loja'}
+                  </Link>
+                ) : (
+                  <Link href="/painel/lojas/nova" className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
+                    Criar loja
+                  </Link>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,46 @@
+import type { Plan } from '@/lib/auth/rules';
+
+/**
+ * Planos (preços PROVISÓRIOS, ainda não validados pelo Alan). Fonte única: a página inicial
+ * e as configurações leem daqui.
+ */
+export const PLANS: {
+  id: Plan;
+  name: string;
+  price: number;
+  blurb: string;
+  cta: string;
+  highlight?: boolean;
+  /** Quantas lojas o plano libera. */
+  stores: number;
+  /** Quantos produtos a conta pode ter somando todas as lojas (null: sem limite). */
+  products: number | null;
+  features: string[];
+}[] = [
+  {
+    id: 'ESSENCIAL',
+    name: 'Essencial',
+    price: 49.9,
+    blurb: 'Para tirar a primeira loja do papel.',
+    cta: 'Começar no Essencial',
+    stores: 1,
+    products: 100,
+    features: ['1 loja com endereço próprio', 'Até 100 produtos, com ou sem estoque', 'Produtos em alta das grandes lojas', 'Pedidos dos seus produtos pelo WhatsApp', 'Cliques por produto e por dia'],
+  },
+  {
+    id: 'PRO',
+    name: 'Pro',
+    price: 99.9,
+    blurb: 'Para quem quer vender todo dia.',
+    cta: 'Começar no Pro',
+    highlight: true,
+    stores: 3,
+    products: null,
+    features: ['Até 3 lojas', 'Produtos sem limite', 'Atendente de IA no seu WhatsApp', 'Dicas da IA toda semana', 'Vendas presenciais no mesmo painel', 'Seu próprio domínio'],
+  },
+];
+
+export const planById = (id: Plan) => PLANS.find((p) => p.id === id) ?? PLANS[0];
+
+/** "1 loja" / "3 lojas" */
+export const storesLabel = (n: number) => (n === 1 ? '1 loja' : `${n} lojas`);
