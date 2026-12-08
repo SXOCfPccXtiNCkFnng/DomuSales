@@ -5,7 +5,9 @@ const nextConfig = {
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'http2.mlstatic.com' },
-      { protocol: 'https', hostname: 'down-br.img.susercontent.com' },
+      { protocol: 'https', hostname: '**.susercontent.com' },
+      { protocol: 'https', hostname: 'cf.shopee.com.br' },
+      { protocol: 'https', hostname: '**.shopee.com.br' },
     ],
   },
 };

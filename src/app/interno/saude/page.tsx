@@ -43,6 +43,7 @@ export default async function InternoSaude() {
       }),
     ],
     ['0007 (painel interno)', db.rpc('interno_daily', { p_days: 1 })],
+    ['0008 (plano escolhido)', db.from('accounts').select('plan_chosen_at').limit(1)],
   ];
   const results = await Promise.all(probes.map(([, p]) => p));
   const migrations: Check[] = probes.map(([label], i) => ({
@@ -91,9 +92,18 @@ export default async function InternoSaude() {
       detail: 'Ainda não existe. Sem ele não há recuperar senha nem confirmação de e-mail.',
     },
     {
+      label: 'Cifra de chaves (CREDENTIALS_KEY)',
+      status: has('CREDENTIALS_KEY') ? 'ok' : 'warn',
+      detail: has('CREDENTIALS_KEY')
+        ? 'Pronta: dá para guardar App ID/Secret da Shopee (e de outros programas depois).'
+        : 'Sem CREDENTIALS_KEY: conectar a Shopee no painel não grava as chaves.',
+    },
+    {
       label: 'Shopee Afiliados',
-      status: 'info',
-      detail: has('SHOPEE_AFFILIATE_APP_ID') ? 'Chaves no .env, mas a integração ainda não foi feita.' : 'Integração ainda não feita (depende da aprovação da Shopee).',
+      status: has('CREDENTIALS_KEY') ? 'ok' : 'info',
+      detail: has('CREDENTIALS_KEY')
+        ? 'Cada conta cola App ID e Secret em Programas; os produtos em alta usam o offerLink dela.'
+        : 'Integração pronta no código. Falta CREDENTIALS_KEY e a pessoa pedir acesso no portal Open API da Shopee.',
     },
     {
       label: 'PainelDomu (atendente e disparos)',

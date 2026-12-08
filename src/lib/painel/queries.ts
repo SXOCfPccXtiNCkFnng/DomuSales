@@ -282,12 +282,34 @@ export async function getRecentSales(account: Account | null, limit = 40): Promi
 /** Programas de afiliados ligados e o ID de afiliado de cada um. */
 export const DEMO_ACTIVE_PROGRAMS = ['SHOPEE', 'MERCADO_LIVRE', 'AMAZON', 'MAGALU', 'SHEIN', 'TIKTOK_SHOP', 'HOTMART'];
 
-export async function getPrograms(account: Account | null): Promise<{ active: string[]; tags: Record<string, string> }> {
+export type ProgramConnection = { status: 'LINK' | 'CONNECTED' | 'ERROR'; lastSync: string | null };
+
+export async function getPrograms(account: Account | null): Promise<{
+  active: string[];
+  tags: Record<string, string>;
+  connections: Record<string, ProgramConnection>;
+}> {
   const db = supabaseAdmin();
-  if (!db || !account) return { active: DEMO_ACTIVE_PROGRAMS, tags: {} };
-  const { data } = await db.from('affiliate_accounts').select('channel, affiliate_tag').eq('account_id', account.id).returns<{ channel: string; affiliate_tag: string | null }[]>();
+  if (!db || !account) {
+    return {
+      active: DEMO_ACTIVE_PROGRAMS,
+      tags: {},
+      connections: { SHOPEE: { status: 'LINK', lastSync: null } },
+    };
+  }
+  const { data } = await db
+    .from('affiliate_accounts')
+    .select('channel, affiliate_tag, sync_status, last_sync_at, credentials')
+    .eq('account_id', account.id)
+    .returns<{ channel: string; affiliate_tag: string | null; sync_status: string; last_sync_at: string | null; credentials: string | null }[]>();
+  const connections: Record<string, ProgramConnection> = {};
+  for (const r of data ?? []) {
+    const status = (r.sync_status === 'CONNECTED' && r.credentials ? 'CONNECTED' : r.sync_status === 'ERROR' ? 'ERROR' : 'LINK') as ProgramConnection['status'];
+    connections[r.channel] = { status, lastSync: r.last_sync_at };
+  }
   return {
     active: (data ?? []).map((r) => r.channel),
     tags: Object.fromEntries((data ?? []).filter((r) => r.affiliate_tag).map((r) => [r.channel, r.affiliate_tag as string])),
+    connections,
   };
 }

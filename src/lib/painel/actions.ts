@@ -77,12 +77,31 @@ export async function saveProgramAction(input: { channel: string; on: boolean; t
   if ('error' in c) return { ok: false, error: c.error! };
   if (!input?.on) {
     await c.db.from('affiliate_accounts').delete().eq('account_id', c.account.id).eq('channel', channel);
+    revalidatePath('/painel/programas');
+    revalidatePath('/painel/produtos');
     return { ok: true };
   }
-  const { error } = await c.db
+  // Mantém credentials/sync_status se a pessoa só mudar a tag (não apaga a conexão da API).
+  const { data: existing } = await c.db
     .from('affiliate_accounts')
-    .upsert({ account_id: c.account.id, channel, affiliate_tag: tag || null }, { onConflict: 'account_id,channel' });
-  return error ? { ok: false, error: 'Não deu para salvar. Tente de novo.' } : { ok: true };
+    .select('credentials, sync_status, last_sync_at')
+    .eq('account_id', c.account.id)
+    .eq('channel', channel)
+    .maybeSingle<{ credentials: string | null; sync_status: string; last_sync_at: string | null }>();
+  const { error } = await c.db.from('affiliate_accounts').upsert(
+    {
+      account_id: c.account.id,
+      channel,
+      affiliate_tag: tag || null,
+      credentials: existing?.credentials ?? null,
+      sync_status: existing?.sync_status ?? 'LINK',
+      last_sync_at: existing?.last_sync_at ?? null,
+    },
+    { onConflict: 'account_id,channel' },
+  );
+  if (error) return { ok: false, error: 'Não deu para salvar. Tente de novo.' };
+  revalidatePath('/painel/programas');
+  return { ok: true };
 }
 
 /** Coloca a loja no ar ou tira do ar (a página pública passa a mostrar "loja fora do ar"). */

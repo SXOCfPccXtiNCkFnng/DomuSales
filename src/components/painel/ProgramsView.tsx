@@ -1,33 +1,43 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
-import { ExternalLink, Link2, RefreshCw } from 'lucide-react';
+import { useMemo, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Check, ExternalLink, Link2, Loader2, RefreshCw } from 'lucide-react';
 import { ChannelIcon } from '@/components/brand';
 import { PageHeader } from '@/components/painel/ui';
 import { FEATURED_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels';
 import { formatMetric, hydrate, metricOf, periodDays, sumDays, type Day, type SerialDay } from '@/lib/metrics';
 import { saveProgramAction } from '@/lib/painel/actions';
+import type { ProgramConnection } from '@/lib/painel/queries';
+import { connectShopeeAction, disconnectShopeeAction } from '@/lib/shopee/actions';
 
 const DEFAULT_STEPS = [
   'Cadastre-se no programa de afiliados pelo botão abaixo',
-  'Gere o link do produto no painel do programa',
-  'Volte aqui, ligue o programa e cole o link na sua loja',
+  'Volte aqui e ligue o programa (e conecte a conta, quando pedir)',
+  'Os produtos em alta entram sozinhos; você escolhe quais vão para a loja',
 ];
+
+const inputClass =
+  'h-10 w-full rounded-md bg-white px-3 text-sm text-domu-ink outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-domu-blue';
 
 export default function ProgramsView({
   history: serial,
   active: initialActive,
   tags: initialTags,
+  connections: initialConnections,
   demo,
 }: {
   history: SerialDay[];
   active: string[];
   tags: Record<string, string>;
+  connections: Record<string, ProgramConnection>;
   demo: boolean;
 }) {
   const history = useMemo(() => hydrate(serial), [serial]);
   const [active, setActive] = useState<Set<string>>(new Set(initialActive));
   const [tags, setTags] = useState<Record<string, string>>(initialTags);
+  const [connections, setConnections] = useState(initialConnections);
   const [error, setError] = useState<string | null>(null);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const current = periodDays(30, history).current;
@@ -49,11 +59,14 @@ export default function ProgramsView({
         return next;
       });
     flip(on);
-    // Se não gravar, volta como estava.
     if (!(await save(id, on, tags[id] ?? ''))) flip(!on);
+    else if (!on) setConnections((c) => {
+      const next = { ...c };
+      delete next[id];
+      return next;
+    });
   };
 
-  // O ID de afiliado salva sozinho, um instante depois de parar de digitar.
   const onTag = (id: string, v: string) => {
     setTags((t) => ({ ...t, [id]: v }));
     clearTimeout(timers.current[id]);
@@ -62,28 +75,34 @@ export default function ProgramsView({
 
   return (
     <>
-      <PageHeader title="Programas de afiliados" subtitle="Ligue os programas em que você é afiliado. Com eles ligados, é só colar o link do produto." />
+      <PageHeader
+        title="Programas de afiliados"
+        subtitle="Conecte a conta de cada programa. Os links saem com o rastreio dela — a comissão cai na conta do afiliado, não na Domu."
+      />
 
       <div className="panel mb-5 grid divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <Stat label="Programas ligados" value={`${active.size} de ${FEATURED_PROGRAMS.length}`} />
         <Stat label="Comissões em 30 dias" value={formatMetric(earnings, 'earnings')} />
         <div className="grid gap-1.5 p-5 text-xs text-slate-600">
           <span className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-domu-blue" aria-hidden /> Cole o link: o produto entra na loja
+            <RefreshCw className="h-4 w-4 text-emerald-600" aria-hidden /> Shopee: conecte App ID + Secret para puxar produtos
           </span>
           <span className="flex items-center gap-2">
-            <RefreshCw className="h-4 w-4 text-emerald-600" aria-hidden /> Vendas automáticas: a comissão aparece sozinha (em breve)
+            <Link2 className="h-4 w-4 text-domu-blue" aria-hidden /> Outros programas: por enquanto cole o link
           </span>
         </div>
       </div>
 
       <section className="panel mb-5 p-5 sm:p-6">
-        <h2 className="font-display text-base font-bold text-domu-navy">Como funciona, em 3 passos</h2>
+        <h2 className="font-display text-base font-bold text-domu-navy">Como funciona</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          A Domu usa a conta de afiliado da pessoa. Os produtos em alta vêm com o link dela; quem compra gera comissão no programa (Shopee etc.).
+        </p>
         <ol className="mt-4 grid gap-3 sm:grid-cols-3">
           {[
             { n: '1', t: 'Cadastre-se no programa', d: 'Use o botão de cada cartão para abrir o site oficial e se inscrever.' },
-            { n: '2', t: 'Gere o link do produto', d: 'No painel do programa, copie o link de afiliado do que você quer divulgar.' },
-            { n: '3', t: 'Ligue aqui e cole na loja', d: 'Ative o programa nesta tela e cole o link em Produtos ou na criação da loja.' },
+            { n: '2', t: 'Conecte aqui', d: 'Na Shopee: cole o App ID e o Secret. Nos outros, ligue o programa e cole o link por enquanto.' },
+            { n: '3', t: 'Escolha os produtos', d: 'Em Produtos → Em alta, os itens da Shopee conectada aparecem com o link afiliado dela.' },
           ].map((s) => (
             <li key={s.n} className="flex gap-3 rounded-lg bg-slate-50 p-4">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-domu-blue text-sm font-bold text-white">{s.n}</span>
@@ -106,6 +125,9 @@ export default function ProgramsView({
             tag={tags[p.id] ?? ''}
             onTag={(v) => onTag(p.id, v)}
             history={history}
+            connection={connections[p.id]}
+            onConnection={(conn) => setConnections((c) => ({ ...c, [p.id]: conn }))}
+            demo={demo}
           />
         ))}
       </div>
@@ -115,7 +137,7 @@ export default function ProgramsView({
         </p>
       )}
       <p className="mt-8 text-xs text-slate-400">
-        {demo ? 'Demonstração: o que você ligar aqui não é gravado. ' : 'Tudo salva sozinho. '}
+        {demo ? 'Demonstração: o que você ligar aqui não é gravado de verdade. ' : 'As chaves da API ficam cifradas no servidor. '}
         Link de outra loja também entra, como &quot;Outra loja&quot;. Os nomes e logos dos programas são marcas de seus donos.
       </p>
     </>
@@ -138,6 +160,9 @@ function ProgramCard({
   tag,
   onTag,
   history,
+  connection,
+  onConnection,
+  demo,
 }: {
   program: ChannelDef;
   on: boolean;
@@ -145,23 +170,34 @@ function ProgramCard({
   tag: string;
   onTag: (v: string) => void;
   history: Day[];
+  connection?: ProgramConnection;
+  onConnection: (c: ProgramConnection) => void;
+  demo: boolean;
 }) {
   const id = program.id as Channel;
   const inputId = `tag-${id}`;
   const t = sumDays(periodDays(30, history).current, id);
   const steps = program.affiliateSteps?.length ? program.affiliateSteps : DEFAULT_STEPS;
+  const connected = connection?.status === 'CONNECTED';
+  const statusLabel =
+    id === 'SHOPEE'
+      ? connected
+        ? 'Conta conectada · produtos com o link dela'
+        : on
+          ? 'Ligue a API com App ID e Secret'
+          : 'Produtos e vendas com a conta dela'
+      : program.sync === 'api'
+        ? 'Produtos e vendas automáticos em breve'
+        : 'Por enquanto: cole o link (API depois)';
 
   return (
     <article className="panel relative flex flex-col overflow-hidden">
-      {/* Faixa na cor da marca, para reconhecer o programa de longe */}
       <span aria-hidden className="h-1.5 w-full" style={{ background: program.color }} />
       <div className="flex items-center gap-4 p-5 pb-4">
         <ChannelIcon channel={id} size={48} className="!rounded-lg" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-bold leading-tight text-domu-navy">{program.label}</p>
-          <p className={`mt-0.5 text-xs ${program.sync === 'api' ? 'text-emerald-700' : 'text-slate-500'}`}>
-            {program.sync === 'api' ? 'Vendas automáticas em breve' : 'Funciona colando o link'}
-          </p>
+          <p className={`mt-0.5 text-xs ${connected || (program.sync === 'api' && id !== 'SHOPEE') ? 'text-emerald-700' : 'text-slate-500'}`}>{statusLabel}</p>
         </div>
         <button
           type="button"
@@ -191,6 +227,16 @@ function ProgramCard({
               <dd className="mt-0.5 font-semibold text-domu-navy tabular-nums">{formatMetric(metricOf(t, 'conversion'), 'conversion')}</dd>
             </div>
           </dl>
+
+          {id === 'SHOPEE' && (
+            <ShopeeConnect
+              connected={connected}
+              demo={demo}
+              onConnected={() => onConnection({ status: 'CONNECTED', lastSync: new Date().toISOString() })}
+              onDisconnected={() => onConnection({ status: 'LINK', lastSync: null })}
+            />
+          )}
+
           <label htmlFor={inputId} className="mt-auto grid gap-1.5 p-5 pt-4 text-xs font-medium text-slate-600">
             Seu ID de afiliado (opcional)
             <input
@@ -198,7 +244,7 @@ function ProgramCard({
               value={tag}
               onChange={(e) => onTag(e.target.value)}
               placeholder="Ex.: ana-achadinhos"
-              className="h-10 rounded-md bg-white px-3 text-sm font-normal text-domu-ink outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-domu-blue"
+              className={inputClass}
             />
           </label>
           {program.affiliateUrl && (
@@ -226,12 +272,7 @@ function ProgramCard({
             ))}
           </ol>
           {program.affiliateUrl ? (
-            <a
-              href={program.affiliateUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary mt-4 h-10 min-h-0 w-full text-[13px]"
-            >
+            <a href={program.affiliateUrl} target="_blank" rel="noopener noreferrer" className="btn-primary mt-4 h-10 min-h-0 w-full text-[13px]">
               Cadastrar no {program.label} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </a>
           ) : (
@@ -240,5 +281,104 @@ function ProgramCard({
         </div>
       )}
     </article>
+  );
+}
+
+function ShopeeConnect({
+  connected,
+  demo,
+  onConnected,
+  onDisconnected,
+}: {
+  connected: boolean;
+  demo: boolean;
+  onConnected: () => void;
+  onDisconnected: () => void;
+}) {
+  const router = useRouter();
+  const [appId, setAppId] = useState('');
+  const [secret, setSecret] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  const connect = () => {
+    setErr(null);
+    setMsg(null);
+    start(async () => {
+      const r = await connectShopeeAction({ appId, secret });
+      if (!r.ok) return setErr(r.error);
+      setSecret('');
+      setAppId('');
+      setMsg(r.demo ? 'Chaves conferidas (demonstração: nada gravado).' : 'Shopee conectada. Os produtos em alta usam o link afiliado dela.');
+      onConnected();
+      router.refresh();
+    });
+  };
+
+  const disconnect = () => {
+    setErr(null);
+    setMsg(null);
+    start(async () => {
+      const r = await disconnectShopeeAction();
+      if (!r.ok) return setErr(r.error);
+      setMsg('API desconectada. O programa continua ligado para colar link.');
+      onDisconnected();
+      router.refresh();
+    });
+  };
+
+  return (
+    <div className="mx-5 mt-4 rounded-lg bg-slate-50 p-4">
+      <p className="text-sm font-semibold text-domu-navy">API da Shopee (conta dela)</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-slate-500">
+        App ID e Secret do{' '}
+        <a href="https://affiliate.shopee.com.br/open_api" target="_blank" rel="noopener noreferrer" className="font-medium text-domu-blue hover:underline">
+          portal Open API
+        </a>
+        . Sem isso a comissão não cai na conta dela.
+      </p>
+
+      {connected ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-800">
+            <Check className="h-3.5 w-3.5" aria-hidden /> Conectada
+          </span>
+          <Link href="/painel/produtos" className="text-[13px] font-semibold text-domu-blue hover:underline">
+            Ver produtos em alta
+          </Link>
+          <button type="button" onClick={disconnect} disabled={pending} className="ml-auto text-[13px] font-semibold text-slate-500 hover:text-red-600 disabled:opacity-60">
+            {pending ? '…' : 'Desconectar API'}
+          </button>
+        </div>
+      ) : (
+        <div className="mt-3 grid gap-2">
+          <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="App ID" autoComplete="off" className={inputClass} />
+          <input
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            placeholder="Secret"
+            type="password"
+            autoComplete="off"
+            className={inputClass}
+          />
+          <button type="button" onClick={connect} disabled={pending || !appId.trim() || !secret.trim()} className="btn-primary h-10 min-h-0 text-[13px] disabled:opacity-60">
+            {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+            {pending ? 'Conectando…' : 'Conectar minha conta Shopee'}
+          </button>
+          {demo && <p className="text-[12px] text-slate-500">Modo demonstração: dá para testar o formulário; a API de verdade precisa do banco e da CREDENTIALS_KEY.</p>}
+        </div>
+      )}
+      {err && (
+        <p className="mt-2 text-[13px] text-red-600" role="alert">
+          {err}
+        </p>
+      )}
+      {msg && !err && (
+        <p className="mt-2 text-[13px] text-emerald-700" role="status">
+          {msg}
+        </p>
+      )}
+    </div>
   );
 }

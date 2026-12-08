@@ -54,7 +54,11 @@ export const CHANNELS = [
     domains: ['shopee.com.br', 'shp.ee'],
     sync: 'api',
     affiliateUrl: 'https://affiliate.shopee.com.br/',
-    affiliateSteps: ['Entre no Portal de Afiliados da Shopee e faça a inscrição', 'Espere a aprovação (até cerca de 3 dias úteis)', 'Gere o link do produto e cole na sua loja Domu Sales'],
+    affiliateSteps: [
+      'Entre no Portal de Afiliados da Shopee e faça a inscrição',
+      'Espere a aprovação (até cerca de 3 dias úteis)',
+      'Ligue a Shopee aqui: na integração, os produtos em alta entram sozinhos',
+    ],
   },
   {
     id: 'MERCADO_LIVRE',
@@ -66,7 +70,11 @@ export const CHANNELS = [
     domains: ['mercadolivre.com.br', 'mercadolibre.com', 'meli.la'],
     sync: 'link',
     affiliateUrl: 'https://www.mercadolivre.com.br/l/afiliados-home',
-    affiliateSteps: ['Abra Afiliados e Criadores no Mercado Livre', 'Aceite o programa com a sua conta', 'Copie o link de afiliado do produto e cole na Domu Sales'],
+    affiliateSteps: [
+      'Abra Afiliados e Criadores no Mercado Livre',
+      'Aceite o programa com a sua conta',
+      'O ML não tem API de afiliados: por enquanto cole o link (nome e foto a gente preenche)',
+    ],
   },
   {
     id: 'AMAZON',
@@ -78,7 +86,11 @@ export const CHANNELS = [
     domains: ['amazon.com.br', 'amazon.com', 'amzn.to'],
     sync: 'api',
     affiliateUrl: 'https://associados.amazon.com.br/',
-    affiliateSteps: ['Cadastre-se no Portal de Associados da Amazon', 'Informe o site ou a rede onde você divulga', 'Crie o link do produto e cole na Domu Sales'],
+    affiliateSteps: [
+      'Cadastre-se no Portal de Associados da Amazon',
+      'Informe o site ou a rede onde você divulga',
+      'Quando a API estiver ligada, produtos e links entram ao conectar a conta',
+    ],
   },
   {
     id: 'MAGALU',
@@ -91,7 +103,11 @@ export const CHANNELS = [
     domains: ['magazineluiza.com.br', 'magazinevoce.com.br', 'magalu.com'],
     sync: 'link',
     affiliateUrl: 'https://www.parceiromagalu.com.br/',
-    affiliateSteps: ['Entre no Parceiro Magalu e escolha a opção de renda extra', 'Crie sua loja virtual Magalu (é grátis)', 'Copie o link do produto e cole na Domu Sales'],
+    affiliateSteps: [
+      'Entre no Parceiro Magalu e escolha a opção de renda extra',
+      'Crie sua loja virtual Magalu (é grátis)',
+      'Por enquanto cole o link do produto; a conexão automática entra depois',
+    ],
   },
   { id: 'ALIEXPRESS', label: 'AliExpress', color: '#E62E04', logo: '/logos/ALIEXPRESS.png', group: 'MARKETPLACE', domains: ['aliexpress.com', 'aliexpress.us'], sync: 'api', affiliateUrl: 'https://portals.aliexpress.com/' },
   {
@@ -104,7 +120,11 @@ export const CHANNELS = [
     domains: ['shein.com', 'shein.com.br'],
     sync: 'link',
     affiliateUrl: 'https://br.shein.com/affiliate-a-427.html',
-    affiliateSteps: ['Abra a página de afiliados da Shein', 'Faça o cadastro no programa', 'Gere o link e cole na Domu Sales'],
+    affiliateSteps: [
+      'Abra a página de afiliados da Shein',
+      'Faça o cadastro no programa',
+      'Por enquanto cole o link; a conexão automática entra depois',
+    ],
   },
   { id: 'TEMU', label: 'Temu', color: '#FB7701', logo: '/logos/TEMU.png', group: 'MARKETPLACE', domains: ['temu.com'], sync: 'link', affiliateUrl: 'https://www.temu.com/affiliate.html' },
   {
@@ -118,7 +138,11 @@ export const CHANNELS = [
     domains: ['tiktok.com', 'shop.tiktok.com'],
     sync: 'link',
     affiliateUrl: 'https://affiliate.tiktok.com/',
-    affiliateSteps: ['Entre no TikTok Shop Affiliate com a conta de criador', 'Peça para participar do programa de afiliados', 'Copie o link do produto e cole na Domu Sales'],
+    affiliateSteps: [
+      'Entre no TikTok Shop Affiliate com a conta de criador',
+      'Peça para participar do programa de afiliados',
+      'Por enquanto cole o link; a conexão automática entra depois',
+    ],
   },
   // Redes de afiliados
   { id: 'AWIN', label: 'Awin', color: '#F26B21', logo: '/logos/AWIN.png', group: 'REDE', domains: ['awin1.com', 'tidd.ly', 'awin.com'], sync: 'api', affiliateUrl: 'https://www.awin.com/br/publisher' },
@@ -137,7 +161,11 @@ export const CHANNELS = [
     domains: ['hotmart.com', 'hotmart.com.br'],
     sync: 'api',
     affiliateUrl: 'https://signup.hotmart.com/pt-br/afiliado-novo',
-    affiliateSteps: ['Crie sua conta de afiliado na Hotmart', 'Escolha um produto aberto para afiliação', 'Copie o link de divulgação e cole na Domu Sales'],
+    affiliateSteps: [
+      'Crie sua conta de afiliado na Hotmart',
+      'Escolha produtos abertos para afiliação',
+      'Quando a API estiver ligada, a vitrine pode puxar os produtos da sua conta',
+    ],
   },
   { id: 'KIWIFY', label: 'Kiwify', color: '#00B86B', logo: '/logos/KIWIFY.png', group: 'DIGITAL', domains: ['kiwify.com.br', 'kiwify.app'], sync: 'api', affiliateUrl: 'https://dashboard.kiwify.com.br/login' },
   { id: 'EDUZZ', label: 'Eduzz', color: '#1B3A8C', logo: '/logos/EDUZZ.png', group: 'DIGITAL', domains: ['eduzz.com'], sync: 'api', affiliateUrl: 'https://eduzz.com/' },

@@ -72,6 +72,7 @@ export function ProductThumb({
   sizes?: string;
   priority?: boolean;
 }) {
+  const remote = product.image.startsWith('http://') || product.image.startsWith('https://');
   return (
     <div className={`relative overflow-hidden rounded-xl ${className}`} style={{ background: product.tint }}>
       <Image
@@ -80,6 +81,7 @@ export function ProductThumb({
         fill
         sizes={sizes}
         priority={priority}
+        unoptimized={remote}
         className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
       />
     </div>

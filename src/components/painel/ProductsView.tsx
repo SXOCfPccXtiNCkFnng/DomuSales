@@ -15,9 +15,21 @@ type StoreRef = { slug: string; name: string };
 
 const editHref = (slug: string, link?: string) => `/painel/lojas/${slug}/editar?passo=produtos${link ? `&link=${encodeURIComponent(link)}` : ''}`;
 
-export default function ProductsView({ products, stores, trending, demo }: { products: PanelProduct[]; stores: StoreRef[]; trending: Product[]; demo: boolean }) {
+export default function ProductsView({
+  products,
+  stores,
+  trending,
+  trendingSource = 'none',
+  demo,
+}: {
+  products: PanelProduct[];
+  stores: StoreRef[];
+  trending: Product[];
+  trendingSource?: 'shopee' | 'demo' | 'none';
+  demo: boolean;
+}) {
   const router = useRouter();
-  const [tab, setTab] = useState<'meus' | 'alta'>(demo ? 'alta' : 'meus');
+  const [tab, setTab] = useState<'meus' | 'alta'>(demo || trendingSource === 'shopee' ? 'alta' : 'meus');
   const [category, setCategory] = useState('Todas');
   const [q, setQ] = useState('');
   const [link, setLink] = useState('');
@@ -121,12 +133,25 @@ export default function ProductsView({ products, stores, trending, demo }: { pro
         )}
       </div>
 
-      {tab === 'alta' && trending.length === 0 ? (
+      {tab === 'alta' && trendingSource === 'none' ? (
         <section className="panel mt-4 max-w-2xl p-6">
-          <p className="font-display text-lg font-bold text-domu-navy">Os produtos em alta vêm das lojas parceiras</p>
+          <p className="font-display text-lg font-bold text-domu-navy">Conecte a Shopee para ver os produtos em alta</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
-            Quando as integrações forem ligadas, os mais vendidos da Shopee, do Mercado Livre, da Amazon, Magalu, Shein, TikTok Shop, Hotmart e das outras aparecem aqui para você colocar na loja com um toque. Por enquanto, cole o link do produto acima.
+            Em Programas, ligue a Shopee e cole o App ID e o Secret da conta de afiliado. Os produtos entram com o link dela — a comissão cai no painel da Shopee dela. Enquanto isso, você pode colar o link acima.
           </p>
+          <Link href="/painel/programas" className="btn-dark mt-4 inline-flex">
+            Conectar Shopee
+          </Link>
+        </section>
+      ) : tab === 'alta' && trendingSource === 'shopee' && trending.length === 0 ? (
+        <section className="panel mt-4 max-w-2xl p-6">
+          <p className="font-display text-lg font-bold text-domu-navy">Shopee conectada, sem ofertas agora</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-500">
+            A API respondeu sem produtos ou falhou neste momento. Tente de novo em alguns minutos, ou cole um link acima.
+          </p>
+          <Link href="/painel/programas" className="btn-ghost mt-4 inline-flex">
+            Ver conexão
+          </Link>
         </section>
       ) : tab === 'meus' && products.length === 0 ? (
         <section className="panel mt-4 max-w-2xl p-6">
@@ -139,38 +164,57 @@ export default function ProductsView({ products, stores, trending, demo }: { pro
       ) : list.length === 0 ? (
         <p className="mt-6 text-sm text-slate-500">Nenhum produto com esse filtro.</p>
       ) : (
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-          {list.map((p) => {
-            const mine = 'stores' in p ? (p as PanelProduct).stores : [];
-            const target = tab === 'alta' ? stores[0]?.slug : mine[0]?.slug;
-            return (
-              <div key={p.id} className="group panel-link flex flex-col p-3">
-                <ProductThumb product={p} className="aspect-square !rounded-md text-base" />
-                <div className="mt-3">
-                  <ChannelBadge channel={p.channel} small />
+        <>
+          {tab === 'alta' && trendingSource === 'shopee' && (
+            <p className="mt-4 text-sm text-slate-500">
+              Ofertas da Shopee com o <span className="font-semibold text-domu-navy">link afiliado da conta conectada</span>. Toque para colocar na loja.
+            </p>
+          )}
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+            {list.map((p) => {
+              const mine = 'stores' in p ? (p as PanelProduct).stores : [];
+              const target = tab === 'alta' ? stores[0]?.slug : mine[0]?.slug;
+              const altaLink = tab === 'alta' && p.url && p.url !== '#' ? p.url : undefined;
+              return (
+                <div key={p.id} className="group panel-link flex flex-col p-3">
+                  <ProductThumb product={p} className="aspect-square !rounded-md text-base" />
+                  <div className="mt-3">
+                    <ChannelBadge channel={p.channel} small />
+                  </div>
+                  <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-slate-800">{p.title}</p>
+                  <div className="mt-2 flex items-end justify-between">
+                    <p className="font-display text-lg font-bold text-domu-navy">{brl(p.price)}</p>
+                    <span className="text-[11px] font-semibold text-emerald-700">
+                      {isOwn(p) ? 'Estoque próprio' : p.commissionPct ? `${p.commissionPct}%` : ''}
+                    </span>
+                  </div>
+                  {tab === 'meus' ? (
+                    <>
+                      <p className="text-xs text-slate-500">
+                        {p.sales7d} vendas · {p.clicks7d} cliques
+                      </p>
+                      {mine.length > 0 && <p className="mt-0.5 truncate text-[11px] text-slate-400">Em {mine.map((s) => s.name).join(', ')}</p>}
+                    </>
+                  ) : (
+                    p.sales7d > 0 && <p className="text-xs text-slate-500">{p.sales7d.toLocaleString('pt-BR')} vendas na Shopee</p>
+                  )}
+                  {target ? (
+                    <Link href={editHref(target, altaLink)} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
+                      {tab === 'alta' ? 'Colocar na loja' : 'Editar na loja'}
+                    </Link>
+                  ) : (
+                    <Link
+                      href={altaLink ? `/painel/lojas/nova?link=${encodeURIComponent(altaLink)}` : '/painel/lojas/nova'}
+                      className="btn-dark mt-3 h-10 min-h-0 w-full text-xs"
+                    >
+                      {tab === 'alta' ? 'Criar loja com este' : 'Criar loja'}
+                    </Link>
+                  )}
                 </div>
-                <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-slate-800">{p.title}</p>
-                <div className="mt-2 flex items-end justify-between">
-                  <p className="font-display text-lg font-bold text-domu-navy">{brl(p.price)}</p>
-                  <span className="text-[11px] font-semibold text-emerald-700">{isOwn(p) ? 'Estoque próprio' : p.commissionPct ? `${p.commissionPct}%` : ''}</span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  {p.sales7d} vendas · {p.clicks7d} cliques
-                </p>
-                {tab === 'meus' && mine.length > 0 && <p className="mt-0.5 truncate text-[11px] text-slate-400">Em {mine.map((s) => s.name).join(', ')}</p>}
-                {target ? (
-                  <Link href={editHref(target)} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
-                    {tab === 'alta' ? 'Adicionar à loja' : 'Editar na loja'}
-                  </Link>
-                ) : (
-                  <Link href="/painel/lojas/nova" className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
-                    Criar loja
-                  </Link>
-                )}
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </>
   );
