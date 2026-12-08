@@ -33,7 +33,7 @@ export const STORE_COLORS = ['#0560F0', '#0B0C10', '#E0457B', '#E85D2A', '#0E9F6
 export const RESERVED_SLUGS = new Set([
   'painel', 'entrar', 'cadastro', 'sair', 'r', 'api', 'admin', 'app', 'loja', 'lojas', 'nova', 'conta', 'ajuda',
   'suporte', 'contato', 'termos', 'privacidade', 'planos', 'precos', 'blog', 'sobre', 'domu', 'domutech', 'sales',
-  'login', 'signup', 'checkout', 'pagamento', 'static', 'public', 'assets', 'logos', 'produtos', 'favicon', 'robots', 'sitemap',
+  'login', 'signup', 'checkout', 'pagamento', 'escolher-plano', 'static', 'public', 'assets', 'logos', 'produtos', 'favicon', 'robots', 'sitemap',
   'interno',
   // Lojas de exemplo (src/lib/demo.ts): continuam abrindo mesmo com o banco ligado.
   'achadinhos-da-ana', 'beleza-e-cursos',

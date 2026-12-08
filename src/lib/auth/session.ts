@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase';
-import { SESSION_COOKIE, SESSION_DAYS, type Plan } from './rules';
+import { DEMO_PLAN_COOKIE, SESSION_COOKIE, SESSION_DAYS, type Plan } from './rules';
 
-export type Account = { id: string; name: string; email: string; plan: Plan };
+export type Account = { id: string; name: string; email: string; plan: Plan; planChosen: boolean };
 
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 
@@ -36,12 +36,20 @@ export async function currentAccount(): Promise<Account | null> {
   if (!token) return null;
   const { data } = await db
     .from('sessions')
-    .select('expires_at, accounts(id, name, email, plan)')
+    .select('expires_at, accounts(id, name, email, plan, plan_chosen_at)')
     .eq('token_hash', sha256(token))
     .maybeSingle();
   if (!data || new Date(data.expires_at) < new Date()) return null;
-  const acc = (Array.isArray(data.accounts) ? data.accounts[0] : data.accounts) as Account | null;
-  return acc ?? null;
+  const row = (Array.isArray(data.accounts) ? data.accounts[0] : data.accounts) as
+    | { id: string; name: string; email: string; plan: Plan; plan_chosen_at: string | null }
+    | null;
+  if (!row) return null;
+  return { id: row.id, name: row.name, email: row.email, plan: row.plan, planChosen: Boolean(row.plan_chosen_at) };
+}
+
+/** No modo demonstração, o cookie marca se a pessoa já passou pela tela de plano. */
+export async function demoPlanChosen(): Promise<boolean> {
+  return Boolean((await cookies()).get(DEMO_PLAN_COOKIE)?.value);
 }
 
 /** Fecha a sessão atual: apaga no banco e o cookie. */

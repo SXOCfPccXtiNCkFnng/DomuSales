@@ -296,7 +296,7 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
                     onBlur={() => setSlug((s) => s.replace(/-+$/, ''))}
                     aria-invalid={Boolean(errors.slug)}
                     aria-describedby="store-slug-status"
-                    className="h-11 min-w-0 flex-1 px-3 text-[15px] outline-none"
+                    className="h-11 min-w-0 flex-1 bg-white px-3 text-[15px] text-domu-ink outline-none"
                   />
                   <span className="flex w-10 items-center justify-center" aria-hidden>
                     {slugState.state === 'checking' && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}

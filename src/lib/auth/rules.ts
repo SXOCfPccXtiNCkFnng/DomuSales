@@ -9,6 +9,8 @@ export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
 export const SESSION_DAYS = 30;
 export const SESSION_COOKIE = 'ds_sessao';
+/** Modo demonstração: plano já escolhido nesta sessão do navegador. */
+export const DEMO_PLAN_COOKIE = 'ds_plano';
 
 export type Plan = 'ESSENCIAL' | 'PRO';
 

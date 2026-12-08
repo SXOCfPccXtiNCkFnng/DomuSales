@@ -13,6 +13,8 @@ export default async function PainelLayout({ children }: { children: React.React
   const account = demo ? null : await currentAccount();
   // Cookie vencido ou sessão apagada: o middleware deixou passar, mas a sessão não vale mais.
   if (!demo && !account) redirect('/entrar?next=/painel');
+  // Conta nova ainda sem plano: escolhe antes de ver o painel.
+  if (!demo && account && !account.planChosen) redirect('/escolher-plano');
 
   const mini = (await cookies()).get(SIDEBAR_COOKIE)?.value === 'mini';
   const user = account ? { name: account.name, email: account.email, plan: account.plan } : { name: 'Demonstração', email: 'sem login real', plan: 'ESSENCIAL' as const };

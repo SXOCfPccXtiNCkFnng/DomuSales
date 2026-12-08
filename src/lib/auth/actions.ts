@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/lib/supabase';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './password';
-import { endSession, startSession } from './session';
+import { demoPlanChosen, endSession, startSession } from './session';
 import {
   LOCK_MINUTES,
   MAX_FAILED_LOGINS,
@@ -21,7 +21,8 @@ const field = (data: FormData, name: string) => String(data.get(name) ?? '');
 /**
  * Criar conta. Regras: nome de 2 a 120 caracteres, e-mail válido e ainda não usado,
  * senha de 8 a 72 caracteres com letra e número (diferente do e-mail) e aceite dos termos.
- * Deu certo: abre a sessão e leva ao painel.
+ * Deu certo: manda para o login com aviso de sucesso (ainda não abre a sessão).
+ * O plano fica pendente: a pessoa escolhe depois de entrar.
  */
 export async function signupAction(_prev: AuthState, data: FormData): Promise<AuthState> {
   const name = field(data, 'name').trim();
@@ -40,7 +41,7 @@ export async function signupAction(_prev: AuthState, data: FormData): Promise<Au
   if (Object.keys(errors).length) return { errors, values };
 
   const db = supabaseAdmin();
-  if (!db) redirect('/painel'); // modo demonstração
+  if (!db) redirect(`/entrar?cadastro=ok&email=${encodeURIComponent(email)}`);
 
   const { data: created, error } = await db
     .from('accounts')
@@ -48,9 +49,10 @@ export async function signupAction(_prev: AuthState, data: FormData): Promise<Au
       name,
       email,
       password_hash: await hashPassword(password),
+      // Preferência vinda da página inicial; a escolha de verdade é na tela pós-login
+      // (plan_chosen_at fica null até /escolher-plano).
       plan: parsePlan(data.get('plan')),
       terms_accepted_at: new Date().toISOString(),
-      last_login_at: new Date().toISOString(),
     })
     .select('id')
     .single();
@@ -58,13 +60,13 @@ export async function signupAction(_prev: AuthState, data: FormData): Promise<Au
   if (error?.code === '23505') return { errors: { email: 'Já existe uma conta com esse e-mail. Entre ou use outro e-mail.' }, values };
   if (error || !created) return { errors: { form: 'Não conseguimos criar sua conta agora. Tente de novo em instantes.' }, values };
 
-  await startSession(created.id);
-  redirect('/painel');
+  redirect(`/entrar?cadastro=ok&email=${encodeURIComponent(email)}`);
 }
 
 /**
  * Entrar. A mensagem de erro é a mesma para e-mail que não existe e senha errada.
  * Depois de 5 senhas erradas seguidas, a conta fica bloqueada por 15 minutos.
+ * Conta nova (sem plano escolhido) vai para /escolher-plano antes do painel.
  */
 export async function loginAction(_prev: AuthState, data: FormData): Promise<AuthState> {
   const email = normalizeEmail(field(data, 'email'));
@@ -79,11 +81,15 @@ export async function loginAction(_prev: AuthState, data: FormData): Promise<Aut
   if (Object.keys(errors).length) return { errors, values };
 
   const db = supabaseAdmin();
-  if (!db) redirect(next); // modo demonstração
+  if (!db) {
+    // Demonstração: se ainda não escolheu plano neste navegador, mostra a tela.
+    if (!(await demoPlanChosen())) redirect('/escolher-plano');
+    redirect(next);
+  }
 
   const { data: account } = await db
     .from('accounts')
-    .select('id, password_hash, failed_logins, locked_until')
+    .select('id, password_hash, failed_logins, locked_until, plan_chosen_at')
     .eq('email', email)
     .maybeSingle();
 
@@ -109,6 +115,7 @@ export async function loginAction(_prev: AuthState, data: FormData): Promise<Aut
 
   await db.from('accounts').update({ failed_logins: 0, locked_until: null, last_login_at: new Date().toISOString() }).eq('id', account.id);
   await startSession(account.id);
+  if (!account.plan_chosen_at) redirect('/escolher-plano');
   redirect(next);
 }
 

@@ -6,12 +6,6 @@ import { ArrowLeft, Check, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Logo } from '@/components/brand';
 import { loginAction, signupAction } from '@/lib/auth/actions';
 import { passwordChecks, type AuthState, type Plan } from '@/lib/auth/rules';
-import { brl } from '@/lib/demo';
-
-const PLANS: Record<Plan, { label: string; price: number }> = {
-  ESSENCIAL: { label: 'Essencial', price: 49.9 },
-  PRO: { label: 'Pro', price: 99.9 },
-};
 
 const PERKS = {
   signup: ['Shopee, Mercado Livre e Amazon sem precisar ter produto', 'Seus próprios produtos na mesma loja', 'Atendente de IA no WhatsApp', 'Sem fidelidade: cancele quando quiser'],
@@ -33,14 +27,30 @@ function FieldError({ id, msg }: { id: string; msg?: string }) {
 /**
  * Telas de entrar e criar conta. As regras ficam em lib/auth (valem no servidor);
  * aqui só mostramos os erros de cada campo e a lista da senha enquanto a pessoa digita.
+ * Depois do cadastro a pessoa volta para o login (não entra direto no painel).
  */
-export default function AuthForm({ mode, plan, next, demo }: { mode: 'login' | 'signup'; plan?: Plan; next?: string; demo: boolean }) {
+export default function AuthForm({
+  mode,
+  plan,
+  next,
+  demo,
+  justRegistered,
+  emailPrefill,
+}: {
+  mode: 'login' | 'signup';
+  plan?: Plan;
+  next?: string;
+  demo: boolean;
+  justRegistered?: boolean;
+  emailPrefill?: string;
+}) {
   const signup = mode === 'signup';
   const [state, action, pending] = useActionState<AuthState, FormData>(signup ? signupAction : loginAction, {});
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const e = state.errors ?? {};
   const border = (bad?: string) => (bad ? 'border-red-400' : 'border-slate-300');
+  const emailDefault = state.values?.email ?? emailPrefill ?? '';
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.05fr]">
@@ -59,18 +69,15 @@ export default function AuthForm({ mode, plan, next, demo }: { mode: 'login' | '
             <span className="whitespace-nowrap font-serif text-[1.1em] font-normal italic tracking-[-0.01em] text-domu-blue">{signup ? 'loja online.' : 'de novo.'}</span>
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-slate-600">
-            {signup ? 'Leva um minuto. Depois você escolhe os produtos e coloca a loja no ar.' : 'Entre para ver sua loja, seus cliques e suas vendas.'}
+            {signup
+              ? 'Leva um minuto. Depois você entra, escolhe o plano e monta a loja.'
+              : 'Entre para ver sua loja, seus cliques e suas vendas.'}
           </p>
 
-          {signup && plan && (
-            <div className="mt-6 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
-              <span className="text-slate-600">
-                Plano <span className="font-semibold text-domu-navy">{PLANS[plan].label}</span> · {brl(PLANS[plan].price)}/mês
-              </span>
-              <Link href={`/cadastro?plano=${plan === 'PRO' ? 'essencial' : 'pro'}`} className="font-semibold text-domu-blue hover:underline">
-                Trocar
-              </Link>
-            </div>
+          {!signup && justRegistered && (
+            <p role="status" className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+              Conta criada com sucesso. Entre com o e-mail e a senha que você acabou de cadastrar.
+            </p>
           )}
 
           <form action={action} className="mt-8 grid gap-5" noValidate>
@@ -105,7 +112,7 @@ export default function AuthForm({ mode, plan, next, demo }: { mode: 'login' | '
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                defaultValue={state.values?.email}
+                defaultValue={emailDefault}
                 aria-invalid={Boolean(e.email)}
                 aria-describedby={e.email ? 'email-error' : undefined}
                 className={`${inputClass} ${border(e.email)}`}
@@ -201,7 +208,7 @@ export default function AuthForm({ mode, plan, next, demo }: { mode: 'login' | '
 
           {demo && (
             <p className="mt-8 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
-              Modo demonstração: o banco ainda não está ligado, então você entra no painel com dados de exemplo.
+              Modo demonstração: o banco ainda não está ligado. O fluxo de cadastro, login e plano funciona na interface, com dados de exemplo no painel.
             </p>
           )}
         </div>

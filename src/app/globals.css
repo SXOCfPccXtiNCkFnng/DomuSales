@@ -7,8 +7,28 @@
 }
 
 html {
+  color-scheme: light;
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * Autofill do Chrome: com color-scheme dark no <html> o fundo do input vira cinza
+ * escuro. Forçamos fundo branco e texto escuro em todos os campos do site.
+ */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0b0c10;
+  caret-color: #0b0c10;
+  box-shadow: 0 0 0 1000px #fff inset;
+  transition: background-color 99999s ease-out 0s;
 }
 
 body {
@@ -70,7 +90,12 @@ body {
  * Troca as cores claras dentro de .landing; o que tem a classe .theme-keep (telas de
  * celular, logos, cartões sobre fotos) continua claro.
  */
-.dark { color-scheme: dark; }
+/*
+ * O tema escuro só vale na página inicial (.landing). Fora dela o painel, o
+ * cadastro e os formulários continuam claros — senão o navegador pinta os
+ * inputs de cinza escuro (color-scheme).
+ */
+.dark:has(.landing) { color-scheme: dark; }
 .dark body:has(.landing),
 .dark .landing { background-color: #07080b; color: #e5e7eb; }
 .dark .landing .bg-white:where(:not(.theme-keep, .theme-keep *)) { background-color: #111318; }

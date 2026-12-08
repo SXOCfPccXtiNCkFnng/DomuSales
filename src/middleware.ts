@@ -2,9 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/auth/rules';
 
 /**
- * Porta do painel: sem o cookie de sessão, manda para /entrar (e volta depois).
- * A sessão em si é conferida no banco pelo layout do painel. Em modo demonstração
- * (Supabase ainda não configurado) o painel fica aberto.
+ * Porta do painel e da escolha de plano: sem o cookie de sessão, manda para /entrar
+ * (e volta depois). A sessão em si é conferida no banco pelo layout / página.
+ * Em modo demonstração (Supabase ainda não configurado) essas rotas ficam abertas.
  */
 export function middleware(req: NextRequest) {
   const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -15,4 +15,4 @@ export function middleware(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ['/painel/:path*'] };
+export const config = { matcher: ['/painel/:path*', '/escolher-plano'] };
