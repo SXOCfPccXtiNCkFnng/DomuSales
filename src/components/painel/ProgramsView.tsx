@@ -1,22 +1,18 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { Link2, RefreshCw } from 'lucide-react';
+import { ExternalLink, Link2, RefreshCw } from 'lucide-react';
 import { ChannelIcon } from '@/components/brand';
 import { PageHeader } from '@/components/painel/ui';
 import { FEATURED_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels';
 import { formatMetric, hydrate, metricOf, periodDays, sumDays, type Day, type SerialDay } from '@/lib/metrics';
 import { saveProgramAction } from '@/lib/painel/actions';
 
-const SIGNUP_HINT: Record<string, string> = {
-  SHOPEE: 'Programa de Afiliados Shopee',
-  MERCADO_LIVRE: 'Programa de Afiliados Mercado Livre',
-  AMAZON: 'Amazon Associados',
-  MAGALU: 'Parceiro Magalu',
-  SHEIN: 'Programa de afiliados Shein',
-  TIKTOK_SHOP: 'Afiliados TikTok Shop',
-  HOTMART: 'Afiliado Hotmart',
-};
+const DEFAULT_STEPS = [
+  'Cadastre-se no programa de afiliados pelo botão abaixo',
+  'Gere o link do produto no painel do programa',
+  'Volte aqui, ligue o programa e cole o link na sua loja',
+];
 
 export default function ProgramsView({
   history: serial,
@@ -81,6 +77,25 @@ export default function ProgramsView({
         </div>
       </div>
 
+      <section className="panel mb-5 p-5 sm:p-6">
+        <h2 className="font-display text-base font-bold text-domu-navy">Como funciona, em 3 passos</h2>
+        <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+          {[
+            { n: '1', t: 'Cadastre-se no programa', d: 'Use o botão de cada cartão para abrir o site oficial e se inscrever.' },
+            { n: '2', t: 'Gere o link do produto', d: 'No painel do programa, copie o link de afiliado do que você quer divulgar.' },
+            { n: '3', t: 'Ligue aqui e cole na loja', d: 'Ative o programa nesta tela e cole o link em Produtos ou na criação da loja.' },
+          ].map((s) => (
+            <li key={s.n} className="flex gap-3 rounded-lg bg-slate-50 p-4">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-domu-blue text-sm font-bold text-white">{s.n}</span>
+              <div>
+                <p className="text-sm font-semibold text-domu-navy">{s.t}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-slate-500">{s.d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {FEATURED_PROGRAMS.map((p) => (
           <ProgramCard
@@ -134,6 +149,8 @@ function ProgramCard({
   const id = program.id as Channel;
   const inputId = `tag-${id}`;
   const t = sumDays(periodDays(30, history).current, id);
+  const steps = program.affiliateSteps?.length ? program.affiliateSteps : DEFAULT_STEPS;
+
   return (
     <article className="panel relative flex flex-col overflow-hidden">
       {/* Faixa na cor da marca, para reconhecer o programa de longe */}
@@ -181,14 +198,46 @@ function ProgramCard({
               value={tag}
               onChange={(e) => onTag(e.target.value)}
               placeholder="Ex.: ana-achadinhos"
-              className="h-10 rounded-md bg-slate-50 px-3 text-sm font-normal outline-none ring-1 ring-slate-200 focus:bg-white focus:ring-2 focus:ring-domu-blue"
+              className="h-10 rounded-md bg-white px-3 text-sm font-normal text-domu-ink outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-domu-blue"
             />
           </label>
+          {program.affiliateUrl && (
+            <div className="border-t border-slate-100 px-5 pb-5">
+              <a
+                href={program.affiliateUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-semibold text-domu-blue hover:underline"
+              >
+                Abrir painel do {program.label} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              </a>
+            </div>
+          )}
         </>
       ) : (
-        <p className="mx-5 mb-5 mt-auto border-t border-slate-100 pt-4 text-sm text-slate-500">
-          Ainda não é afiliado? Procure por &quot;{SIGNUP_HINT[id]}&quot;, faça o cadastro e depois ligue aqui.
-        </p>
+        <div className="mx-5 mb-5 mt-auto border-t border-slate-100 pt-4">
+          <p className="text-sm font-medium text-domu-navy">Ainda não é afiliado?</p>
+          <ol className="mt-2 grid gap-1.5 text-[13px] leading-snug text-slate-500">
+            {steps.map((step, i) => (
+              <li key={step} className="flex gap-2">
+                <span className="font-semibold text-slate-400">{i + 1}.</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+          {program.affiliateUrl ? (
+            <a
+              href={program.affiliateUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary mt-4 h-10 min-h-0 w-full text-[13px]"
+            >
+              Cadastrar no {program.label} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </a>
+          ) : (
+            <p className="mt-3 text-[13px] text-slate-500">Procure o programa de afiliados do {program.label} e, depois de aprovado, ligue aqui.</p>
+          )}
+        </div>
       )}
     </article>
   );

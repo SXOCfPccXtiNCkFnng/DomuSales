@@ -168,7 +168,7 @@ export default function Home() {
                 <p className="text-sm leading-snug text-white/65">
                   Produtos das maiores lojas do Brasil
                   <br />
-                  A partir de <span className="font-semibold text-white">{brl(49.9)} por mês</span>, sem fidelidade
+                  A partir de <span className="font-semibold text-white">{brl(PLANS[0].price)} por mês</span>, sem fidelidade
                 </p>
               </div>
             </div>

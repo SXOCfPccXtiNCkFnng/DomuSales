@@ -1,8 +1,8 @@
 import type { Plan } from '@/lib/auth/rules';
 
 /**
- * Planos (preços PROVISÓRIOS, ainda não validados pelo Alan). Fonte única: a página inicial
- * e as configurações leem daqui.
+ * Planos (fonte única: página inicial e configurações).
+ * Valores alinhados ao pacote (vários programas, produto próprio, IA no Pro).
  */
 export const PLANS: {
   id: Plan;
@@ -20,7 +20,7 @@ export const PLANS: {
   {
     id: 'ESSENCIAL',
     name: 'Essencial',
-    price: 49.9,
+    price: 69.9,
     blurb: 'Para tirar a primeira loja do papel.',
     cta: 'Começar no Essencial',
     stores: 1,
@@ -30,7 +30,7 @@ export const PLANS: {
   {
     id: 'PRO',
     name: 'Pro',
-    price: 99.9,
+    price: 129.9,
     blurb: 'Para quem quer vender todo dia.',
     cta: 'Começar no Pro',
     highlight: true,

@@ -133,7 +133,7 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
     return { ok: true, slug: draft.slug, demo: true, published: draft.publish };
   }
 
-  // O catálogo "em alta" ainda é de exemplo: só vale na demonstração (chega com a API da Shopee).
+  // O catálogo "em alta" ainda é de exemplo: só vale na demonstração (chega com as APIs dos programas).
   if (draft.products.some((p) => p.source === 'catalog')) return { ok: false, errors: { products: 'Cole o link do produto ou cadastre um produto seu.' } };
 
   const account = await currentAccount();

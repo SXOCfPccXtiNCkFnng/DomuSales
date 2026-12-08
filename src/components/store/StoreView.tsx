@@ -604,10 +604,15 @@ export function StoreFooter({ store, products, preview = false }: { store: Store
             <span className="-ml-1 font-display font-bold text-sky-300">Sales</span>
           </span>
           ) : (
-            <Link href="/" className="inline-flex shrink-0 items-center gap-1.5 text-white/55 transition hover:text-white">
-            Loja criada com <span className="font-display font-bold text-white">Domu</span>
-            <span className="-ml-1 font-display font-bold text-sky-300">Sales</span>
-          </Link>
+            <Link
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 text-white/55 transition hover:text-white"
+            >
+              Loja criada com <span className="font-display font-bold text-white">Domu</span>
+              <span className="-ml-1 font-display font-bold text-sky-300">Sales</span>
+            </Link>
           )}
         </div>
       </div>

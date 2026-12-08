@@ -10,7 +10,7 @@ export default async function ProdutosPage() {
     <ProductsView
       products={products}
       stores={stores.map((s) => ({ slug: s.slug, name: s.name }))}
-      // O catálogo "Em alta" ainda é de exemplo: no modo real chega com a integração da Shopee.
+      // O catálogo "Em alta" ainda é de exemplo: no modo real chega com as integrações dos programas.
       trending={account ? [] : TRENDING}
       demo={!account}
     />

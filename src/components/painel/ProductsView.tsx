@@ -123,9 +123,9 @@ export default function ProductsView({ products, stores, trending, demo }: { pro
 
       {tab === 'alta' && trending.length === 0 ? (
         <section className="panel mt-4 max-w-2xl p-6">
-          <p className="font-display text-lg font-bold text-domu-navy">Os produtos em alta chegam com a Shopee</p>
+          <p className="font-display text-lg font-bold text-domu-navy">Os produtos em alta vêm das lojas parceiras</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
-            Quando a integração com a Shopee for ligada, os mais vendidos aparecem aqui para você colocar na loja com um toque. Por enquanto, cole o link do produto acima.
+            Quando as integrações forem ligadas, os mais vendidos da Shopee, do Mercado Livre, da Amazon, Magalu, Shein, TikTok Shop, Hotmart e das outras aparecem aqui para você colocar na loja com um toque. Por enquanto, cole o link do produto acima.
           </p>
         </section>
       ) : tab === 'meus' && products.length === 0 ? (

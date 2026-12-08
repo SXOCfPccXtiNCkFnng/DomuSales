@@ -11,7 +11,7 @@ export default function StorePaused({ name, color }: { name: string; color: stri
         <p className="mt-2 text-[15px] leading-relaxed text-slate-500">A loja volta assim que a dona colocar no ar de novo. Guarde este link e tente mais tarde.</p>
         <p className="mt-10 text-xs text-slate-400">
           Loja criada com{' '}
-          <Link href="/" className="font-semibold text-slate-500 hover:text-domu-navy">
+          <Link href="/" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-500 hover:text-domu-navy">
             Domu Sales
           </Link>
         </p>
