@@ -18,14 +18,53 @@ import { backgroundCredit } from '@/lib/store/themes';
  */
 
 export const discount = (p: Product) => (p.oldPrice ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
-export const initials = (name: string) =>
-  name
-    .split(' ')
-    .filter((w) => w.length > 2)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase() || name.charAt(0).toUpperCase();
+
+/** Iniciais para fallback (2 letras). Preferir StoreMark na interface. */
+export const initials = (name: string) => {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return words.slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const w = words[0] || '?';
+  return (w.length >= 2 ? w.slice(0, 2) : w).toUpperCase();
+};
+
+/**
+ * Marca da loja no topo: nome curto vira o próprio ícone; nome longo vira
+ * monograma de 2 letras (em vez de um quadrado com uma letra só).
+ */
+export function StoreMark({
+  name,
+  color,
+  size = 'md',
+  className = '',
+}: {
+  name: string;
+  color: string;
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+}) {
+  const trimmed = name.trim() || 'Loja';
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  const shortWord = words.length === 1 && trimmed.length <= 12;
+  const box = { sm: 'h-8 min-w-8 px-1.5 text-[11px]', md: 'h-9 min-w-9 px-2 text-xs', lg: 'h-11 min-w-11 px-2.5 text-sm' }[size];
+  const label = shortWord ? trimmed : initials(trimmed);
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-lg font-display font-extrabold tracking-tight text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] ${box} ${shortWord ? 'max-w-[10rem] truncate' : ''} ${className}`}
+      style={{ background: `linear-gradient(145deg, ${color} 0%, ${color}cc 100%)` }}
+      aria-hidden
+    >
+      {label}
+    </span>
+  );
+}
+
+/** Se a marca já mostra o nome inteiro, não repetir o texto ao lado. */
+export const markShowsFullName = (name: string) => {
+  const trimmed = name.trim();
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  return words.length === 1 && trimmed.length > 0 && trimmed.length <= 12;
+};
+
 export const slugify = (s: string) =>
   s
     .normalize('NFD')
@@ -256,11 +295,11 @@ export default function StoreView({
 
         <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
           <div className="flex items-center justify-between py-5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg font-display text-xs font-extrabold text-white" style={{ background: c }}>
-                {initials(store.name)}
-              </span>
-              <span className={`text-sm font-semibold ${light ? 'text-domu-navy' : 'text-white/90'}`}>{store.name}</span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <StoreMark name={store.name} color={c} />
+              {!markShowsFullName(store.name) && (
+                <span className={`truncate text-sm font-semibold ${light ? 'text-domu-navy' : 'text-white/90'}`}>{store.name}</span>
+              )}
             </div>
             <nav aria-label="Loja" className="flex items-center gap-1 text-sm font-medium">
               <a href={nav('#produtos')} className={`hidden min-h-[40px] items-center rounded-md px-3 transition sm:flex ${light ? 'text-slate-600 hover:bg-slate-100 hover:text-domu-navy' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>
@@ -487,11 +526,9 @@ export function StoreFooter({ store, products, preview = false }: { store: Store
       <div className="mx-auto max-w-6xl px-5 pb-8 pt-16 sm:px-8">
         <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr_1fr]">
           <div className="max-w-sm">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg font-display text-xs font-extrabold text-white" style={{ background: c }}>
-                {initials(store.name)}
-              </span>
-              <span className="store-head text-xl !tracking-normal">{store.name}</span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <StoreMark name={store.name} color={c} size="lg" />
+              {!markShowsFullName(store.name) && <span className="store-head truncate text-xl !tracking-normal">{store.name}</span>}
             </div>
             {store.tagline && <p className="mt-4 text-sm leading-relaxed text-white/60">{store.tagline}</p>}
             {store.whatsapp && (

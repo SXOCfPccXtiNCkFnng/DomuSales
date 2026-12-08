@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount, type Account } from '@/lib/auth/session';
 import { planById, storesLabel } from '@/lib/plans';
@@ -7,6 +8,15 @@ import { DEMO_PRODUCTS, DEMO_STORES } from '@/lib/demo';
 import { checkSlug, checkStoreDraft, cleanHighlights, normalizeWhatsapp, parsePrice, type StoreDraft, type StoreErrors } from './rules';
 import { DEFAULT_FONT, DEFAULT_HERO } from './look';
 import { LIBRARY_BACKGROUNDS } from './themes';
+
+/** Depois de criar ou editar: a lista de lojas e o painel atualizam sem precisar dar F5. */
+function refreshStorePaths(slug: string, previousSlug?: string) {
+  revalidatePath('/painel', 'layout');
+  revalidatePath('/painel/lojas');
+  revalidatePath('/painel/produtos');
+  revalidatePath(`/${slug}`);
+  if (previousSlug && previousSlug !== slug) revalidatePath(`/${previousSlug}`);
+}
 
 /** A imagem de fundo só pode ser uma foto pronta ou um arquivo desta conta no Storage. */
 /** Foto enviada pela própria conta (Storage) ou, na demonstração, data URL. */
@@ -173,6 +183,7 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
     }
   }
 
+  refreshStorePaths(draft.slug);
   return { ok: true, slug: draft.slug, demo: false, published: draft.publish };
 }
 
@@ -253,5 +264,6 @@ export async function updateStoreAction(originalSlug: string, input: StoreDraft)
   const removed = [...current].filter((id) => !ids.includes(id));
   if (removed.length) await db.from('products').delete().in('id', removed).eq('account_id', account.id);
 
+  refreshStorePaths(draft.slug, originalSlug);
   return { ok: true, slug: draft.slug, demo: false, published: draft.publish };
 }

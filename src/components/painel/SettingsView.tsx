@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Check, Download, Laptop, Loader2, LogOut, Smartphone, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import {
   changeEmailAction,
   changePasswordAction,
+  changePlanAction,
   deleteAccountAction,
   endOtherSessionsAction,
   exportDataAction,
@@ -16,7 +18,7 @@ import {
 } from '@/lib/account/actions';
 import { DELETE_WORD, PREFERENCE_ITEMS, type Preferences } from '@/lib/account/rules';
 import type { SettingsData } from '@/lib/account/queries';
-import { passwordChecks } from '@/lib/auth/rules';
+import { passwordChecks, type Plan } from '@/lib/auth/rules';
 import { PLANS, planById } from '@/lib/plans';
 import { brl } from '@/lib/demo';
 
@@ -351,70 +353,113 @@ function Security({ data }: { data: SettingsData }) {
 /* ---------- Plano ---------- */
 
 function PlanSection({ data, storeCount }: { data: SettingsData; storeCount: number }) {
-  const plan = planById(data.plan);
-  const used = Math.min(storeCount, plan.stores);
+  const router = useRouter();
+  const [current, setCurrent] = useState<Plan>(data.plan);
+  const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  useEffect(() => setCurrent(data.plan), [data.plan]);
+  const plan = planById(current);
+  const productLimit = plan.products;
+
+  const switchTo = (id: Plan) => {
+    if (id === current || pending) return;
+    setPendingPlan(id);
+    setMessage(null);
+    setError(null);
+    start(async () => {
+      const r = await changePlanAction({ plan: id });
+      setPendingPlan(null);
+      if (!r.ok) {
+        setError(r.errors.form ?? 'Não deu para trocar o plano.');
+        return;
+      }
+      setCurrent(id);
+      setMessage(r.message);
+      router.refresh();
+    });
+  };
+
   return (
-    <Section id="plano" title="Plano" text="Os preços ainda são provisórios. A troca de plano e o pagamento online entram aqui quando estiverem prontos.">
-      <div className="rounded-lg bg-domu-navy p-5 text-white">
+    <Section id="plano" title="Plano" text="Escolha o plano que combina com você. O pagamento online (Asaas) entra em breve — por agora a troca libera os limites na hora.">
+      <div className="rounded-lg bg-domu-navy p-5 text-white sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[.16em] text-white/50">Seu plano</p>
-            <p className="mt-1 font-display text-2xl font-extrabold">
-              {plan.name} <span className="font-serif text-xl font-normal italic text-white/80">{brl(plan.price)}/mês</span>
+            <p className="mt-1 font-display text-2xl font-extrabold tracking-tight">
+              {plan.name}{' '}
+              <span className="font-serif text-[1.15rem] font-normal italic text-white/75">{brl(plan.price)}/mês</span>
             </p>
-            {data.createdAt && <p className="mt-1 text-sm text-white/60">Com a Domu Sales desde {date(data.createdAt)}</p>}
+            {data.createdAt && <p className="mt-1 text-sm text-white/55">Com a Domu Sales desde {date(data.createdAt)}</p>}
           </div>
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Usage label="Lojas" value={`${storeCount} de ${plan.stores}`} pct={(used / plan.stores) * 100} />
-          <Usage
-            label="Produtos cadastrados"
-            value={String(data.counts.products)}
-            pct={plan.products === null ? 0 : Math.min(100, (data.counts.products / plan.products) * 100)}
-            hint={plan.products === null ? 'Sem limite' : `Até ${plan.products}`}
-          />
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          <Usage label="Lojas" used={storeCount} limit={plan.stores} />
+          <Usage label="Produtos" used={data.counts.products} limit={productLimit} />
         </div>
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-2">
         {PLANS.map((p) => {
-          const mine = p.id === data.plan;
+          const mine = p.id === current;
+          const loading = pending && pendingPlan === p.id;
           return (
-            <div key={p.id} className={`rounded-lg p-4 ${mine ? 'bg-domu-blue-soft ring-2 ring-domu-blue' : 'bg-slate-50'}`}>
+            <div key={p.id} className={`flex flex-col rounded-lg p-4 ${mine ? 'bg-domu-blue-soft ring-2 ring-domu-blue' : 'bg-slate-50'}`}>
               <div className="flex items-baseline justify-between gap-2">
                 <p className="font-display font-bold text-domu-navy">{p.name}</p>
-                <p className="text-sm font-semibold text-domu-navy">{brl(p.price)}/mês</p>
+                <p className="text-sm font-semibold tabular-nums text-domu-navy">{brl(p.price)}/mês</p>
               </div>
-              <ul className="mt-3 grid gap-1.5 text-[13px] text-slate-600">
+              <ul className="mt-3 grid flex-1 gap-1.5 text-[13px] text-slate-600">
                 {p.features.map((f) => (
                   <li key={f} className="flex gap-2">
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-domu-blue" aria-hidden /> {f}
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 text-[13px] font-semibold">
-                {mine ? <span className="text-domu-blue">Seu plano atual</span> : <span className="text-slate-500">Troca de plano em breve</span>}
-              </p>
+              {mine ? (
+                <p className="mt-4 text-[13px] font-semibold text-domu-blue">Seu plano atual</p>
+              ) : (
+                <button type="button" onClick={() => switchTo(p.id)} disabled={pending} className="btn-primary mt-4 h-10 min-h-0 w-full text-[13px] disabled:opacity-60">
+                  {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+                  {loading ? 'Trocando…' : `Mudar para o ${p.name}`}
+                </button>
+              )}
             </div>
           );
         })}
       </div>
+      {error && (
+        <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {message && !error && (
+        <p role="status" className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+          {message}
+        </p>
+      )}
+      <p className="mt-4 text-[13px] text-slate-500">Pagamento com Asaas em breve. Por enquanto a troca só ajusta o que o plano libera.</p>
     </Section>
   );
 }
 
-function Usage({ label, value, pct, hint }: { label: string; value: string; pct: number; hint?: string }) {
+function Usage({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+  const pct = limit === null || limit <= 0 ? 0 : Math.min(100, (used / limit) * 100);
   return (
     <div>
-      <div className="flex items-baseline justify-between text-sm">
-        <span className="text-white/70">{label}</span>
-        <span className="font-semibold">
-          {value} {hint && <span className="font-normal text-white/50">· {hint}</span>}
-        </span>
+      <div className="flex items-end justify-between gap-3">
+        <span className="text-sm text-white/65">{label}</span>
+        <p className="font-display text-[1.35rem] font-extrabold leading-none tracking-tight tabular-nums">
+          {used}
+          <span className="mx-1.5 text-base font-medium text-white/35">/</span>
+          <span className="text-base font-semibold text-white/70">{limit === null ? '∞' : limit}</span>
+        </p>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-sm bg-white/15">
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-sm bg-white/15">
         <div className="h-full rounded-sm bg-white transition-all" style={{ width: `${Math.max(pct, pct > 0 ? 4 : 0)}%` }} />
       </div>
+      <p className="mt-1.5 text-[12px] text-white/45">{limit === null ? 'Sem limite neste plano' : `Limite do plano: ${limit}`}</p>
     </div>
   );
 }

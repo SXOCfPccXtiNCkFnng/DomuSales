@@ -24,11 +24,20 @@ export default function StoresView({ stores, demo, maxStores, planName }: { stor
   // Lojas criadas na demonstração (guardadas só neste navegador).
   useEffect(() => {
     if (!demo) return;
-    try {
-      setLocal(JSON.parse(localStorage.getItem(DEMO_STORAGE_KEY) || '[]'));
-    } catch {
-      setLocal([]);
-    }
+    const read = () => {
+      try {
+        setLocal(JSON.parse(localStorage.getItem(DEMO_STORAGE_KEY) || '[]'));
+      } catch {
+        setLocal([]);
+      }
+    };
+    read();
+    window.addEventListener('storage', read);
+    window.addEventListener('focus', read);
+    return () => {
+      window.removeEventListener('storage', read);
+      window.removeEventListener('focus', read);
+    };
   }, [demo]);
   const removeLocal = (slug: string) => {
     const next = local.filter((s) => s.slug !== slug);

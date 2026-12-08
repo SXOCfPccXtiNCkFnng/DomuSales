@@ -8,7 +8,7 @@ import VisitBeacon from './VisitBeacon';
 import { AddToOrder, OrderBar } from './OrderCart';
 import { storePath } from '@/lib/seo';
 import { fontSet } from './fonts';
-import { discount, initials, orderLink, ProductCard, StoreFooter } from './StoreView';
+import { discount, markShowsFullName, orderLink, ProductCard, StoreFooter, StoreMark } from './StoreView';
 
 /**
  * Página de um produto da loja (/<loja>/p/<id>-<nome>). Existe principalmente para o Google:
@@ -29,10 +29,8 @@ export default function ProductPage({ store, product: p, products }: { store: St
       <header className="bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:px-8">
           <Link href={home} className="flex min-h-[44px] min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-display text-xs font-extrabold text-white" style={{ background: c }}>
-              {initials(store.name)}
-            </span>
-            <span className="truncate text-sm font-semibold text-domu-navy">{store.name}</span>
+            <StoreMark name={store.name} color={c} />
+            {!markShowsFullName(store.name) && <span className="truncate text-sm font-semibold text-domu-navy">{store.name}</span>}
           </Link>
           <Link href={`${home}#produtos`} className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-domu-navy">
             <ArrowLeft className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Todos os produtos</span>

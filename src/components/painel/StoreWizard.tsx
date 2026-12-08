@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, Copy, ExternalLink, Eye, Link2, Loader2, MessageCircle, Package, Plus, Trash2, X } from 'lucide-react';
-import StoreView from '@/components/store/StoreView';
+import StoreView, { markShowsFullName, StoreMark } from '@/components/store/StoreView';
 import SharePreview from './SharePreview';
 import { prepareAndUpload } from '@/lib/store/image-client';
 import StoreLookStep, { padHighlights, type Look } from './StoreLookStep';
@@ -882,17 +883,6 @@ export function StorePreview({
   const title = headline?.trim() || storeName;
   const words = title.split(' ');
   const last = words.length > 1 ? words.pop() : null;
-  const initials = useMemo(
-    () =>
-      storeName
-        .split(' ')
-        .filter((w) => w.length > 2)
-        .slice(0, 2)
-        .map((w) => w[0])
-        .join('')
-        .toUpperCase() || storeName[0]?.toUpperCase(),
-    [storeName],
-  );
   const shown = products.slice(0, 6);
 
   return (
@@ -911,9 +901,9 @@ export function StorePreview({
       {light ? (
         <div className="grid grid-cols-[1.1fr_1fr] items-center gap-3 bg-white px-5 pb-5 pt-4 text-domu-navy">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-bold text-white" style={{ background: color }}>{initials}</span>
-              <span className="truncate text-xs font-semibold">{storeName}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              <StoreMark name={storeName} color={color} size="sm" />
+              {!markShowsFullName(storeName) && <span className="truncate text-xs font-semibold">{storeName}</span>}
             </div>
             <p className="store-head mt-6 leading-[1.05]" style={{ fontSize: 'calc(1.35rem * var(--store-head-scale, 1))' }}>
               {words.join(' ')} {last && <span className="store-accent">{last}</span>}
@@ -936,9 +926,9 @@ export function StorePreview({
               <span className={`absolute inset-0 ${center ? 'bg-black/55' : 'bg-gradient-to-r from-black/75 via-black/45 to-black/10'}`} aria-hidden />
             </>
           )}
-          <div className="relative flex items-center gap-2 text-left">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-bold" style={{ background: heroImage || center ? color : 'rgb(255 255 255 / .15)' }}>{initials}</span>
-            <span className="truncate text-xs font-semibold text-white/90">{storeName}</span>
+          <div className="relative flex min-w-0 items-center gap-2 text-left">
+            <StoreMark name={storeName} color={heroImage || center ? color : 'rgb(255 255 255 / .2)'} size="sm" />
+            {!markShowsFullName(storeName) && <span className="truncate text-xs font-semibold text-white/90">{storeName}</span>}
           </div>
           <p
             className={`store-head relative leading-[1.05] ${heroImage ? 'mt-10' : 'mt-6'} ${center ? 'mx-auto max-w-[90%]' : heroImage ? 'max-w-[80%]' : ''}`}
@@ -974,6 +964,7 @@ export function StorePreview({
 /* ---------- Pronto ---------- */
 
 function Success({ done, name, color, editing }: { done: Done; name: string; color: string; editing: boolean }) {
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
   const url = `https://${APP_HOST}/${done.slug}`;
   const copy = async () => {
@@ -984,6 +975,10 @@ function Success({ done, name, color, editing }: { done: Done; name: string; col
     } catch {
       /* sem permissão */
     }
+  };
+  const goStores = () => {
+    router.push('/painel/lojas');
+    router.refresh();
   };
   return (
     <div className="mx-auto max-w-xl py-10 text-center">
@@ -1045,9 +1040,9 @@ function Success({ done, name, color, editing }: { done: Done; name: string; col
             Abrir loja <ExternalLink className="h-4 w-4" aria-hidden />
           </Link>
         )}
-        <Link href="/painel/lojas" className="btn-ghost">
+        <button type="button" onClick={goStores} className="btn-ghost">
           Ver minhas lojas
-        </Link>
+        </button>
       </div>
       {done.demo && (
         <p className="mt-8 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">

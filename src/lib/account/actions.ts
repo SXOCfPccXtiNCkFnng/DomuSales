@@ -1,11 +1,13 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount, currentTokenHash, endSession } from '@/lib/auth/session';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
-import { checkEmail, checkName, checkNewPassword, normalizeEmail, SESSION_COOKIE } from '@/lib/auth/rules';
+import { checkEmail, checkName, checkNewPassword, normalizeEmail, parsePlan, SESSION_COOKIE, type Plan } from '@/lib/auth/rules';
+import { planById, storesLabel } from '@/lib/plans';
 import { checkWhatsapp, normalizeWhatsapp } from '@/lib/store/rules';
 import { DELETE_WORD, readPreferences, type Preferences } from './rules';
 
@@ -145,6 +147,41 @@ export async function deleteAccountAction(input: { password: string; confirm: st
   if (error) return { ok: false, errors: { form: 'Não deu para excluir agora. Tente de novo.' } };
   (await cookies()).delete(SESSION_COOKIE);
   redirect('/?conta=excluida');
+}
+
+/**
+ * Troca o plano da conta. O pagamento Asaas entra depois: por agora só libera
+ * os limites. Não dá para voltar ao Essencial se a pessoa já tem mais lojas do
+ * que o Essencial permite.
+ */
+export async function changePlanAction(input: { plan: string }): Promise<Result> {
+  const plan = parsePlan(input?.plan) as Plan;
+  const c = await ctx();
+  if (c.demo) return DEMO_OK(`Plano ${planById(plan).name} conferido`);
+  if ('error' in c) return c.error!;
+  if (plan === c.account.plan) return { ok: true, message: 'Esse já é o seu plano.' };
+
+  const next = planById(plan);
+  const { count } = await c.db.from('stores').select('id', { count: 'exact', head: true }).eq('account_id', c.account.id);
+  if ((count ?? 0) > next.stores) {
+    return {
+      ok: false,
+      errors: {
+        form: `Você tem ${storesLabel(count ?? 0)}. O plano ${next.name} libera só ${storesLabel(next.stores)}. Apague ou deixe só ${next.stores} antes de mudar.`,
+      },
+    };
+  }
+
+  const { error } = await c.db
+    .from('accounts')
+    .update({ plan, plan_chosen_at: new Date().toISOString() })
+    .eq('id', c.account.id);
+  if (error) return { ok: false, errors: { form: 'Não deu para trocar o plano agora. Tente de novo.' } };
+  // TODO(Asaas): criar/atualizar assinatura e cobrar a diferença.
+  revalidatePath('/painel', 'layout');
+  revalidatePath('/painel/configuracoes');
+  revalidatePath('/painel/lojas');
+  return { ok: true, message: `Pronto: você está no plano ${next.name}.` };
 }
 
 /** Sair (botão da tela de configurações). */
