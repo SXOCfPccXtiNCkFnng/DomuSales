@@ -4,6 +4,7 @@ import { ActionButton } from '@/components/interno/ActionButton';
 import { cleanExpiredSessionsAction } from '@/lib/interno/actions';
 import { requireAdmin } from '@/lib/interno/guard';
 import { countOf, int } from '@/lib/interno/queries';
+import { EMAIL_FROM, emailProvider } from '@/lib/email/send';
 
 type Status = 'ok' | 'warn' | 'fail' | 'info';
 type Check = { label: string; status: Status; detail: string };
@@ -43,6 +44,8 @@ export default async function InternoSaude() {
       }),
     ],
     ['0007 (painel interno)', db.rpc('interno_daily', { p_days: 1 })],
+    ['0008 (escolha do plano)', db.from('accounts').select('plan_chosen_at').limit(1)],
+    ['0009 (senha nova e vendas da Shopee)', db.from('password_resets').select('token_hash', { head: true, count: 'exact' })],
     ['0008 (plano escolhido)', db.from('accounts').select('plan_chosen_at').limit(1)],
   ];
   const results = await Promise.all(probes.map(([, p]) => p));
@@ -87,9 +90,26 @@ export default async function InternoSaude() {
       detail: has('GEMINI_API_KEY') ? 'Chave configurada: textos e imagens da loja saem da IA.' : 'Sem GEMINI_API_KEY: a criação de loja usa textos prontos e fotos da biblioteca.',
     },
     {
-      label: 'Serviço de e-mail',
-      status: 'info',
-      detail: 'Ainda não existe. Sem ele não há recuperar senha nem confirmação de e-mail.',
+      label: 'E-mails',
+      status: emailProvider() ? 'ok' : 'warn',
+      detail: emailProvider()
+        ? `Ligado pelo ${emailProvider() === 'smtp' ? `SMTP (${process.env.SMTP_HOST})` : 'Resend'}. Boas-vindas, senha nova e aviso de senha trocada saem de ${EMAIL_FROM}.`
+        : 'Sem SMTP_HOST/SMTP_USER/SMTP_PASS (nem RESEND_API_KEY): os e-mails de boas-vindas e de senha nova não são enviados (o resto funciona).',
+    },
+    {
+      label: 'Sincronização automática (Vercel Cron)',
+      status: has('CRON_SECRET') ? 'ok' : 'warn',
+      detail: has('CRON_SECRET')
+        ? 'A cada 6 horas: vendas dos últimos 7 dias e preços de quem conectou a Shopee.'
+        : 'Sem CRON_SECRET: a sincronização agendada não roda (o botão "Atualizar vendas agora" continua funcionando).',
+    },
+    {
+      label: 'Mercado Livre (app de desenvolvedor)',
+      status: has('ML_CLIENT_ID') && has('ML_CLIENT_SECRET') ? 'ok' : 'warn',
+      detail:
+        has('ML_CLIENT_ID') && has('ML_CLIENT_SECRET')
+          ? 'Ligado: link colado do Mercado Livre traz nome, preço e foto pela API.'
+          : 'Sem ML_CLIENT_ID/ML_CLIENT_SECRET: link do Mercado Livre entra, mas nome e preço são digitados à mão.',
     },
     {
       label: 'Cifra de chaves (CREDENTIALS_KEY)',
@@ -102,7 +122,7 @@ export default async function InternoSaude() {
       label: 'Shopee Afiliados',
       status: has('CREDENTIALS_KEY') ? 'ok' : 'info',
       detail: has('CREDENTIALS_KEY')
-        ? 'Cada conta cola App ID e Secret em Programas; os produtos em alta usam o offerLink dela.'
+        ? 'Cada conta cola App ID e Secret em Programas: produtos em alta e busca com o link dela, link colado preenchido sozinho, vendas e preços sincronizados.'
         : 'Integração pronta no código. Falta CREDENTIALS_KEY e a pessoa pedir acesso no portal Open API da Shopee.',
     },
     {

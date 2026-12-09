@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase';
 import { DEMO_PLAN_COOKIE, SESSION_COOKIE, SESSION_DAYS, type Plan } from './rules';
@@ -28,24 +29,21 @@ export async function startSession(accountId: string) {
   });
 }
 
-/** Conta da sessão atual, ou null (sem cookie, sessão vencida ou apagada). */
-export async function currentAccount(): Promise<Account | null> {
+/**
+ * Conta da sessão atual, ou null (sem cookie, sessão vencida ou apagada).
+ * Com cache por requisição: layout e página pedem a conta, mas o banco é consultado uma vez só.
+ */
+export const currentAccount = cache(async (): Promise<Account | null> => {
   const db = supabaseAdmin();
   if (!db) return null;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const { data } = await db
-    .from('sessions')
-    .select('expires_at, accounts(id, name, email, plan, plan_chosen_at)')
-    .eq('token_hash', sha256(token))
-    .maybeSingle();
+  const { data } = await db.from('sessions').select('expires_at, accounts(id, name, email, plan, plan_chosen_at)').eq('token_hash', sha256(token)).maybeSingle();
   if (!data || new Date(data.expires_at) < new Date()) return null;
-  const row = (Array.isArray(data.accounts) ? data.accounts[0] : data.accounts) as
-    | { id: string; name: string; email: string; plan: Plan; plan_chosen_at: string | null }
-    | null;
+  const row = (Array.isArray(data.accounts) ? data.accounts[0] : data.accounts) as { id: string; name: string; email: string; plan: Plan; plan_chosen_at: string | null } | null;
   if (!row) return null;
   return { id: row.id, name: row.name, email: row.email, plan: row.plan, planChosen: Boolean(row.plan_chosen_at) };
-}
+});
 
 /** No modo demonstração, o cookie marca se a pessoa já passou pela tela de plano. */
 export async function demoPlanChosen(): Promise<boolean> {

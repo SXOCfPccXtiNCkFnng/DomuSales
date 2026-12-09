@@ -33,6 +33,7 @@ type ProductRow = {
   affiliate_url: string | null;
   category: string | null;
   commission_pct: number | null;
+  external_id?: string | null;
 };
 
 const toProduct = (p: ProductRow): Product => ({
@@ -125,7 +126,7 @@ export async function getOwnStoreForEdit(accountId: string, slug: string): Promi
   if (!db) return null;
   const { data } = await db
     .from('stores')
-    .select('slug, name, tagline, color, whatsapp, published, headline, about, highlights, hero_image_url, hero_style, font, store_products(position, products(id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct))')
+    .select('slug, name, tagline, color, whatsapp, published, headline, about, highlights, hero_image_url, hero_style, font, store_products(position, products(id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct, external_id))')
     .eq('slug', slug)
     .eq('account_id', accountId)
     .maybeSingle<Omit<Row, 'id'>>();
@@ -146,6 +147,9 @@ export async function getOwnStoreForEdit(accountId: string, slug: string): Promi
         url: own ? undefined : (p.affiliate_url ?? undefined),
         image: p.image_url ?? undefined,
         category: p.category ?? undefined,
+        externalId: p.external_id ?? undefined,
+        oldPrice: p.old_price ? Number(p.old_price) : undefined,
+        commissionPct: p.commission_pct ? Number(p.commission_pct) : undefined,
       };
     });
   return {

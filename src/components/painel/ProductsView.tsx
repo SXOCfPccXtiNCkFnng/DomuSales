@@ -20,16 +20,23 @@ export default function ProductsView({
   stores,
   trending,
   trendingSource = 'none',
+  trendingError,
+  search,
+  initialTab,
   demo,
 }: {
   products: PanelProduct[];
   stores: StoreRef[];
   trending: Product[];
   trendingSource?: 'shopee' | 'demo' | 'none';
+  trendingError?: string;
+  search?: { keyword: string; sort: string; sorts: { id: string; label: string }[] };
+  initialTab?: 'meus' | 'alta';
   demo: boolean;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'meus' | 'alta'>(demo || trendingSource === 'shopee' ? 'alta' : 'meus');
+  const [tab, setTab] = useState<'meus' | 'alta'>(initialTab ?? (demo || trendingSource === 'shopee' ? 'alta' : 'meus'));
+  const shopeeLive = tab === 'alta' && trendingSource === 'shopee';
   const [category, setCategory] = useState('Todas');
   const [q, setQ] = useState('');
   const [link, setLink] = useState('');
@@ -111,8 +118,9 @@ export default function ProductsView({
             {t.label}
           </button>
         ))}
-        {categories.length > 2 && <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />}
-        {categories.length > 2 &&
+        {!shopeeLive && categories.length > 2 && <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />}
+        {!shopeeLive &&
+          categories.length > 2 &&
           categories.map((c) => (
             <button
               key={c}
@@ -124,7 +132,7 @@ export default function ProductsView({
               {c}
             </button>
           ))}
-        {source.length > 8 && (
+        {!shopeeLive && source.length > 8 && (
           <label className="ml-auto flex h-10 w-full items-center gap-2 rounded-md bg-white px-3 shadow-[0_1px_2px_rgb(15_23_42/0.06)] focus-within:ring-2 focus-within:ring-domu-blue sm:w-64">
             <Search className="h-4 w-4 text-slate-400" aria-hidden />
             <span className="sr-only">Buscar produto</span>
@@ -132,6 +140,30 @@ export default function ProductsView({
           </label>
         )}
       </div>
+
+      {shopeeLive && search && (
+        <form action="/painel/produtos" className="panel mt-4 flex flex-col gap-2 p-3 sm:flex-row sm:items-center" role="search">
+          <input type="hidden" name="aba" value="alta" />
+          <label className="flex h-10 flex-1 items-center gap-2 rounded-md bg-slate-50 px-3 ring-1 ring-transparent focus-within:bg-white focus-within:ring-domu-blue">
+            <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+            <span className="sr-only">Buscar na Shopee</span>
+            <input name="busca" defaultValue={search.keyword} placeholder="Buscar na Shopee: fone, air fryer, maquiagem…" className="h-full w-full bg-transparent text-sm outline-none" />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <span className="sr-only">Ordenar</span>
+            <select name="ordem" defaultValue={search.sort} className="h-10 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-domu-ink">
+              {search.sorts.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="btn-dark h-10 min-h-0">
+            Buscar
+          </button>
+        </form>
+      )}
 
       {tab === 'alta' && trendingSource === 'none' ? (
         <section className="panel mt-4 max-w-2xl p-6">
@@ -145,9 +177,9 @@ export default function ProductsView({
         </section>
       ) : tab === 'alta' && trendingSource === 'shopee' && trending.length === 0 ? (
         <section className="panel mt-4 max-w-2xl p-6">
-          <p className="font-display text-lg font-bold text-domu-navy">Shopee conectada, sem ofertas agora</p>
+          <p className="font-display text-lg font-bold text-domu-navy">{trendingError ? 'A Shopee não respondeu agora' : search?.keyword ? 'Nada encontrado com essa busca' : 'Shopee conectada, sem ofertas agora'}</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
-            A API respondeu sem produtos ou falhou neste momento. Tente de novo em alguns minutos, ou cole um link acima.
+            {trendingError ? `${trendingError} ` : search?.keyword ? 'Tente outra palavra. ' : ''}Tente de novo em alguns minutos, ou cole um link acima.
           </p>
           <Link href="/painel/programas" className="btn-ghost mt-4 inline-flex">
             Ver conexão
@@ -167,7 +199,7 @@ export default function ProductsView({
         <>
           {tab === 'alta' && trendingSource === 'shopee' && (
             <p className="mt-4 text-sm text-slate-500">
-              Ofertas da Shopee com o <span className="font-semibold text-domu-navy">link afiliado da conta conectada</span>. Toque para colocar na loja.
+              {search?.keyword ? <>Resultados para &quot;{search.keyword}&quot; na Shopee, </> : <>Ofertas da Shopee </>}com o <span className="font-semibold text-domu-navy">seu link de afiliado</span>. Nome, preço e foto vão juntos para a loja.
             </p>
           )}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">

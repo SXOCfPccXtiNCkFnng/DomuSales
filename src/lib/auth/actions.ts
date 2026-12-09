@@ -1,20 +1,13 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
+import { sendEmail } from '@/lib/email/send';
+import { welcomeEmail } from '@/lib/email/templates';
 import { supabaseAdmin } from '@/lib/supabase';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './password';
 import { demoPlanChosen, endSession, startSession } from './session';
-import {
-  LOCK_MINUTES,
-  MAX_FAILED_LOGINS,
-  checkEmail,
-  checkName,
-  checkNewPassword,
-  normalizeEmail,
-  parsePlan,
-  safeNext,
-  type AuthState,
-} from './rules';
+import { LOCK_MINUTES, MAX_FAILED_LOGINS, checkEmail, checkName, checkNewPassword, normalizeEmail, parsePlan, safeNext, type AuthState } from './rules';
 
 const field = (data: FormData, name: string) => String(data.get(name) ?? '');
 
@@ -60,6 +53,12 @@ export async function signupAction(_prev: AuthState, data: FormData): Promise<Au
   if (error?.code === '23505') return { errors: { email: 'Já existe uma conta com esse e-mail. Entre ou use outro e-mail.' }, values };
   if (error || !created) return { errors: { form: 'Não conseguimos criar sua conta agora. Tente de novo em instantes.' }, values };
 
+  // E-mail de boas-vindas depois de responder (o cadastro não espera o envio).
+  after(async () => {
+    const sent = await sendEmail({ to: email, ...welcomeEmail(name) });
+    if (sent.ok) await db.from('accounts').update({ welcome_sent_at: new Date().toISOString() }).eq('id', created.id);
+  });
+
   redirect(`/entrar?cadastro=ok&email=${encodeURIComponent(email)}`);
 }
 
@@ -87,11 +86,7 @@ export async function loginAction(_prev: AuthState, data: FormData): Promise<Aut
     redirect(next);
   }
 
-  const { data: account } = await db
-    .from('accounts')
-    .select('id, password_hash, failed_logins, locked_until, plan_chosen_at')
-    .eq('email', email)
-    .maybeSingle();
+  const { data: account } = await db.from('accounts').select('id, password_hash, failed_logins, locked_until, plan_chosen_at').eq('email', email).maybeSingle();
 
   const lockedUntil = account?.locked_until ? new Date(account.locked_until) : null;
   if (lockedUntil && lockedUntil > new Date()) {

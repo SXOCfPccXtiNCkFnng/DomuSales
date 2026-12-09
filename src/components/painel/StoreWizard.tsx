@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, Copy, ExternalLink, Eye, Link2, Loader2, MessageCircle, Package, Plus, Trash2, X } from 'lucide-react';
@@ -17,6 +18,7 @@ import { ChannelIcon, ProductThumb } from '@/components/brand';
 import { CHANNEL_LABELS, detectChannel } from '@/lib/channels';
 import { brl, TRENDING, type Product } from '@/lib/demo';
 import { checkSlugAction, createStoreAction, updateStoreAction } from '@/lib/store/actions';
+import { resolveLinkAction, type LinkInfo } from '@/lib/links/actions';
 import type { StoreInitial } from '@/lib/store/initial';
 import {
   checkAbout,
@@ -675,25 +677,66 @@ function LinkForm({ disabled, onAdd, initialUrl = '' }: { disabled: boolean; onA
   const [title, setTitle] = useState('');
   const [price, setPrice] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Dados lidos do link (nome, preço, foto, link de afiliado da Shopee conectada).
+  const [info, setInfo] = useState<LinkInfo | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [reading, startReading] = useTransition();
   const channel = url.trim() ? detectChannel(url) : null;
+
+  // Quando o link fica completo, busca os dados sozinho (espera a pessoa parar de digitar).
+  useEffect(() => {
+    const raw = url.trim();
+    setInfo(null);
+    setNote(null);
+    if (!raw || !detectChannel(raw) || !/^https?:\/\/[^/]+\.[^/]+/i.test(raw)) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      startReading(async () => {
+        const r = await resolveLinkAction(raw);
+        if (!alive) return;
+        if (!r.ok) return setNote(r.error);
+        setInfo(r.info);
+        setNote(r.note ?? null);
+        if (r.info.title) setTitle((cur) => cur || r.info.title!.slice(0, PRODUCT_TITLE_MAX));
+        if (r.info.price !== undefined) setPrice((cur) => cur || r.info.price!.toFixed(2).replace('.', ','));
+      });
+    }, 500);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [url]);
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!channel) return setError('Cole o link completo do produto, começando com https://');
-    const p: DraftProduct = { key: `l-${Date.now()}`, source: 'link', channel, url: url.trim(), title: title.trim(), price: parsePrice(price) ?? 0 };
+    const p: DraftProduct = {
+      key: `l-${Date.now()}`,
+      source: 'link',
+      channel: info?.channel ?? channel,
+      url: info?.url ?? url.trim(),
+      title: title.trim(),
+      price: parsePrice(price) ?? 0,
+      image: info?.image,
+      externalId: info?.externalId,
+      oldPrice: info?.oldPrice,
+      commissionPct: info?.commissionPct,
+    };
     const bad = checkDraftProduct(p);
     if (bad) return setError(bad);
     onAdd(p);
     setUrl('');
     setTitle('');
     setPrice('');
+    setInfo(null);
+    setNote(null);
     setError(null);
   };
 
   return (
     <form onSubmit={add} className="grid gap-3" noValidate>
       <label className="grid gap-1.5 text-sm font-medium text-slate-700">
-        Link de afiliado
+        Link do produto
         <div className="relative">
           <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://shopee.com.br/..." inputMode="url" className={`${input} pl-9 pr-32`} />
@@ -704,6 +747,22 @@ function LinkForm({ disabled, onAdd, initialUrl = '' }: { disabled: boolean; onA
           )}
         </div>
       </label>
+
+      {(reading || info?.image || note) && (
+        <div className="flex items-center gap-3 rounded-md bg-slate-50 px-3 py-2.5" aria-live="polite">
+          {info?.image ? (
+            <Image src={info.image} alt="" width={44} height={44} unoptimized className="h-11 w-11 shrink-0 rounded-md bg-white object-cover" />
+          ) : reading ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-400" aria-hidden />
+          ) : null}
+          <p className="text-[13px] leading-snug text-slate-600">
+            {reading
+              ? 'Buscando nome, preço e foto…'
+              : note ?? (info?.via === 'api' ? 'Dados da Shopee, com o seu link de afiliado. Confira e adicione.' : 'Dados lidos da página do produto. Confira e adicione.')}
+          </p>
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
         <label className="grid gap-1.5 text-sm font-medium text-slate-700">
           Nome do produto
@@ -714,9 +773,9 @@ function LinkForm({ disabled, onAdd, initialUrl = '' }: { disabled: boolean; onA
           <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="0,00" className={input} />
         </label>
       </div>
-      <p className="text-xs text-slate-500">Toque no quadradinho ao lado do produto para colocar a foto. Quando a integração de cada programa estiver pronta, nome, preço e foto vêm sozinhos do link.</p>
+      <p className="text-xs text-slate-500">Nome, preço e foto vêm sozinhos do link quando a loja permite. Dá para mudar o nome; a foto você troca tocando no quadradinho do produto.</p>
       {error && <p className="text-[13px] text-red-600" role="alert">{error}</p>}
-      <button type="submit" disabled={disabled} className="btn-dark h-11 min-h-0 w-fit disabled:opacity-50">
+      <button type="submit" disabled={disabled || reading} className="btn-dark h-11 min-h-0 w-fit disabled:opacity-50">
         <Plus className="h-4 w-4" aria-hidden /> Adicionar produto
       </button>
     </form>

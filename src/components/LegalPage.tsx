@@ -2,11 +2,11 @@ import Link from 'next/link';
 import { Logo } from '@/components/brand';
 
 /**
- * Contato para assuntos de conta e privacidade. CONFIRMAR com o Alan antes de lançar
- * (os textos de termos e privacidade também precisam de revisão jurídica).
+ * Contato para assuntos de conta e privacidade (confirmado pelo Alan, dez/2026).
+ * Os textos de termos e privacidade ainda pedem revisão de um advogado antes de escalar.
  */
-export const LEGAL_CONTACT = 'privacidade@domutech.digital';
-export const LEGAL_UPDATED = '8 de dezembro de 2026';
+export const LEGAL_CONTACT = 'contato@domutech.digital';
+export const LEGAL_UPDATED = '9 de dezembro de 2026';
 
 export type LegalSection = { title: string; body: (string | string[])[] };
 

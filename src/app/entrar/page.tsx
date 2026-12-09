@@ -9,9 +9,9 @@ export const metadata: Metadata = { title: 'Entrar · Domu Sales' };
 export default async function EntrarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; cadastro?: string; email?: string }>;
+  searchParams: Promise<{ next?: string; cadastro?: string; email?: string; senha?: string }>;
 }) {
-  const { next, cadastro, email } = await searchParams;
+  const { next, cadastro, email, senha } = await searchParams;
   const account = await currentAccount();
   if (account) redirect(account.planChosen ? safeNext(next) : '/escolher-plano');
 
@@ -23,6 +23,7 @@ export default async function EntrarPage({
       next={safeNext(next)}
       demo={!authEnabled()}
       justRegistered={cadastro === 'ok'}
+      justReset={senha === 'ok'}
       emailPrefill={emailPrefill}
     />
   );

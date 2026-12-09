@@ -3,6 +3,7 @@ import { DEMO_PRODUCTS } from '@/lib/demo';
 import { getProductTarget } from '@/lib/store/queries';
 import { supabaseAdmin } from '@/lib/supabase';
 import { CLICK_SOURCES, isCountable } from '@/lib/track';
+import { isOwnerViewing } from '@/lib/track-owner';
 
 /**
  * Link curto de cada produto: manda para o link de afiliado e conta o clique
@@ -20,6 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       const source = (CLICK_SOURCES as readonly string[]).includes(o) ? o : 'direto';
       // Grava depois de responder: o redirecionamento não espera o banco.
       after(async () => {
+        if (await isOwnerViewing(db, { productId: id, storeSlug: slug || undefined })) return;
         await db.rpc('register_click', { p_product: id, p_store_slug: slug, p_source: source });
       });
     }

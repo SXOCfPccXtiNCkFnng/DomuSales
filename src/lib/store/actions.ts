@@ -100,15 +100,20 @@ function sanitize(input: StoreDraft): StoreDraft {
 
 function productRow(p: StoreDraft['products'][number]) {
   const catalog = p.catalogId ? DEMO_PRODUCTS.find((x) => x.id === p.catalogId) : undefined;
+  const price = parsePrice(p.price);
+  const old = typeof p.oldPrice === 'number' && Number.isFinite(p.oldPrice) && price !== null && p.oldPrice > price ? Math.round(p.oldPrice * 100) / 100 : null;
+  const commission = typeof p.commissionPct === 'number' && p.commissionPct > 0 && p.commissionPct <= 100 ? Math.round(p.commissionPct * 100) / 100 : null;
+  const externalId = p.source !== 'own' && typeof p.externalId === 'string' && /^[\w:.-]{1,120}$/.test(p.externalId) ? p.externalId : null;
   return {
     channel: p.channel,
     title: p.title.trim(),
-    price: parsePrice(p.price),
-    old_price: catalog?.oldPrice ?? null,
+    price,
+    old_price: catalog?.oldPrice ?? old,
     image_url: catalog?.image ?? (p.image || null),
     affiliate_url: p.source === 'own' ? null : (p.url ?? catalog?.url ?? null),
     category: p.category?.trim() || catalog?.category || null,
-    commission_pct: catalog?.commissionPct ?? null,
+    commission_pct: catalog?.commissionPct ?? commission,
+    external_id: externalId,
   };
 }
 

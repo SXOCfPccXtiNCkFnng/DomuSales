@@ -23,6 +23,8 @@ export const metadata: Metadata = {
     locale: 'pt_BR',
     type: 'website',
   },
+  // Google Search Console, método "Tag HTML": só o código do content="..." (opcional; pelo DNS não precisa).
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 };
 
 export const viewport: Viewport = { themeColor: '#0B0C10' };

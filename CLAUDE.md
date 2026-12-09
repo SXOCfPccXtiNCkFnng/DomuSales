@@ -46,10 +46,32 @@ mercado: seellfy.com (construtor de loja de afiliado).
   banco (tabela `sessions`, só o hash do token) e cookie httpOnly `ds_sessao` de 30 dias; senha
   com 8+ caracteres, letra e número; 5 erros bloqueiam a conta por 15 min; `middleware.ts`
   protege `/painel`. Sem as variáveis do Supabase no `.env`, tudo roda em **modo demonstração**
-  (qualquer cadastro/login entra no painel de exemplo). Ainda faltam: recuperar senha (precisa
-  de um serviço de e-mail) e confirmação de e-mail. Termos (`/termos`) e privacidade
-  (`/privacidade`) existem como **rascunho** para um advogado revisar (`components/LegalPage.tsx`,
-  e-mail de contato `LEGAL_CONTACT` ainda a confirmar com o Alan).
+  (qualquer cadastro/login entra no painel de exemplo). Recuperar senha: `/esqueci-senha` e
+  `/redefinir-senha?token=` (`lib/auth/reset-actions.ts`, tabela `password_resets` da 0009: só o
+  hash, 1 hora, uso único, 3 pedidos por hora; ao trocar, fecha todas as sessões e destrava a conta).
+  Ainda falta confirmação de e-mail. Termos (`/termos`) e privacidade (`/privacidade`) revisados em
+  dez/2026 (contato `contato@domutech.digital`, `LEGAL_CONTACT`), ainda para um advogado revisar;
+  faltam o CNPJ e a guarda de registros de acesso por 6 meses (Marco Civil).
+- E-mails pelo Resend, mesma conta e chave do PainelDomu (`RESEND_API_KEY`, domínio `domutech.digital` verificado). Alternativa: SMTP sem pacote (`lib/email/smtp.ts`, porta 465, `SMTP_*`; se preenchido, tem prioridade). Sem nenhum, só registra no log:
+  boas-vindas no cadastro (`accounts.welcome_sent_at`), link de senha nova e aviso de senha trocada.
+  Modelos em `lib/email/templates.ts` (tabelas com estilo inline, topo preto com o logo, destaque em
+  Georgia itálico azul, versão em texto). Remetente `EMAIL_FROM` (`naoresponda@domutech.digital`, mesmo do PainelDomu), resposta `EMAIL_REPLY_TO` (`contato@`).
+- Plano: depois do cadastro a pessoa escolhe o plano em `/escolher-plano` (`accounts.plan_chosen_at`,
+  0008). **Ainda sem cobrança:** o pagamento vai ser pelo Asaas (decisão do Alan), depois das integrações.
+- Shopee (completa, falta testar com chaves reais): a pessoa cola App ID e Secret em Programas
+  (cifrados com `CREDENTIALS_KEY`). `lib/shopee/affiliate.ts` fala com a API GraphQL (ofertas com
+  busca e ordem, oferta por item, link curto de afiliado, relatório de conversões). "Em alta" em
+  Produtos busca e ordena (cache de 30 min, tag `shopee-offers`). `lib/shopee/sync.ts` grava vendas
+  (pendente/concluída; cancelada sai) e atualiza preço dos produtos com `external_id` `shop:item`,
+  sem mexer no nome. Roda ao conectar (90 dias), no botão "Atualizar vendas agora" e a cada 6 horas
+  (`vercel.json` + `/api/cron/sincronizar`, protegido por `CRON_SECRET`). Os nomes dos campos da
+  API vieram da documentação da comunidade: **conferir na primeira conexão de verdade**.
+- Link colado (`lib/links/actions.ts`, `resolveLinkAction`): ao colar na criação da loja, preenche
+  nome, preço e foto sozinho. Shopee pela API (com a conta conectada); Mercado Livre pela API do ML
+  com token de app (`ML_CLIENT_ID`/`ML_CLIENT_SECRET`, `lib/links/mercadolivre.ts`; a API pública
+  passou a exigir token); os outros lendo a página (`fetch-page.ts` com proteção contra endereço
+  interno, `metadata.ts` lê JSON-LD e OpenGraph). Amazon, Magalu, Shein, AliExpress e TikTok
+  bloqueiam robôs: o bloqueio é detectado e a pessoa digita à mão.
 - Barra lateral do painel encolhe para só os ícones (botão ao lado do logo ou Ctrl+B). Encolhida,
   abre por cima do conteúdo ao passar o mouse ou com o Tab do teclado (só CSS, grupo `side`). A escolha fica no cookie `ds_barra` (`lib/painel-ui.ts`), lido no
   `painel/layout.tsx` para a página já abrir do jeito certo.
@@ -123,8 +145,8 @@ mercado: seellfy.com (construtor de loja de afiliado).
 - Limites do plano (`plans.ts`, travados no servidor por `planLimitError` em store/actions.ts):
   Essencial 1 loja e 100 produtos, Pro 3 lojas e sem limite de produtos; `MAX_PRODUCTS` é 100 por
   loja. Provisório até o Alan confirmar.
-- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql` e `0007_interno.sql`. O Alan criou o projeto Supabase,
-  preencheu o `.env` e rodou de 0001 a 0006 (dez/2026); **0007 ainda falta rodar**. Tudo com RLS negando acesso; só o servidor acessa, com a service role.
+- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql` e `0009_email_sync.sql`. O Alan rodou
+  de 0001 a 0008 (dez/2026); **0009 ainda falta rodar** (senha nova, status da venda, boas-vindas). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
 - Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
   com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
   Abas: Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
@@ -135,13 +157,14 @@ mercado: seellfy.com (construtor de loja de afiliado).
   para admin. Ainda sem verificação em duas etapas (o PainelDomu exige).
 - As lojas de exemplo (`/achadinhos-da-ana`, `/beleza-e-cursos`) continuam abrindo com o banco
   ligado, e esses endereços (e `interno`) estão reservados em rules.ts.
-- Nada commitado ainda e nada no ar.
+- No ar em `sales.domutech.digital` (Vercel), repositório no git.
 
 ## Próximos passos
 
-1. Do lado do Alan: criar o projeto no Supabase, criar o projeto no Vercel e apontar o DNS de
-   `sales.domutech.digital`, pedir acesso à API de afiliados da Shopee e criar o repositório git.
-2. Rodar a migration 0007, pôr `PLATFORM_ADMIN_EMAILS` no `.env` e testar o modo real tela por tela.
+1. Do lado do Alan: rodar a 0009; pôr na
+   Vercel `RESEND_API_KEY` (a mesma do PainelDomu), `CRON_SECRET`, `CREDENTIALS_KEY`, `PLATFORM_ADMIN_EMAILS` (e `ML_*`, se
+   criar o app do Mercado Livre); testar a Shopee com as chaves de afiliado dele.
+2. Testar o modo real tela por tela.
 3. Integrações de vendas: **uma de cada vez** (decisão do Alan). Só começar a próxima quando a
    atual estiver funcionando. A ordem vai pelos programas com **mais gente vendendo** no Brasil
    (Shopee e Mercado Livre na frente, os de nicho depois). Antes de definir a ordem final,
@@ -154,27 +177,25 @@ externa ficam para depois, na lista abaixo. Não começar nada daqui sem o Alan 
 ## Anotado para depois
 
 **Integrações (uma de cada vez, ver passo 3)**
-- Shopee Affiliate Open API (GraphQL, aprovação de 5 a 15 dias): catálogo "Em alta" de verdade
-  (hoje só existe na demonstração), nome/preço/foto vindo sozinho do link colado, vendas e comissões.
-- Mercado Livre: sem API de afiliados; nome, preço e foto pela API pública de produtos a partir do link.
-- Amazon: API de produtos só depois de 10 vendas em 30 dias. Hotmart: API de desenvolvedores.
-- Quando a integração trouxer o preço, ele **atualiza sozinho**; o **nome editado pela pessoa fica**
-  (ela pode renomear produtos de parceiros na vitrine; ver `ProductInfo` no StoreWizard).
-- Vendas vindas dos programas (hoje só entram as lançadas à mão).
+- Shopee feita (ver acima); falta só confirmar com chaves reais.
+- Mercado Livre: sem API de afiliados, então vendas do ML continuam lançadas à mão.
+- Próxima candidata: Hotmart (API de desenvolvedores com vendas). Amazon: API de produtos só depois
+  de 10 vendas em 30 dias.
 - IA de verdade: `GEMINI_API_KEY` (textos e imagem da loja já prontos para usar a chave).
-- Recuperar senha e confirmação de e-mail (precisa de serviço de e-mail).
+- Confirmação de e-mail (o serviço de e-mail já existe).
 - Pagamento online dos produtos próprios (Pix/cartão), ainda não decidido.
 
 **Google (o automático já está feito; isto é o que falta)**
-- Alan, uma vez só: verificar `sales.domutech.digital` no Google Search Console e enviar o
-  `sitemap.xml` (vale para todas as lojas; o cliente não faz nada).
+- Feito (9/dez/2026): domínio `domutech.digital` verificado no Search Console (TXT no DNS) e
+  `sitemap.xml` enviado e processado. Novas lojas e produtos entram sozinhos pelo sitemap.
 - Descrição de cada produto escrita pela IA (texto único por página de produto ajuda no Google).
 - Endereço antigo da loja levar para o novo quando a pessoa muda o endereço (tabela de redirecionamento).
 - Google Merchant Center (produtos grátis na aba Shopping): feed de produtos a partir do banco.
 - Domínio próprio da loja (coluna `stores.custom_domain` já existe).
 
 **Estrutura que ainda falta (modo real)**
-- Alan confirmar os limites dos planos e o e-mail de contato dos termos; advogado revisar os textos.
+- Alan confirmar os limites dos planos; CNPJ nos termos; advogado revisar os textos.
+- Cobrança da assinatura pelo Asaas (hoje qualquer um escolhe o Pro sem pagar).
 - Verificação em duas etapas para o `/interno`.
 - QR code no kit de divulgação (precisa liberar a instalação do pacote `qrcode`).
 - Troca de plano e pagamento da assinatura (configurações mostram "em breve").

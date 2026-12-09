@@ -32,10 +32,7 @@ export async function choosePlanAction(_prev: PlanPickState, data: FormData): Pr
   if (!account) redirect('/entrar?next=/escolher-plano');
   if (account.planChosen) redirect('/painel');
 
-  const { error } = await db
-    .from('accounts')
-    .update({ plan, plan_chosen_at: new Date().toISOString() })
-    .eq('id', account.id);
+  const { error } = await db.from('accounts').update({ plan, plan_chosen_at: new Date().toISOString() }).eq('id', account.id);
 
   if (error) return { error: 'Não conseguimos salvar o plano agora. Tente de novo em instantes.' };
   // TODO(Asaas): criar cobrança/assinatura e só liberar o painel depois do pagamento.

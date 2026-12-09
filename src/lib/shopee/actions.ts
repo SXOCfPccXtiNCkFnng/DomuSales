@@ -1,10 +1,13 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount } from '@/lib/auth/session';
 import { credentialsKeyConfigured, seal } from '@/lib/crypto/secret-box';
 import { ShopeeApiError, testShopeeConnection, type ShopeeCreds } from './affiliate';
+import { loadShopeeCreds } from './creds';
+import { syncShopeeAccount } from './sync';
 
 export type ConnectResult = { ok: true; demo?: boolean } | { ok: false; error: string };
 
@@ -72,6 +75,15 @@ export async function connectShopeeAction(input: { appId: string; secret: string
   );
   if (error) return { ok: false, error: 'Não deu para salvar a conexão. Tente de novo.' };
 
+  // Traz as vendas dos últimos 90 dias logo depois de responder (a pessoa não espera).
+  const db = c.db;
+  const accountId = c.account.id;
+  after(async () => {
+    await syncShopeeAccount(db, accountId, { appId, secret }, { days: 90 });
+    revalidatePath('/painel', 'layout');
+  });
+
+  revalidateTag('shopee-offers');
   revalidatePath('/painel/programas');
   revalidatePath('/painel/produtos');
   return { ok: true };
@@ -90,7 +102,32 @@ export async function disconnectShopeeAction(): Promise<ConnectResult> {
     .eq('channel', 'SHOPEE');
   if (error) return { ok: false, error: 'Não deu para desconectar. Tente de novo.' };
 
+  revalidateTag('shopee-offers');
   revalidatePath('/painel/programas');
   revalidatePath('/painel/produtos');
   return { ok: true };
+}
+
+export type SyncNowResult = { ok: true; demo?: boolean; message: string } | { ok: false; error: string };
+
+/** "Atualizar agora": vendas dos últimos 30 dias e preços. No máximo uma vez a cada 5 minutos. */
+export async function syncShopeeNowAction(): Promise<SyncNowResult> {
+  const c = await ctx();
+  if (c.demo) return { ok: true, demo: true, message: 'Demonstração: na conta de verdade, as vendas da Shopee entram aqui.' };
+  if ('error' in c) return { ok: false, error: c.error! };
+  const { data: row } = await c.db
+    .from('affiliate_accounts')
+    .select('last_sync_at')
+    .eq('account_id', c.account.id)
+    .eq('channel', 'SHOPEE')
+    .maybeSingle<{ last_sync_at: string | null }>();
+  const last = row?.last_sync_at ? new Date(row.last_sync_at).getTime() : 0;
+  if (Date.now() - last < 5 * 60_000) return { ok: false, error: 'Acabou de atualizar. Tente de novo em alguns minutos.' };
+  const creds = await loadShopeeCreds(c.account.id);
+  if (!creds) return { ok: false, error: 'Conecte a Shopee primeiro.' };
+  const r = await syncShopeeAccount(c.db, c.account.id, creds, { days: 30 });
+  revalidatePath('/painel', 'layout');
+  if (r.error) return { ok: false, error: r.error };
+  const parts = [r.sales === 1 ? '1 venda' : `${r.sales} vendas`, r.prices === 1 ? '1 preço atualizado' : `${r.prices} preços atualizados`];
+  return { ok: true, message: `Pronto: ${parts.join(' e ')}.` };
 }

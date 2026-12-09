@@ -34,7 +34,7 @@ export const RESERVED_SLUGS = new Set([
   'painel', 'entrar', 'cadastro', 'sair', 'r', 'api', 'admin', 'app', 'loja', 'lojas', 'nova', 'conta', 'ajuda',
   'suporte', 'contato', 'termos', 'privacidade', 'planos', 'precos', 'blog', 'sobre', 'domu', 'domutech', 'sales',
   'login', 'signup', 'checkout', 'pagamento', 'escolher-plano', 'static', 'public', 'assets', 'logos', 'produtos', 'favicon', 'robots', 'sitemap',
-  'interno',
+  'interno', 'esqueci-senha', 'redefinir-senha', 'escolher-plano',
   // Lojas de exemplo (src/lib/demo.ts): continuam abrindo mesmo com o banco ligado.
   'achadinhos-da-ana', 'beleza-e-cursos',
 ]);
@@ -109,6 +109,12 @@ export type DraftProduct = {
   dbId?: string;
   /** Categoria do produto na vitrine (vira filtro quando a loja tem 2 ou mais). */
   category?: string;
+  /** Id do produto no programa (Shopee: "shopId:itemId"), para ligar vendas e atualizar o preço. */
+  externalId?: string;
+  /** Preço "de" (riscado), quando o link traz. */
+  oldPrice?: number;
+  /** Comissão do programa em %, quando a API informa. */
+  commissionPct?: number;
 };
 
 export const CATEGORY_MAX = 30;

@@ -35,6 +35,7 @@ export default function AuthForm({
   next,
   demo,
   justRegistered,
+  justReset,
   emailPrefill,
 }: {
   mode: 'login' | 'signup';
@@ -42,6 +43,7 @@ export default function AuthForm({
   next?: string;
   demo: boolean;
   justRegistered?: boolean;
+  justReset?: boolean;
   emailPrefill?: string;
 }) {
   const signup = mode === 'signup';
@@ -77,6 +79,12 @@ export default function AuthForm({
           {!signup && justRegistered && (
             <p role="status" className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
               Conta criada com sucesso. Entre com o e-mail e a senha que você acabou de cadastrar.
+            </p>
+          )}
+
+          {!signup && justReset && (
+            <p role="status" className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+              Senha nova salva. Entre com ela.
             </p>
           )}
 
@@ -121,9 +129,16 @@ export default function AuthForm({
             </div>
 
             <div className="grid gap-1.5">
-              <label htmlFor="password" className="text-sm font-medium text-slate-700">
-                Senha
-              </label>
+              <div className="flex items-baseline justify-between gap-3">
+                <label htmlFor="password" className="text-sm font-medium text-slate-700">
+                  Senha
+                </label>
+                {!signup && (
+                  <Link href="/esqueci-senha" className="text-[13px] font-semibold text-domu-blue hover:underline">
+                    Esqueci minha senha
+                  </Link>
+                )}
+              </div>
               <div className="relative">
                 <input
                   id="password"

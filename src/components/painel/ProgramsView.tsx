@@ -10,7 +10,7 @@ import { FEATURED_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels
 import { formatMetric, hydrate, metricOf, periodDays, sumDays, type Day, type SerialDay } from '@/lib/metrics';
 import { saveProgramAction } from '@/lib/painel/actions';
 import type { ProgramConnection } from '@/lib/painel/queries';
-import { connectShopeeAction, disconnectShopeeAction } from '@/lib/shopee/actions';
+import { connectShopeeAction, disconnectShopeeAction, syncShopeeNowAction } from '@/lib/shopee/actions';
 
 const DEFAULT_STEPS = [
   'Cadastre-se no programa de afiliados pelo botão abaixo',
@@ -231,6 +231,8 @@ function ProgramCard({
           {id === 'SHOPEE' && (
             <ShopeeConnect
               connected={connected}
+              failed={connection?.status === 'ERROR'}
+              lastSync={connection?.lastSync ?? null}
               demo={demo}
               onConnected={() => onConnection({ status: 'CONNECTED', lastSync: new Date().toISOString() })}
               onDisconnected={() => onConnection({ status: 'LINK', lastSync: null })}
@@ -286,11 +288,15 @@ function ProgramCard({
 
 function ShopeeConnect({
   connected,
+  failed = false,
+  lastSync,
   demo,
   onConnected,
   onDisconnected,
 }: {
   connected: boolean;
+  failed?: boolean;
+  lastSync: string | null;
   demo: boolean;
   onConnected: () => void;
   onDisconnected: () => void;
@@ -312,6 +318,17 @@ function ShopeeConnect({
       setAppId('');
       setMsg(r.demo ? 'Chaves conferidas (demonstração: nada gravado).' : 'Shopee conectada. Os produtos em alta usam o link afiliado dela.');
       onConnected();
+      router.refresh();
+    });
+  };
+
+  const syncNow = () => {
+    setErr(null);
+    setMsg(null);
+    start(async () => {
+      const r = await syncShopeeNowAction();
+      if (!r.ok) return setErr(r.error);
+      setMsg(r.message);
       router.refresh();
     });
   };
@@ -344,15 +361,30 @@ function ShopeeConnect({
           <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-800">
             <Check className="h-3.5 w-3.5" aria-hidden /> Conectada
           </span>
-          <Link href="/painel/produtos" className="text-[13px] font-semibold text-domu-blue hover:underline">
+          <Link href="/painel/produtos?aba=alta" className="text-[13px] font-semibold text-domu-blue hover:underline">
             Ver produtos em alta
           </Link>
           <button type="button" onClick={disconnect} disabled={pending} className="ml-auto text-[13px] font-semibold text-slate-500 hover:text-red-600 disabled:opacity-60">
-            {pending ? '…' : 'Desconectar API'}
+            Desconectar API
           </button>
+          <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+            <p className="text-[12px] text-slate-500">
+              Vendas e preços se atualizam sozinhos a cada 6 horas.
+              {lastSync && <> Última vez: {new Date(lastSync).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.</>}
+            </p>
+            <button type="button" onClick={syncNow} disabled={pending} className="btn-ghost h-9 min-h-0 text-[13px] disabled:opacity-60">
+              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+              Atualizar vendas agora
+            </button>
+          </div>
         </div>
       ) : (
         <div className="mt-3 grid gap-2">
+          {failed && (
+            <p className="rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700" role="alert">
+              A Shopee recusou as chaves salvas. Gere de novo no portal Open API e conecte outra vez.
+            </p>
+          )}
           <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="App ID" autoComplete="off" className={inputClass} />
           <input
             value={secret}
