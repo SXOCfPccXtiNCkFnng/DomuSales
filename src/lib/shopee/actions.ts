@@ -28,8 +28,8 @@ async function ctx() {
 export async function connectShopeeAction(input: { appId: string; secret: string }): Promise<ConnectResult> {
   const appId = String(input?.appId ?? '').trim();
   const secret = String(input?.secret ?? '').trim();
-  if (appId.length < 3 || appId.length > 80) return { ok: false, error: 'Informe o App ID que a Shopee te enviou.' };
-  if (secret.length < 8 || secret.length > 200) return { ok: false, error: 'Informe o Secret que a Shopee te enviou.' };
+  if (appId.length < 3 || appId.length > 80) return { ok: false, error: 'Cole o AppID que aparece em Abrir API, no painel de afiliados da Shopee.' };
+  if (secret.length < 8 || secret.length > 200) return { ok: false, error: 'Cole a Senha que aparece em Abrir API, no painel de afiliados da Shopee.' };
 
   const c = await ctx();
   if (c.demo) {
@@ -129,5 +129,6 @@ export async function syncShopeeNowAction(): Promise<SyncNowResult> {
   revalidatePath('/painel', 'layout');
   if (r.error) return { ok: false, error: r.error };
   const parts = [r.sales === 1 ? '1 venda' : `${r.sales} vendas`, r.prices === 1 ? '1 preço atualizado' : `${r.prices} preços atualizados`];
-  return { ok: true, message: `Pronto: ${parts.join(' e ')}.` };
+  if (r.relinked) parts.push(r.relinked === 1 ? '1 link trocado pelo seu de afiliado' : `${r.relinked} links trocados pelos seus de afiliado`);
+  return { ok: true, message: `Pronto: ${parts.join(', ')}.` };
 }

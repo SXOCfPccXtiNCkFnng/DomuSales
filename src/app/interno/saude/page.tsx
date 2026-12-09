@@ -126,6 +126,14 @@ export default async function InternoSaude() {
         : 'Integração pronta no código. Falta CREDENTIALS_KEY e a pessoa pedir acesso no portal Open API da Shopee.',
     },
     {
+      label: 'Shopee: chave da Domu (só leitura)',
+      status: has('SHOPEE_AFFILIATE_APP_ID') && has('SHOPEE_AFFILIATE_SECRET') ? 'ok' : 'warn',
+      detail:
+        has('SHOPEE_AFFILIATE_APP_ID') && has('SHOPEE_AFFILIATE_SECRET')
+          ? 'Quem ainda não conectou a Shopee já vê o "Em alta" e tem nome, preço e foto do link colado (com link comum, trocado sozinho ao conectar).'
+          : 'Sem SHOPEE_AFFILIATE_APP_ID/SECRET: quem não conectou a Shopee não vê o "Em alta" e digita nome e preço à mão.',
+    },
+    {
       label: 'PainelDomu (atendente e disparos)',
       status: 'info',
       detail: has('DOMU_PANEL_URL') ? 'Endereço no .env, mas a ligação ainda não foi feita.' : 'Ligação com o PainelDomu ainda não feita.',

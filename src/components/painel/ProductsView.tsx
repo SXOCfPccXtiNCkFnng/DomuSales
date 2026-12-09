@@ -21,6 +21,7 @@ export default function ProductsView({
   trending,
   trendingSource = 'none',
   trendingError,
+  trendingAffiliate = true,
   search,
   initialTab,
   demo,
@@ -30,7 +31,9 @@ export default function ProductsView({
   trending: Product[];
   trendingSource?: 'shopee' | 'demo' | 'none';
   trendingError?: string;
-  search?: { keyword: string; sort: string; sorts: { id: string; label: string }[] };
+  /** false: ofertas com link comum (a conta Shopee ainda não foi conectada). */
+  trendingAffiliate?: boolean;
+  search?: { keyword: string; sort: string; sorts: { id: string; label: string }[]; suggestions?: string[] };
   initialTab?: 'meus' | 'alta';
   demo: boolean;
 }) {
@@ -170,21 +173,58 @@ export default function ProductsView({
         </form>
       )}
 
+      {shopeeLive && search?.suggestions && search.suggestions.length > 0 && (
+        <nav aria-label="Buscas para a sua loja" className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-500">Para a sua loja:</span>
+          {search.keyword && (
+            <Link href="/painel/produtos?aba=alta" className="rounded-md bg-white px-3 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300">
+              Mais vendidos
+            </Link>
+          )}
+          {search.suggestions.map((s) => {
+            const active = search.keyword.toLowerCase() === s;
+            return (
+              <Link
+                key={s}
+                href={`/painel/produtos?aba=alta&busca=${encodeURIComponent(s)}`}
+                aria-current={active ? 'true' : undefined}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize ring-1 transition ${
+                  active ? 'bg-domu-navy text-white ring-domu-navy' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
+                }`}
+              >
+                {s}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+
       {tab === 'alta' && trendingSource === 'none' ? (
         <section className="panel mt-4 max-w-2xl p-6">
           <p className="font-display text-lg font-bold text-domu-navy">Conecte a Shopee para ver os produtos em alta</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
-            Em Programas, ligue a Shopee e cole o App ID e o Secret da sua conta de afiliado. Os produtos entram com o seu link, e a comissão cai no seu painel da Shopee. Enquanto
-            isso, você pode colar o link acima.
+            Em Programas, ligue a Shopee e cole o AppID e a Senha da API da sua conta de afiliado. Os produtos entram com o seu link, e a comissão cai no seu painel da Shopee.
+            Enquanto isso, você pode colar o link acima.
           </p>
-          <Link href="/painel/programas" className="btn-dark mt-4 inline-flex">
-            Conectar Shopee
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/painel/programas" className="btn-dark inline-flex">
+              Conectar Shopee
+            </Link>
+            <Link href="/guias/shopee" className="btn-ghost inline-flex">
+              Como conectar (guia)
+            </Link>
+          </div>
         </section>
       ) : tab === 'alta' && trendingSource === 'shopee' && trending.length === 0 ? (
         <section className="panel mt-4 max-w-2xl p-6">
           <p className="font-display text-lg font-bold text-domu-navy">
-            {trendingError ? 'A Shopee não respondeu agora' : search?.keyword ? 'Nada encontrado com essa busca' : 'Shopee conectada, sem ofertas agora'}
+            {trendingError
+              ? 'A Shopee não respondeu agora'
+              : search?.keyword
+                ? 'Nada encontrado com essa busca'
+                : trendingAffiliate
+                  ? 'Shopee conectada, sem ofertas agora'
+                  : 'Sem ofertas da Shopee agora'}
           </p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
             {trendingError ? `${trendingError} ` : search?.keyword ? 'Tente outra palavra. ' : ''}Tente de novo em alguns minutos, ou cole um link acima.
@@ -205,11 +245,22 @@ export default function ProductsView({
         <p className="mt-6 text-sm text-slate-500">Nenhum produto com esse filtro.</p>
       ) : (
         <>
-          {tab === 'alta' && trendingSource === 'shopee' && (
+          {tab === 'alta' && trendingSource === 'shopee' && trendingAffiliate && (
             <p className="mt-4 text-sm text-slate-500">
               {search?.keyword ? <>Resultados para &quot;{search.keyword}&quot; na Shopee, </> : <>Ofertas da Shopee </>}com o{' '}
               <span className="font-semibold text-domu-navy">seu link de afiliado</span>. Nome, preço e foto vão juntos para a loja.
             </p>
+          )}
+          {tab === 'alta' && trendingSource === 'shopee' && !trendingAffiliate && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <p>
+                Pode escolher à vontade: por enquanto os produtos vão com o link comum da Shopee, ainda sem comissão. Quando você conectar a sua conta, a Domu troca todos sozinha
+                pelo seu link de afiliado.
+              </p>
+              <Link href="/guias/shopee" className="btn-ghost h-9 min-h-0 shrink-0 bg-white text-[13px]">
+                Como conectar
+              </Link>
+            </div>
           )}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
             {list.map((p) => {

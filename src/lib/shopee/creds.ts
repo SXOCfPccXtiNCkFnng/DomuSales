@@ -22,3 +22,14 @@ export async function loadShopeeCreds(accountId: string): Promise<ShopeeCreds | 
     return null;
   }
 }
+
+/**
+ * Chave da própria Domu (SHOPEE_AFFILIATE_APP_ID / SHOPEE_AFFILIATE_SECRET), usada SÓ PARA LER
+ * dados públicos de produtos (nome, preço, foto, em alta) de quem ainda não conectou a Shopee.
+ * Nunca gera link de afiliado com ela: comissão de cliente não passa pela conta da Domu.
+ */
+export function platformShopeeCreds(): ShopeeCreds | null {
+  const appId = process.env.SHOPEE_AFFILIATE_APP_ID?.trim();
+  const secret = process.env.SHOPEE_AFFILIATE_SECRET?.trim();
+  return appId && secret ? { appId, secret } : null;
+}

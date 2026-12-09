@@ -4,7 +4,7 @@ import { currentAccount } from '@/lib/auth/session';
 import { detectChannel, type Channel } from '@/lib/channels';
 import { supabaseAdmin } from '@/lib/supabase';
 import { fetchOfferById, generateShortLink, isShopeeHost, parseShopeeIds, ShopeeApiError } from '@/lib/shopee/affiliate';
-import { loadShopeeCreds } from '@/lib/shopee/creds';
+import { loadShopeeCreds, platformShopeeCreds } from '@/lib/shopee/creds';
 import { fetchPage } from './fetch-page';
 import { isBlockedPage, readProduct, type PageProduct } from './metadata';
 import { readMercadoLivre } from './mercadolivre';
@@ -107,6 +107,39 @@ async function resolve(input: string, channel: Channel, accountId: string | null
       } catch (e) {
         const msg = e instanceof ShopeeApiError ? e.message : 'A Shopee não respondeu agora.';
         return { ok: true, info: { channel: 'SHOPEE', url: input, via: 'nada' }, note: `${msg} Preencha nome e preço à mão.` };
+      }
+    }
+    // Ainda não conectou: lê nome, preço e foto com a chave da Domu (só leitura) e mantém o link
+    // que a pessoa colou. Quando ela conectar, a Domu troca pelo link de afiliado dela.
+    const platform = platformShopeeCreds();
+    if (platform) {
+      try {
+        let full = input;
+        if (!parseShopeeIds(full)) {
+          const page = await fetchPage(input, { body: false });
+          if (page) full = page.url;
+        }
+        const ids = parseShopeeIds(full);
+        const offer = ids ? await fetchOfferById(platform, ids.shopId, ids.itemId) : null;
+        if (offer) {
+          return {
+            ok: true,
+            info: {
+              channel: 'SHOPEE',
+              url: input,
+              title: offer.title,
+              price: offer.price,
+              oldPrice: offer.oldPrice,
+              image: offer.image || undefined,
+              commissionPct: offer.commissionPct || undefined,
+              externalId: `${offer.shopId}:${offer.itemId}`,
+              via: 'api',
+            },
+            note: 'Conecte a sua conta Shopee em Programas para este link virar o seu link de afiliado (a troca é automática).',
+          };
+        }
+      } catch {
+        // Sem dados da API: segue como link simples.
       }
     }
     return {

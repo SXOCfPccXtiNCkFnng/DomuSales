@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchConversions, fetchOfferById, ShopeeApiError, type ShopeeCreds } from './affiliate';
+import { relinkShopeeProducts } from './relink';
 
 /**
  * Sincroniza uma conta com a Shopee:
@@ -10,15 +11,18 @@ import { fetchConversions, fetchOfferById, ShopeeApiError, type ShopeeCreds } fr
  *    O nome que a pessoa editou fica; preço, preço antigo e comissão se atualizam.
  */
 
-export type SyncResult = { sales: number; removed: number; prices: number; error?: string };
+export type SyncResult = { sales: number; removed: number; prices: number; relinked: number; error?: string };
 
 const DAY = 86_400;
 const WINDOW_DAYS = 30;
 const PRICE_BATCH = 60;
 
 export async function syncShopeeAccount(db: SupabaseClient, accountId: string, creds: ShopeeCreds, { days = 7 }: { days?: number } = {}): Promise<SyncResult> {
-  const result: SyncResult = { sales: 0, removed: 0, prices: 0 };
+  const result: SyncResult = { sales: 0, removed: 0, prices: 0, relinked: 0 };
   try {
+    // 0. Links comuns (produtos escolhidos antes de conectar) viram links de afiliado da pessoa.
+    result.relinked = await relinkShopeeProducts(db, accountId, creds);
+
     // Produtos da conta que vieram da Shopee, para ligar a venda ao produto.
     const { data: prods } = await db
       .from('products')

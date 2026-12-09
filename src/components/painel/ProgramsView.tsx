@@ -3,7 +3,8 @@
 import { useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ExternalLink, Link2, Loader2, RefreshCw } from 'lucide-react';
+import { BookOpen, Check, ExternalLink, Link2, Loader2, RefreshCw } from 'lucide-react';
+import { guideFor } from '@/lib/guides';
 import { ChannelIcon } from '@/components/brand';
 import { PageHeader } from '@/components/painel/ui';
 import { FEATURED_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels';
@@ -101,7 +102,11 @@ export default function ProgramsView({
         <ol className="mt-4 grid gap-3 sm:grid-cols-3">
           {[
             { n: '1', t: 'Cadastre-se no programa', d: 'Use o botão de cada cartão para abrir o site oficial e se inscrever.' },
-            { n: '2', t: 'Conecte aqui', d: 'Na Shopee: cole o App ID e o Secret. Nos outros, ligue o programa e cole o link por enquanto.' },
+            {
+              n: '2',
+              t: 'Conecte aqui',
+              d: 'Na Shopee: cole o AppID e a Senha da API (o guia do cartão mostra onde pegar). Nos outros, ligue o programa e cole o link por enquanto.',
+            },
             { n: '3', t: 'Escolha os produtos', d: 'Em Produtos → Em alta, os itens da Shopee aparecem já com o seu link de afiliado.' },
           ].map((s) => (
             <li key={s.n} className="flex gap-3 rounded-lg bg-slate-50 p-4">
@@ -179,12 +184,13 @@ function ProgramCard({
   const t = sumDays(periodDays(30, history).current, id);
   const steps = program.affiliateSteps?.length ? program.affiliateSteps : DEFAULT_STEPS;
   const connected = connection?.status === 'CONNECTED';
+  const guide = guideFor(id);
   const statusLabel =
     id === 'SHOPEE'
       ? connected
         ? 'Conta conectada · produtos com o seu link'
         : on
-          ? 'Falta conectar: cole o App ID e o Secret'
+          ? 'Falta conectar: cole o AppID e a Senha'
           : 'Produtos e vendas automáticos'
       : program.sync === 'api'
         ? 'Produtos e vendas automáticos em breve'
@@ -198,6 +204,11 @@ function ProgramCard({
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-bold leading-tight text-domu-navy">{program.label}</p>
           <p className={`mt-0.5 text-xs ${connected || (program.sync === 'api' && id !== 'SHOPEE') ? 'text-emerald-700' : 'text-slate-500'}`}>{statusLabel}</p>
+          {guide && (
+            <Link href={`/guias/${guide.slug}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-domu-blue hover:underline">
+              <BookOpen className="h-3.5 w-3.5" aria-hidden /> Como conectar (guia)
+            </Link>
+          )}
         </div>
         <button
           type="button"
@@ -350,7 +361,7 @@ function ShopeeConnect({
     <div className="mx-5 mt-4 rounded-lg bg-slate-50 p-4">
       <p className="text-sm font-semibold text-domu-navy">Conecte sua conta da Shopee</p>
       <p className="mt-1 text-[13px] leading-relaxed text-slate-500">
-        Pegue o App ID e o Secret no{' '}
+        Pegue o AppID e a Senha no{' '}
         <a href="https://affiliate.shopee.com.br/open_api" target="_blank" rel="noopener noreferrer" className="font-medium text-domu-blue hover:underline">
           portal Open API da Shopee
         </a>
@@ -386,8 +397,16 @@ function ShopeeConnect({
               A Shopee recusou as chaves salvas. Gere de novo no portal Open API e conecte outra vez.
             </p>
           )}
-          <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="App ID" autoComplete="off" className={inputClass} />
-          <input value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Secret" type="password" autoComplete="off" className={inputClass} />
+          <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="AppID" aria-label="AppID" autoComplete="off" className={inputClass} />
+          <input
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            placeholder="Senha (Secret)"
+            aria-label="Senha da API (Secret)"
+            type="password"
+            autoComplete="off"
+            className={inputClass}
+          />
           <button type="button" onClick={connect} disabled={pending || !appId.trim() || !secret.trim()} className="btn-primary h-10 min-h-0 text-[13px] disabled:opacity-60">
             {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
             {pending ? 'Conectando…' : 'Conectar minha conta Shopee'}
