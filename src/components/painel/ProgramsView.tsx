@@ -18,8 +18,7 @@ const DEFAULT_STEPS = [
   'Os produtos em alta entram sozinhos; você escolhe quais vão para a loja',
 ];
 
-const inputClass =
-  'h-10 w-full rounded-md bg-white px-3 text-sm text-domu-ink outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-domu-blue';
+const inputClass = 'h-10 w-full rounded-md bg-white px-3 text-sm text-domu-ink outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-domu-blue';
 
 export default function ProgramsView({
   history: serial,
@@ -60,11 +59,12 @@ export default function ProgramsView({
       });
     flip(on);
     if (!(await save(id, on, tags[id] ?? ''))) flip(!on);
-    else if (!on) setConnections((c) => {
-      const next = { ...c };
-      delete next[id];
-      return next;
-    });
+    else if (!on)
+      setConnections((c) => {
+        const next = { ...c };
+        delete next[id];
+        return next;
+      });
   };
 
   const onTag = (id: string, v: string) => {
@@ -77,7 +77,7 @@ export default function ProgramsView({
     <>
       <PageHeader
         title="Programas de afiliados"
-        subtitle="Conecte a conta de cada programa. Os links saem com o rastreio dela — a comissão cai na conta do afiliado, não na Domu."
+        subtitle="Conecte a sua conta de cada programa. Os links saem com o seu rastreio: a comissão cai na sua conta do programa, não na Domu."
       />
 
       <div className="panel mb-5 grid divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -96,13 +96,13 @@ export default function ProgramsView({
       <section className="panel mb-5 p-5 sm:p-6">
         <h2 className="font-display text-base font-bold text-domu-navy">Como funciona</h2>
         <p className="mt-1 text-sm text-slate-500">
-          A Domu usa a conta de afiliado da pessoa. Os produtos em alta vêm com o link dela; quem compra gera comissão no programa (Shopee etc.).
+          A Domu usa a sua conta de afiliado. Os produtos em alta vêm com o seu link, e cada compra gera comissão para você no programa (Shopee etc.).
         </p>
         <ol className="mt-4 grid gap-3 sm:grid-cols-3">
           {[
             { n: '1', t: 'Cadastre-se no programa', d: 'Use o botão de cada cartão para abrir o site oficial e se inscrever.' },
             { n: '2', t: 'Conecte aqui', d: 'Na Shopee: cole o App ID e o Secret. Nos outros, ligue o programa e cole o link por enquanto.' },
-            { n: '3', t: 'Escolha os produtos', d: 'Em Produtos → Em alta, os itens da Shopee conectada aparecem com o link afiliado dela.' },
+            { n: '3', t: 'Escolha os produtos', d: 'Em Produtos → Em alta, os itens da Shopee aparecem já com o seu link de afiliado.' },
           ].map((s) => (
             <li key={s.n} className="flex gap-3 rounded-lg bg-slate-50 p-4">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-domu-blue text-sm font-bold text-white">{s.n}</span>
@@ -182,10 +182,10 @@ function ProgramCard({
   const statusLabel =
     id === 'SHOPEE'
       ? connected
-        ? 'Conta conectada · produtos com o link dela'
+        ? 'Conta conectada · produtos com o seu link'
         : on
-          ? 'Ligue a API com App ID e Secret'
-          : 'Produtos e vendas com a conta dela'
+          ? 'Falta conectar: cole o App ID e o Secret'
+          : 'Produtos e vendas automáticos'
       : program.sync === 'api'
         ? 'Produtos e vendas automáticos em breve'
         : 'Por enquanto: cole o link (API depois)';
@@ -239,16 +239,17 @@ function ProgramCard({
             />
           )}
 
-          <label htmlFor={inputId} className="mt-auto grid gap-1.5 p-5 pt-4 text-xs font-medium text-slate-600">
-            Seu ID de afiliado (opcional)
-            <input
-              id={inputId}
-              value={tag}
-              onChange={(e) => onTag(e.target.value)}
-              placeholder="Ex.: ana-achadinhos"
-              className={inputClass}
-            />
-          </label>
+          {id === 'AMAZON' ? (
+            <label htmlFor={inputId} className="mt-auto grid gap-1.5 p-5 pt-4 text-xs font-medium text-slate-600">
+              Sua tag de afiliado da Amazon
+              <input id={inputId} value={tag} onChange={(e) => onTag(e.target.value)} placeholder="Ex.: sualoja-20" autoComplete="off" className={inputClass} />
+              <span className="font-normal leading-relaxed text-slate-500">
+                Fica no Portal de Associados, no canto de cima. Colocamos a tag nos links da Amazon que você colar sem ela, para a comissão ser sua.
+              </span>
+            </label>
+          ) : (
+            <span className="mt-auto" />
+          )}
           {program.affiliateUrl && (
             <div className="border-t border-slate-100 px-5 pb-5">
               <a
@@ -316,7 +317,7 @@ function ShopeeConnect({
       if (!r.ok) return setErr(r.error);
       setSecret('');
       setAppId('');
-      setMsg(r.demo ? 'Chaves conferidas (demonstração: nada gravado).' : 'Shopee conectada. Os produtos em alta usam o link afiliado dela.');
+      setMsg(r.demo ? 'Chaves conferidas (demonstração: nada gravado).' : 'Shopee conectada. Os produtos em alta já usam o seu link de afiliado.');
       onConnected();
       router.refresh();
     });
@@ -347,13 +348,13 @@ function ShopeeConnect({
 
   return (
     <div className="mx-5 mt-4 rounded-lg bg-slate-50 p-4">
-      <p className="text-sm font-semibold text-domu-navy">API da Shopee (conta dela)</p>
+      <p className="text-sm font-semibold text-domu-navy">Conecte sua conta da Shopee</p>
       <p className="mt-1 text-[13px] leading-relaxed text-slate-500">
-        App ID e Secret do{' '}
+        Pegue o App ID e o Secret no{' '}
         <a href="https://affiliate.shopee.com.br/open_api" target="_blank" rel="noopener noreferrer" className="font-medium text-domu-blue hover:underline">
-          portal Open API
+          portal Open API da Shopee
         </a>
-        . Sem isso a comissão não cai na conta dela.
+        . Com a conta conectada, os produtos entram com o seu link de afiliado e as vendas e comissões aparecem aqui sozinhas.
       </p>
 
       {connected ? (
@@ -386,14 +387,7 @@ function ShopeeConnect({
             </p>
           )}
           <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="App ID" autoComplete="off" className={inputClass} />
-          <input
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-            placeholder="Secret"
-            type="password"
-            autoComplete="off"
-            className={inputClass}
-          />
+          <input value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Secret" type="password" autoComplete="off" className={inputClass} />
           <button type="button" onClick={connect} disabled={pending || !appId.trim() || !secret.trim()} className="btn-primary h-10 min-h-0 text-[13px] disabled:opacity-60">
             {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
             {pending ? 'Conectando…' : 'Conectar minha conta Shopee'}

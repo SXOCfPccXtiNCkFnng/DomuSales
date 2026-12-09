@@ -8,6 +8,7 @@ import { DEMO_PRODUCTS, DEMO_STORES } from '@/lib/demo';
 import { checkSlug, checkStoreDraft, cleanHighlights, normalizeWhatsapp, parsePrice, type StoreDraft, type StoreErrors } from './rules';
 import { DEFAULT_FONT, DEFAULT_HERO } from './look';
 import { LIBRARY_BACKGROUNDS } from './themes';
+import { withAmazonTag } from '@/lib/links/amazon-tag';
 
 /** Depois de criar ou editar: a lista de lojas e o painel atualizam sem precisar dar F5. */
 function refreshStorePaths(slug: string, previousSlug?: string) {
@@ -98,7 +99,13 @@ function sanitize(input: StoreDraft): StoreDraft {
   };
 }
 
-function productRow(p: StoreDraft['products'][number]) {
+/** Tag de afiliado da Amazon salva em Programas (null se não tiver). */
+async function amazonTagOf(db: NonNullable<ReturnType<typeof supabaseAdmin>>, accountId: string): Promise<string | null> {
+  const { data } = await db.from('affiliate_accounts').select('affiliate_tag').eq('account_id', accountId).eq('channel', 'AMAZON').maybeSingle<{ affiliate_tag: string | null }>();
+  return data?.affiliate_tag ?? null;
+}
+
+function productRow(p: StoreDraft['products'][number], amazonTag: string | null = null) {
   const catalog = p.catalogId ? DEMO_PRODUCTS.find((x) => x.id === p.catalogId) : undefined;
   const price = parsePrice(p.price);
   const old = typeof p.oldPrice === 'number' && Number.isFinite(p.oldPrice) && price !== null && p.oldPrice > price ? Math.round(p.oldPrice * 100) / 100 : null;
@@ -110,7 +117,7 @@ function productRow(p: StoreDraft['products'][number]) {
     price,
     old_price: catalog?.oldPrice ?? old,
     image_url: catalog?.image ?? (p.image || null),
-    affiliate_url: p.source === 'own' ? null : (p.url ?? catalog?.url ?? null),
+    affiliate_url: p.source === 'own' ? null : withAmazonTag(p.url ?? catalog?.url ?? null, p.channel === 'AMAZON' ? amazonTag : null),
     category: p.category?.trim() || catalog?.category || null,
     commission_pct: catalog?.commissionPct ?? commission,
     external_id: externalId,
@@ -174,7 +181,8 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
   }
 
   if (draft.products.length) {
-    const rows = draft.products.map((p) => ({ account_id: account.id, ...productRow(p) }));
+    const amazonTag = await amazonTagOf(db, account.id);
+    const rows = draft.products.map((p) => ({ account_id: account.id, ...productRow(p, amazonTag) }));
     const { data: products, error: pErr } = await db.from('products').insert(rows).select('id');
     if (pErr || !products) {
       await db.from('stores').delete().eq('id', store.id);
@@ -182,7 +190,13 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
     }
     const { error: lErr } = await db.from('store_products').insert(products.map((p, i) => ({ store_id: store.id, product_id: p.id, position: i })));
     if (lErr) {
-      await db.from('products').delete().in('id', products.map((p) => p.id));
+      await db
+        .from('products')
+        .delete()
+        .in(
+          'id',
+          products.map((p) => p.id),
+        );
       await db.from('stores').delete().eq('id', store.id);
       return { ok: false, errors: { form: 'Não foi possível montar a vitrine. Tente de novo.' } };
     }
@@ -250,13 +264,18 @@ export async function updateStoreAction(originalSlug: string, input: StoreDraft)
 
   // Produtos: atualiza os que ficaram, cria os novos, na ordem da lista.
   const ids: string[] = [];
+  const amazonTag = await amazonTagOf(db, account.id);
   for (const p of draft.products) {
     if (p.dbId && current.has(p.dbId)) {
-      const { error: uErr } = await db.from('products').update(productRow(p)).eq('id', p.dbId).eq('account_id', account.id);
+      const { error: uErr } = await db.from('products').update(productRow(p, amazonTag)).eq('id', p.dbId).eq('account_id', account.id);
       if (uErr) return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
       ids.push(p.dbId);
     } else {
-      const { data: created, error: iErr } = await db.from('products').insert({ account_id: account.id, ...productRow(p) }).select('id').single<{ id: string }>();
+      const { data: created, error: iErr } = await db
+        .from('products')
+        .insert({ account_id: account.id, ...productRow(p, amazonTag) })
+        .select('id')
+        .single<{ id: string }>();
       if (iErr || !created) return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
       ids.push(created.id);
     }

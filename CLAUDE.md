@@ -72,6 +72,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
   passou a exigir token); os outros lendo a página (`fetch-page.ts` com proteção contra endereço
   interno, `metadata.ts` lê JSON-LD e OpenGraph). Amazon, Magalu, Shein, AliExpress e TikTok
   bloqueiam robôs: o bloqueio é detectado e a pessoa digita à mão.
+- ID de afiliado em Programas: só a Amazon tem o campo (tag `sualoja-20`, `lib/links/amazon-tag.ts`); ao salvar a loja, links da Amazon sem `tag=` ganham a tag da pessoa (`amzn.to` fica como está). Na Shopee não precisa: a API já gera o link com a conta conectada.
 - Barra lateral do painel encolhe para só os ícones (botão ao lado do logo ou Ctrl+B). Encolhida,
   abre por cima do conteúdo ao passar o mouse ou com o Tab do teclado (só CSS, grupo `side`). A escolha fica no cookie `ds_barra` (`lib/painel-ui.ts`), lido no
   `painel/layout.tsx` para a página já abrir do jeito certo.

@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount } from '@/lib/auth/session';
 import { CHANNEL_IDS, type Channel } from '@/lib/channels';
 import { parsePrice } from '@/lib/store/rules';
+import { isAmazonTag } from '@/lib/links/amazon-tag';
 
 /**
  * Ações do painel que gravam no banco. Sem banco (demonstração), conferem os dados e
@@ -81,6 +82,7 @@ export async function saveProgramAction(input: { channel: string; on: boolean; t
     revalidatePath('/painel/produtos');
     return { ok: true };
   }
+  if (channel === 'AMAZON' && tag && !isAmazonTag(tag)) return { ok: false, error: 'A tag da Amazon termina com um número, por exemplo: sualoja-20.' };
   // Mantém credentials/sync_status se a pessoa só mudar a tag (não apaga a conexão da API).
   const { data: existing } = await c.db
     .from('affiliate_accounts')
@@ -123,7 +125,12 @@ export async function setStorePublishedAction(slug: string, published: boolean):
 
 /** Exclui a loja e os produtos dela (pede o endereço da loja digitado, para confirmar). */
 export async function deleteStoreAction(slug: string, confirm: string): Promise<ActionResult> {
-  if (String(confirm ?? '').trim().toLowerCase() !== String(slug)) return { ok: false, error: 'Digite o endereço da loja para confirmar.' };
+  if (
+    String(confirm ?? '')
+      .trim()
+      .toLowerCase() !== String(slug)
+  )
+    return { ok: false, error: 'Digite o endereço da loja para confirmar.' };
   const c = await ctx();
   if (c.demo) return { ok: true, demo: true };
   if ('error' in c) return { ok: false, error: c.error! };

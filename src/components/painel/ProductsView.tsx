@@ -147,7 +147,12 @@ export default function ProductsView({
           <label className="flex h-10 flex-1 items-center gap-2 rounded-md bg-slate-50 px-3 ring-1 ring-transparent focus-within:bg-white focus-within:ring-domu-blue">
             <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
             <span className="sr-only">Buscar na Shopee</span>
-            <input name="busca" defaultValue={search.keyword} placeholder="Buscar na Shopee: fone, air fryer, maquiagem…" className="h-full w-full bg-transparent text-sm outline-none" />
+            <input
+              name="busca"
+              defaultValue={search.keyword}
+              placeholder="Buscar na Shopee: fone, air fryer, maquiagem…"
+              className="h-full w-full bg-transparent text-sm outline-none"
+            />
           </label>
           <label className="flex items-center gap-2 text-sm text-slate-600">
             <span className="sr-only">Ordenar</span>
@@ -169,7 +174,8 @@ export default function ProductsView({
         <section className="panel mt-4 max-w-2xl p-6">
           <p className="font-display text-lg font-bold text-domu-navy">Conecte a Shopee para ver os produtos em alta</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
-            Em Programas, ligue a Shopee e cole o App ID e o Secret da conta de afiliado. Os produtos entram com o link dela — a comissão cai no painel da Shopee dela. Enquanto isso, você pode colar o link acima.
+            Em Programas, ligue a Shopee e cole o App ID e o Secret da sua conta de afiliado. Os produtos entram com o seu link, e a comissão cai no seu painel da Shopee. Enquanto
+            isso, você pode colar o link acima.
           </p>
           <Link href="/painel/programas" className="btn-dark mt-4 inline-flex">
             Conectar Shopee
@@ -177,7 +183,9 @@ export default function ProductsView({
         </section>
       ) : tab === 'alta' && trendingSource === 'shopee' && trending.length === 0 ? (
         <section className="panel mt-4 max-w-2xl p-6">
-          <p className="font-display text-lg font-bold text-domu-navy">{trendingError ? 'A Shopee não respondeu agora' : search?.keyword ? 'Nada encontrado com essa busca' : 'Shopee conectada, sem ofertas agora'}</p>
+          <p className="font-display text-lg font-bold text-domu-navy">
+            {trendingError ? 'A Shopee não respondeu agora' : search?.keyword ? 'Nada encontrado com essa busca' : 'Shopee conectada, sem ofertas agora'}
+          </p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
             {trendingError ? `${trendingError} ` : search?.keyword ? 'Tente outra palavra. ' : ''}Tente de novo em alguns minutos, ou cole um link acima.
           </p>
@@ -199,7 +207,8 @@ export default function ProductsView({
         <>
           {tab === 'alta' && trendingSource === 'shopee' && (
             <p className="mt-4 text-sm text-slate-500">
-              {search?.keyword ? <>Resultados para &quot;{search.keyword}&quot; na Shopee, </> : <>Ofertas da Shopee </>}com o <span className="font-semibold text-domu-navy">seu link de afiliado</span>. Nome, preço e foto vão juntos para a loja.
+              {search?.keyword ? <>Resultados para &quot;{search.keyword}&quot; na Shopee, </> : <>Ofertas da Shopee </>}com o{' '}
+              <span className="font-semibold text-domu-navy">seu link de afiliado</span>. Nome, preço e foto vão juntos para a loja.
             </p>
           )}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
@@ -216,9 +225,7 @@ export default function ProductsView({
                   <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-slate-800">{p.title}</p>
                   <div className="mt-2 flex items-end justify-between">
                     <p className="font-display text-lg font-bold text-domu-navy">{brl(p.price)}</p>
-                    <span className="text-[11px] font-semibold text-emerald-700">
-                      {isOwn(p) ? 'Estoque próprio' : p.commissionPct ? `${p.commissionPct}%` : ''}
-                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-700">{isOwn(p) ? 'Estoque próprio' : p.commissionPct ? `${p.commissionPct}%` : ''}</span>
                   </div>
                   {tab === 'meus' ? (
                     <>
@@ -235,10 +242,7 @@ export default function ProductsView({
                       {tab === 'alta' ? 'Colocar na loja' : 'Editar na loja'}
                     </Link>
                   ) : (
-                    <Link
-                      href={altaLink ? `/painel/lojas/nova?link=${encodeURIComponent(altaLink)}` : '/painel/lojas/nova'}
-                      className="btn-dark mt-3 h-10 min-h-0 w-full text-xs"
-                    >
+                    <Link href={altaLink ? `/painel/lojas/nova?link=${encodeURIComponent(altaLink)}` : '/painel/lojas/nova'} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
                       {tab === 'alta' ? 'Criar loja com este' : 'Criar loja'}
                     </Link>
                   )}
