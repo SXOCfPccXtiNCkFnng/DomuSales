@@ -57,7 +57,16 @@ mercado: seellfy.com (construtor de loja de afiliado).
   Modelos em `lib/email/templates.ts` (tabelas com estilo inline, topo preto com o logo, destaque em
   Georgia itálico azul, versão em texto). Remetente `EMAIL_FROM` (`naoresponda@domutech.digital`, mesmo do PainelDomu), resposta `EMAIL_REPLY_TO` (`contato@`).
 - Plano: depois do cadastro a pessoa escolhe o plano em `/escolher-plano` (`accounts.plan_chosen_at`,
-  0008). **Ainda sem cobrança:** o pagamento vai ser pelo Asaas (decisão do Alan), depois das integrações.
+  0008). Cobrança pelo **Asaas** (dez/2026, ver "Assinatura" abaixo).
+- Assinatura (Asaas, dez/2026): ligada só com `ASAAS_API_KEY` (`ASAAS_ENV` sandbox|production,
+  `ASAAS_WEBHOOK_TOKEN`); sem a chave tudo segue como antes (plano sem pagar). Código em `lib/billing`
+  (`asaas.ts` API, `access.ts` quem pode usar o painel, `actions.ts` checkout/cancelar, `plan-change.ts`
+  só no servidor). Escolher o plano leva a `/assinatura` (CPF/CNPJ, Pix com QR na tela ou cartão na
+  página do Asaas, confere sozinho a cada 5 s). Webhook em `/api/asaas/webhook` (token, sem repetir
+  evento: `billing_events`). Atrasado: 5 dias de tolerância com aviso, depois o painel vai para
+  `/assinatura` (a loja pública continua no ar). Cancelado: usa até o fim do mês pago. Admin e conta
+  com `billing_exempt` (botão "Isentar" em `/interno/contas`) não pagam. Sem teste grátis e sem
+  cobrança proporcional na troca de plano (a nova cobrança já vem com o valor novo).
 - Shopee (completa, falta testar com chaves reais): a pessoa cola App ID e Secret em Programas
   (cifrados com `CREDENTIALS_KEY`). `lib/shopee/affiliate.ts` fala com a API GraphQL (ofertas com
   busca e ordem, oferta por item, link curto de afiliado, relatório de conversões). "Em alta" em
@@ -126,7 +135,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
   conta (senha + palavra EXCLUIR; apaga também a pasta no Storage). Regras em `lib/account/rules.ts`,
   ações em `lib/account/actions.ts`, leitura em `lib/account/queries.ts`. Na demonstração confere
   tudo e avisa que nada foi gravado. Planos num lugar só: `src/lib/plans.ts` (página inicial e
-  configurações usam o mesmo). Troca de plano e pagamento ainda não existem ("em breve").
+  configurações usam o mesmo). Com o Asaas ligado, mostra a assinatura (situação, pago até, pagar, cancelar) e troca de plano muda o valor da assinatura.
 - Modo real do painel (dez/2026): cada página do painel é de servidor e busca em
   `lib/painel/queries.ts` (sem banco ou sem conta, devolve a demonstração) e passa para a tela
   'use client'. Ações em `lib/painel/actions.ts`: lançar e apagar venda manual (presencial ou pedido
@@ -149,8 +158,8 @@ mercado: seellfy.com (construtor de loja de afiliado).
 - Limites do plano (`plans.ts`, travados no servidor por `planLimitError` em store/actions.ts):
   Essencial 1 loja e 100 produtos, Pro 3 lojas e sem limite de produtos; `MAX_PRODUCTS` é 100 por
   loja. Provisório até o Alan confirmar.
-- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql` e `0009_email_sync.sql`. O Alan rodou
-  de 0001 a 0008 (dez/2026); **0009 ainda falta rodar** (senha nova, status da venda, boas-vindas). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
+- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql` e `0010_billing.sql`. O Alan rodou
+  de 0001 a 0009 (dez/2026); **0010 ainda falta rodar** (assinatura). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
 - Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
   com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
   Abas: Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
@@ -165,8 +174,8 @@ mercado: seellfy.com (construtor de loja de afiliado).
 
 ## Próximos passos
 
-1. Do lado do Alan: rodar a 0009; pôr na
-   Vercel `RESEND_API_KEY` (a mesma do PainelDomu), `CRON_SECRET`, `CREDENTIALS_KEY`, `PLATFORM_ADMIN_EMAILS` (e `ML_*`, se
+1. Do lado do Alan: rodar a 0010; pôr na
+   Vercel `RESEND_API_KEY` (a mesma do PainelDomu), `CRON_SECRET`, `CREDENTIALS_KEY`, `PLATFORM_ADMIN_EMAILS`, `ASAAS_*` com o webhook (sandbox primeiro) (e `ML_*`, se
    criar o app do Mercado Livre); testar a Shopee com as chaves de afiliado dele.
 2. Testar o modo real tela por tela.
 3. Integrações de vendas: **uma de cada vez** (decisão do Alan). Só começar a próxima quando a
@@ -199,10 +208,8 @@ externa ficam para depois, na lista abaixo. Não começar nada daqui sem o Alan 
 
 **Estrutura que ainda falta (modo real)**
 - Alan confirmar os limites dos planos; CNPJ nos termos; advogado revisar os textos.
-- Cobrança da assinatura pelo Asaas (hoje qualquer um escolhe o Pro sem pagar).
 - Verificação em duas etapas para o `/interno`.
 - QR code no kit de divulgação (precisa liberar a instalação do pacote `qrcode`).
-- Troca de plano e pagamento da assinatura (configurações mostram "em breve").
 
 ## Como trabalhar aqui
 

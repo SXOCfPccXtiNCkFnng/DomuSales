@@ -11,9 +11,9 @@ import { brl } from '@/lib/demo';
 
 /**
  * Primeira vez depois do login: a pessoa escolhe Essencial ou Pro.
- * Pagamento Asaas ainda não está ligado — o botão só confirma o plano.
+ * Com a cobrança ligada, o botão leva ao pagamento (/assinatura); sem ela, só confirma o plano.
  */
-export default function PlanPicker({ initial, demo }: { initial: Plan; demo: boolean }) {
+export default function PlanPicker({ initial, demo, billing = false }: { initial: Plan; demo: boolean; billing?: boolean }) {
   const [selected, setSelected] = useState<Plan>(initial);
   const [state, action, pending] = useActionState<PlanPickState, FormData>(choosePlanAction, {});
 
@@ -25,11 +25,10 @@ export default function PlanPicker({ initial, demo }: { initial: Plan; demo: boo
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center py-12">
           <p className="text-xs font-semibold uppercase tracking-[.14em] text-domu-blue">Quase lá</p>
           <h1 className="mt-3 font-display text-[2.2rem] font-extrabold leading-[1.08] tracking-[-0.035em] text-domu-navy sm:text-[2.6rem]">
-            Escolha o{' '}
-            <span className="whitespace-nowrap font-serif text-[1.1em] font-normal italic tracking-[-0.01em] text-domu-blue">seu plano.</span>
+            Escolha o <span className="whitespace-nowrap font-serif text-[1.1em] font-normal italic tracking-[-0.01em] text-domu-blue">seu plano.</span>
           </h1>
           <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-slate-600">
-            Você pode mudar depois. O pagamento online (Asaas) entra em breve — por agora, só confirme com qual plano quer começar.
+            {billing ? 'Você pode mudar depois. No próximo passo, pague por Pix ou cartão.' : 'Você pode mudar depois. Por enquanto, só confirme com qual plano quer começar.'}
           </p>
 
           <form action={action} className="mt-10 grid gap-4">
@@ -47,9 +46,7 @@ export default function PlanPicker({ initial, demo }: { initial: Plan; demo: boo
                       on ? 'bg-white ring-2 ring-domu-blue shadow-[0_8px_24px_-12px_rgb(5_96_240/0.45)]' : 'bg-white/70 ring-1 ring-slate-200 hover:ring-slate-300'
                     }`}
                   >
-                    {p.highlight && (
-                      <span className="absolute right-4 top-4 rounded-md bg-domu-blue-soft px-2 py-0.5 text-[11px] font-semibold text-domu-blue">Com IA</span>
-                    )}
+                    {p.highlight && <span className="absolute right-4 top-4 rounded-md bg-domu-blue-soft px-2 py-0.5 text-[11px] font-semibold text-domu-blue">Com IA</span>}
                     <p className="font-serif text-2xl italic text-domu-navy">{p.name}</p>
                     <p className="mt-4 font-display text-3xl font-extrabold tracking-tight text-domu-navy">
                       {brl(p.price)}
@@ -80,7 +77,7 @@ export default function PlanPicker({ initial, demo }: { initial: Plan; demo: boo
 
             <button type="submit" disabled={pending} className="btn-primary mt-2 h-12 w-full text-[15px] disabled:cursor-not-allowed disabled:opacity-70">
               {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              {pending ? 'Salvando…' : `Continuar com o ${PLANS.find((p) => p.id === selected)?.name}`}
+              {pending ? 'Salvando…' : billing ? 'Continuar para o pagamento' : `Continuar com o ${PLANS.find((p) => p.id === selected)?.name}`}
             </button>
 
             <p className="text-center text-xs text-slate-500">

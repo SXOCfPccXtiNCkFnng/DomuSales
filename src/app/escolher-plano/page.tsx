@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import PlanPicker from '@/components/auth/PlanPicker';
 import { authEnabled, currentAccount, demoPlanChosen } from '@/lib/auth/session';
 import { parsePlan } from '@/lib/auth/rules';
+import { billingEnabled } from '@/lib/billing/asaas';
 
 export const metadata: Metadata = { title: 'Escolher plano · Domu Sales', robots: { index: false } };
 
@@ -21,5 +22,5 @@ export default async function EscolherPlanoPage() {
     redirect('/painel');
   }
 
-  return <PlanPicker initial={account?.plan ?? parsePlan('ESSENCIAL')} demo={demo} />;
+  return <PlanPicker initial={account?.plan ?? parsePlan('ESSENCIAL')} demo={demo} billing={billingEnabled()} />;
 }

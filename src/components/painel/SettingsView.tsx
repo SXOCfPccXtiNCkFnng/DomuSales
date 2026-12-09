@@ -21,6 +21,8 @@ import type { SettingsData } from '@/lib/account/queries';
 import { passwordChecks, type Plan } from '@/lib/auth/rules';
 import { PLANS, planById } from '@/lib/plans';
 import { brl } from '@/lib/demo';
+import { cancelSubscriptionAction } from '@/lib/billing/actions';
+import { METHOD_LABEL, STATUS_LABEL } from '@/lib/billing/rules';
 
 const input =
   'h-11 w-full rounded-md bg-white px-3 text-[15px] text-domu-ink outline-none ring-1 ring-slate-300 transition placeholder:text-slate-400 focus:ring-2 focus:ring-domu-blue aria-[invalid=true]:ring-red-400 disabled:bg-slate-50 disabled:text-slate-500';
@@ -54,7 +56,10 @@ export default function SettingsView({ data, storeCount }: { data: SettingsData;
 
   return (
     <div className="grid gap-6 xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-10">
-      <nav aria-label="Partes das configurações" className="-mx-1 flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:sticky xl:top-8 xl:mx-0 xl:flex-col xl:self-start xl:overflow-visible">
+      <nav
+        aria-label="Partes das configurações"
+        className="-mx-1 flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:sticky xl:top-8 xl:mx-0 xl:flex-col xl:self-start xl:overflow-visible"
+      >
         {SECTIONS.map((s) => (
           <a
             key={s.id}
@@ -151,11 +156,7 @@ function useAction() {
 
 function SaveButton({ pending, children, tone = 'dark' }: { pending: boolean; children: React.ReactNode; tone?: 'dark' | 'danger' }) {
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className={`${tone === 'danger' ? 'btn bg-red-600 text-white hover:bg-red-700' : 'btn-dark'} h-11 min-h-0 disabled:opacity-60`}
-    >
+    <button type="submit" disabled={pending} className={`${tone === 'danger' ? 'btn bg-red-600 text-white hover:bg-red-700' : 'btn-dark'} h-11 min-h-0 disabled:opacity-60`}>
       {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {children}
     </button>
   );
@@ -198,10 +199,27 @@ function Profile({ data }: { data: SettingsData }) {
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Field id="cfg-name" label="Nome" error={profile.errors.name}>
-            <input id="cfg-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-invalid={Boolean(profile.errors.name)} className={input} />
+            <input
+              id="cfg-name"
+              value={name}
+              maxLength={120}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="name"
+              aria-invalid={Boolean(profile.errors.name)}
+              className={input}
+            />
           </Field>
           <Field id="cfg-phone" label="WhatsApp (opcional)" error={profile.errors.phone} hint="Com DDD, ex.: (11) 98765-4321">
-            <input id="cfg-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(11) 98765-4321" aria-invalid={Boolean(profile.errors.phone)} className={input} />
+            <input
+              id="cfg-phone"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="(11) 98765-4321"
+              aria-invalid={Boolean(profile.errors.phone)}
+              className={input}
+            />
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -239,10 +257,26 @@ function Profile({ data }: { data: SettingsData }) {
           >
             <div className="grid gap-4 md:grid-cols-2">
               <Field id="cfg-email" label="E-mail novo" error={mail.errors.email}>
-                <input id="cfg-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-invalid={Boolean(mail.errors.email)} className={input} />
+                <input
+                  id="cfg-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  aria-invalid={Boolean(mail.errors.email)}
+                  className={input}
+                />
               </Field>
               <Field id="cfg-email-pass" label="Sua senha atual" error={mail.errors.password}>
-                <input id="cfg-email-pass" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" aria-invalid={Boolean(mail.errors.password)} className={input} />
+                <input
+                  id="cfg-email-pass"
+                  type="password"
+                  value={pass}
+                  onChange={(e) => setPass(e.target.value)}
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(mail.errors.password)}
+                  className={input}
+                />
               </Field>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -289,14 +323,38 @@ function Security({ data }: { data: SettingsData }) {
         }}
       >
         <Field id="cfg-pass" label="Senha atual" error={pw.errors.current}>
-          <input id="cfg-pass" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" aria-invalid={Boolean(pw.errors.current)} className={`${input} md:max-w-sm`} />
+          <input
+            id="cfg-pass"
+            type="password"
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+            autoComplete="current-password"
+            aria-invalid={Boolean(pw.errors.current)}
+            className={`${input} md:max-w-sm`}
+          />
         </Field>
         <div className="grid gap-4 md:grid-cols-2">
           <Field id="cfg-new" label="Senha nova" error={pw.errors.next}>
-            <input id="cfg-new" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" aria-invalid={Boolean(pw.errors.next)} className={input} />
+            <input
+              id="cfg-new"
+              type="password"
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+              autoComplete="new-password"
+              aria-invalid={Boolean(pw.errors.next)}
+              className={input}
+            />
           </Field>
           <Field id="cfg-confirm" label="Repita a senha nova" error={pw.errors.confirm}>
-            <input id="cfg-confirm" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" aria-invalid={Boolean(pw.errors.confirm)} className={input} />
+            <input
+              id="cfg-confirm"
+              type="password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              autoComplete="new-password"
+              aria-invalid={Boolean(pw.errors.confirm)}
+              className={input}
+            />
           </Field>
         </div>
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
@@ -333,7 +391,12 @@ function Security({ data }: { data: SettingsData }) {
           <button
             type="button"
             disabled={devices.pending || (!data.demo && others === 0)}
-            onClick={() => devices.run(() => endOtherSessionsAction(), () => setSessions((l) => l.filter((s) => s.current)))}
+            onClick={() =>
+              devices.run(
+                () => endOtherSessionsAction(),
+                () => setSessions((l) => l.filter((s) => s.current)),
+              )
+            }
             className="btn-ghost h-10 min-h-0 disabled:opacity-50"
           >
             {devices.pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Sair dos outros aparelhos
@@ -382,14 +445,21 @@ function PlanSection({ data, storeCount }: { data: SettingsData; storeCount: num
   };
 
   return (
-    <Section id="plano" title="Plano" text="Escolha o plano que combina com você. O pagamento online (Asaas) entra em breve — por agora a troca libera os limites na hora.">
+    <Section
+      id="plano"
+      title="Plano"
+      text={
+        data.billing
+          ? 'Sua assinatura mensal. Trocar de plano libera os limites na hora; o novo valor vale a partir da próxima cobrança.'
+          : 'Escolha o plano que combina com você. A troca libera os limites na hora.'
+      }
+    >
       <div className="rounded-lg bg-domu-navy p-5 text-white sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[.16em] text-white/50">Seu plano</p>
             <p className="mt-1 font-display text-2xl font-extrabold tracking-tight">
-              {plan.name}{' '}
-              <span className="font-serif text-[1.15rem] font-normal italic text-white/75">{brl(plan.price)}/mês</span>
+              {plan.name} <span className="font-serif text-[1.15rem] font-normal italic text-white/75">{brl(plan.price)}/mês</span>
             </p>
             {data.createdAt && <p className="mt-1 text-sm text-white/55">Com a Domu Sales desde {date(data.createdAt)}</p>}
           </div>
@@ -439,8 +509,106 @@ function PlanSection({ data, storeCount }: { data: SettingsData; storeCount: num
           {message}
         </p>
       )}
-      <p className="mt-4 text-[13px] text-slate-500">Pagamento com Asaas em breve. Por enquanto a troca só ajusta o que o plano libera.</p>
+      {data.billing ? <BillingBox billing={data.billing} /> : null}
     </Section>
+  );
+}
+
+/** Assinatura no Asaas: situação, forma de pagamento, até quando está pago, pagar e cancelar. */
+function BillingBox({ billing }: { billing: NonNullable<SettingsData['billing']> }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [word, setWord] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const until = billing.paidUntil ? new Date(`${billing.paidUntil}T12:00:00`).toLocaleDateString('pt-BR') : null;
+  const late = billing.status === 'OVERDUE' || (billing.status === 'PENDING' && billing.openInvoice);
+  const canceled = billing.status === 'CANCELED';
+
+  const cancel = () => {
+    setError(null);
+    start(async () => {
+      const r = await cancelSubscriptionAction({ confirm: word });
+      if (!r.ok) return setError(r.error);
+      setMessage(r.message);
+      setOpen(false);
+      router.refresh();
+    });
+  };
+
+  return (
+    <div className="mt-5 rounded-lg bg-slate-50 p-4">
+      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <div>
+          <dt className="text-xs text-slate-500">Situação</dt>
+          <dd className={`mt-0.5 font-semibold ${late ? 'text-red-700' : canceled ? 'text-amber-700' : 'text-emerald-700'}`}>{STATUS_LABEL[billing.status] ?? billing.status}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Forma de pagamento</dt>
+          <dd className="mt-0.5 font-semibold text-domu-navy">
+            {METHOD_LABEL[billing.method] ?? billing.method} · {brl(billing.value)}/mês
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">{canceled ? 'Acesso até' : 'Pago até'}</dt>
+          <dd className="mt-0.5 font-semibold text-domu-navy">{until ?? '—'}</dd>
+        </div>
+      </dl>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {(late || canceled) && (
+          <Link href="/assinatura" className="btn-primary h-10 min-h-0 text-[13px]">
+            {canceled ? 'Assinar de novo' : 'Pagar agora'}
+          </Link>
+        )}
+        {!canceled && !open && (
+          <button type="button" onClick={() => setOpen(true)} className="text-[13px] font-semibold text-slate-500 hover:text-red-600">
+            Cancelar assinatura
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="mt-4 rounded-lg bg-white p-4 ring-1 ring-red-200">
+          <p className="text-sm text-slate-700">
+            A cobrança para
+            {until ? (
+              <>
+                {' '}
+                e você continua usando até <strong>{until}</strong>
+              </>
+            ) : null}
+            . Suas lojas saem do painel depois disso, mas os dados ficam guardados se quiser voltar.
+          </p>
+          <label className="mt-3 grid gap-1.5 text-xs font-medium text-slate-600">
+            Para confirmar, digite CANCELAR
+            <input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" className="h-10 rounded-md border border-slate-200 px-3 text-sm" />
+          </label>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={cancel}
+              disabled={pending || word.trim().toUpperCase() !== 'CANCELAR'}
+              className="btn h-10 min-h-0 bg-red-600 text-[13px] text-white hover:bg-red-700 disabled:opacity-60"
+            >
+              {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />} Cancelar assinatura
+            </button>
+            <button type="button" onClick={() => setOpen(false)} className="btn-ghost h-10 min-h-0 text-[13px]">
+              Voltar
+            </button>
+          </div>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="mt-3 text-sm text-emerald-800">
+          {message}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -517,7 +685,12 @@ function Notices({ data }: { data: SettingsData }) {
 function Connections({ plan }: { plan: SettingsData['plan'] }) {
   const isPro = plan === 'PRO';
   const rows = [
-    { title: 'Programas de afiliados', text: 'Shopee, Mercado Livre, Amazon e os outros: liga, desliga e coloca seu ID de afiliado.', href: '/painel/programas', cta: 'Abrir programas' },
+    {
+      title: 'Programas de afiliados',
+      text: 'Shopee, Mercado Livre, Amazon e os outros: liga, desliga e coloca seu ID de afiliado.',
+      href: '/painel/programas',
+      cta: 'Abrir programas',
+    },
     { title: 'Atendente de IA no WhatsApp', text: 'Responde os clientes da loja no seu número.', href: '/painel/atendente', cta: isPro ? 'Configurar' : 'Ver no Pro' },
     { title: 'Domínio próprio', text: 'Sua loja num endereço só seu, como www.sualoja.com.br.', status: isPro ? 'Em breve' : 'Pro · em breve' },
   ];
@@ -605,14 +778,26 @@ function YourData() {
                 <input id="cfg-del-word" value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" aria-invalid={Boolean(del.errors.confirm)} className={input} />
               </Field>
               <Field id="cfg-del-pass" label="Sua senha" error={del.errors.password}>
-                <input id="cfg-del-pass" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" aria-invalid={Boolean(del.errors.password)} className={input} />
+                <input
+                  id="cfg-del-pass"
+                  type="password"
+                  value={pass}
+                  onChange={(e) => setPass(e.target.value)}
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(del.errors.password)}
+                  className={input}
+                />
               </Field>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <SaveButton pending={del.pending} tone="danger">
                 Excluir minha conta
               </SaveButton>
-              <button type="button" onClick={() => (setOpen(false), setWord(''), setPass(''), del.setErrors({}))} className="btn h-11 min-h-0 px-4 text-slate-600 hover:bg-slate-100">
+              <button
+                type="button"
+                onClick={() => (setOpen(false), setWord(''), setPass(''), del.setErrors({}))}
+                className="btn h-11 min-h-0 px-4 text-slate-600 hover:bg-slate-100"
+              >
                 Cancelar
               </button>
               {del.feedback}

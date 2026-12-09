@@ -1,7 +1,8 @@
 import { PageHeader } from '@/components/painel/ui';
 import { ActionButton, PlanSelect } from '@/components/interno/ActionButton';
 import { DataNotice, Empty, FilterLinks, SearchForm, TD, TH } from '@/components/interno/ui';
-import { endSessionsAction, setPlanAction, unlockAccountAction } from '@/lib/interno/actions';
+import { endSessionsAction, setBillingExemptAction, setPlanAction, unlockAccountAction } from '@/lib/interno/actions';
+import { billingEnabled } from '@/lib/billing/asaas';
 import { requireAdmin } from '@/lib/interno/guard';
 import { cleanSearch, fmtAgo, fmtDate, getAccounts, int, type AccountRow } from '@/lib/interno/queries';
 
@@ -32,6 +33,12 @@ export default async function InternoContas({ searchParams }: { searchParams: Pr
   const f = FILTERS.find((x) => x.id === sp.f) ?? FILTERS[0];
   const res = await getAccounts(db, q, 2000);
   const rows = res.rows.filter(f.test);
+  const billing = billingEnabled();
+  const exempt = new Set<string>();
+  if (billing) {
+    const { data } = await db.from('accounts').select('id').eq('billing_exempt', true);
+    for (const r of data ?? []) exempt.add(r.id as string);
+  }
   const href = (id: string) => `/interno/contas?${new URLSearchParams({ ...(q ? { q } : {}), ...(id !== 'todas' ? { f: id } : {}) })}`;
 
   return (
@@ -109,6 +116,13 @@ export default async function InternoContas({ searchParams }: { searchParams: Pr
                     <td className={TD}>
                       <div className="flex flex-wrap gap-2">
                         {locked && <ActionButton action={unlockAccountAction.bind(null, a.id)} label="Liberar" />}
+                        {billing && (
+                          <ActionButton
+                            action={setBillingExemptAction.bind(null, a.id, !exempt.has(a.id))}
+                            label={exempt.has(a.id) ? 'Voltar a cobrar' : 'Isentar'}
+                            confirm={exempt.has(a.id) ? `${a.name} vai precisar assinar para usar o painel. Continuar?` : `Liberar o painel para ${a.name} sem pagar?`}
+                          />
+                        )}
                         {a.sessions > 0 && (
                           <ActionButton
                             action={endSessionsAction.bind(null, a.id)}

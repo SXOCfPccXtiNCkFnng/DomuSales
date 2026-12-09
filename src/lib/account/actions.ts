@@ -10,6 +10,9 @@ import { checkEmail, checkName, checkNewPassword, normalizeEmail, parsePlan, SES
 import { planById, storesLabel } from '@/lib/plans';
 import { checkWhatsapp, normalizeWhatsapp } from '@/lib/store/rules';
 import { DELETE_WORD, readPreferences, type Preferences } from './rules';
+import { billingEnabled, cancelSubscription } from '@/lib/billing/asaas';
+import { billingAccess, getSubscription } from '@/lib/billing/access';
+import { changeSubscriptionPlan } from '@/lib/billing/plan-change';
 
 /**
  * Configurações da conta. Sem banco (demonstração), confere as regras e responde
@@ -47,7 +50,10 @@ export async function updateProfileAction(input: { name: string; phone: string }
   const c = await ctx();
   if (c.demo) return DEMO_OK('Perfil conferido');
   if ('error' in c) return c.error!;
-  const { error } = await c.db.from('accounts').update({ name, phone: phone ? normalizeWhatsapp(phone) : null }).eq('id', c.account.id);
+  const { error } = await c.db
+    .from('accounts')
+    .update({ name, phone: phone ? normalizeWhatsapp(phone) : null })
+    .eq('id', c.account.id);
   return error ? { ok: false, errors: { form: 'Não deu para salvar. Tente de novo.' } } : { ok: true, message: 'Perfil salvo.' };
 }
 
@@ -86,7 +92,10 @@ export async function changePasswordAction(input: { current: string; next: strin
   if (c0.demo) return DEMO_OK('Senha nova conferida');
   if ('error' in c0) return c0.error!;
   if (!(await passwordMatches(c0.account.id, current))) return { ok: false, errors: { current: 'Senha atual incorreta.' } };
-  const { error } = await c0.db.from('accounts').update({ password_hash: await hashPassword(next), failed_logins: 0, locked_until: null }).eq('id', c0.account.id);
+  const { error } = await c0.db
+    .from('accounts')
+    .update({ password_hash: await hashPassword(next), failed_logins: 0, locked_until: null })
+    .eq('id', c0.account.id);
   if (error) return { ok: false, errors: { form: 'Não deu para trocar a senha. Tente de novo.' } };
   const mine = await currentTokenHash();
   if (mine) await c0.db.from('sessions').delete().eq('account_id', c0.account.id).neq('token_hash', mine);
@@ -130,7 +139,9 @@ export async function exportDataAction(): Promise<{ ok: true; json: string } | {
 /** Excluir a conta e tudo dela (lojas, produtos, sessões). Pede a senha e a palavra EXCLUIR. */
 export async function deleteAccountAction(input: { password: string; confirm: string }): Promise<Result> {
   const password = String(input?.password ?? '');
-  const confirm = String(input?.confirm ?? '').trim().toUpperCase();
+  const confirm = String(input?.confirm ?? '')
+    .trim()
+    .toUpperCase();
   const errors: Record<string, string> = {};
   if (confirm !== DELETE_WORD) errors.confirm = `Digite ${DELETE_WORD} para confirmar.`;
   if (!password) errors.password = 'Digite sua senha.';
@@ -139,6 +150,17 @@ export async function deleteAccountAction(input: { password: string; confirm: st
   if (c.demo) return DEMO_OK('Exclusão conferida');
   if ('error' in c) return c.error!;
   if (!(await passwordMatches(c.account.id, password))) return { ok: false, errors: { password: 'Senha incorreta.' } };
+  // Para a cobrança no Asaas antes de apagar (senão a assinatura continuaria cobrando).
+  if (billingEnabled()) {
+    const sub = await getSubscription(c.db, c.account.id);
+    if (sub?.asaas_subscription_id && sub.status !== 'CANCELED') {
+      try {
+        await cancelSubscription(sub.asaas_subscription_id);
+      } catch {
+        return { ok: false, errors: { form: 'Não deu para cancelar a assinatura agora. Tente de novo em instantes.' } };
+      }
+    }
+  }
   // Fotos enviadas (Storage) não apagam junto com o banco: remove a pasta da conta.
   const { data: files } = await c.db.storage.from('lojas').list(c.account.id, { limit: 1000 });
   if (files?.length) await c.db.storage.from('lojas').remove(files.map((f) => `${c.account.id}/${f.name}`));
@@ -172,12 +194,22 @@ export async function changePlanAction(input: { plan: string }): Promise<Result>
     };
   }
 
-  const { error } = await c.db
-    .from('accounts')
-    .update({ plan, plan_chosen_at: new Date().toISOString() })
-    .eq('id', c.account.id);
+  // Cobrança ligada: muda o valor da assinatura no Asaas (vale a partir da próxima cobrança).
+  if (billingEnabled()) {
+    const access = await billingAccess(c.account);
+    const sub = access.sub;
+    if (sub && sub.asaas_subscription_id && sub.status !== 'CANCELED') {
+      const err = await changeSubscriptionPlan(sub, plan);
+      if (err) return { ok: false, errors: { form: err } };
+    } else if (access.ok && access.sub === null) {
+      // Conta liberada sem cobrança (admin ou parceiro): só troca o plano.
+    } else {
+      return { ok: false, errors: { form: 'Para mudar de plano, assine primeiro em Configurações → Plano.' } };
+    }
+  }
+
+  const { error } = await c.db.from('accounts').update({ plan, plan_chosen_at: new Date().toISOString() }).eq('id', c.account.id);
   if (error) return { ok: false, errors: { form: 'Não deu para trocar o plano agora. Tente de novo.' } };
-  // TODO(Asaas): criar/atualizar assinatura e cobrar a diferença.
   revalidatePath('/painel', 'layout');
   revalidatePath('/painel/configuracoes');
   revalidatePath('/painel/lojas');

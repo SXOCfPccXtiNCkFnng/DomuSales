@@ -23,6 +23,7 @@ const WORD: Record<Status, string> = {
 };
 
 const has = (name: string) => Boolean(process.env[name]?.trim());
+const asaasProduction = ['production', 'prod'].includes((process.env.ASAAS_ENV || 'sandbox').toLowerCase());
 
 export default async function InternoSaude() {
   const { db } = await requireAdmin();
@@ -46,7 +47,7 @@ export default async function InternoSaude() {
     ['0007 (painel interno)', db.rpc('interno_daily', { p_days: 1 })],
     ['0008 (escolha do plano)', db.from('accounts').select('plan_chosen_at').limit(1)],
     ['0009 (senha nova e vendas da Shopee)', db.from('password_resets').select('token_hash', { head: true, count: 'exact' })],
-    ['0008 (plano escolhido)', db.from('accounts').select('plan_chosen_at').limit(1)],
+    ['0010 (assinatura pelo Asaas)', db.from('subscriptions').select('account_id', { head: true, count: 'exact' })],
   ];
   const results = await Promise.all(probes.map(([, p]) => p));
   const migrations: Check[] = probes.map(([label], i) => ({
@@ -139,9 +140,13 @@ export default async function InternoSaude() {
       detail: has('DOMU_PANEL_URL') ? 'Endereço no .env, mas a ligação ainda não foi feita.' : 'Ligação com o PainelDomu ainda não feita.',
     },
     {
-      label: 'Cobrança da assinatura',
-      status: 'info',
-      detail: 'Ainda não existe. Os planos são trocados à mão em Contas.',
+      label: 'Cobrança da assinatura (Asaas)',
+      status: !has('ASAAS_API_KEY') ? 'info' : has('ASAAS_WEBHOOK_TOKEN') ? 'ok' : 'warn',
+      detail: !has('ASAAS_API_KEY')
+        ? 'Desligada (sem ASAAS_API_KEY): o plano é escolhido sem pagar e trocado à mão em Contas.'
+        : `Ligada no ${asaasProduction ? 'Asaas de produção (cobranças de verdade)' : 'sandbox do Asaas (teste, sem dinheiro de verdade)'}.${
+            has('ASAAS_WEBHOOK_TOKEN') ? ' Webhook protegido por token.' : ' Falta ASAAS_WEBHOOK_TOKEN: sem ele o aviso de pagamento do Asaas é recusado.'
+          }`,
     },
   ];
   const fails = checks.filter((c) => c.status === 'fail').length;

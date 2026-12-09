@@ -24,6 +24,18 @@ export async function setPlanAction(accountId: string, plan: string): Promise<In
   return done(`${data.name} agora está no plano ${plan === 'PRO' ? 'Pro' : 'Essencial'}.`);
 }
 
+/** Isenta (ou volta a cobrar) uma conta: parceiro, teste ou cortesia usa o painel sem assinar. */
+export async function setBillingExemptAction(accountId: string, exempt: boolean): Promise<InternoResult> {
+  const gate = await adminOrNull();
+  if (!gate) return NO_ACCESS;
+  if (!UUID.test(accountId)) return { ok: false, error: 'Dados inválidos.' };
+  const patch: Record<string, unknown> = { billing_exempt: exempt };
+  if (exempt) patch.plan_chosen_at = new Date().toISOString();
+  const { data, error } = await gate.db.from('accounts').update(patch).eq('id', accountId).select('name').maybeSingle();
+  if (error || !data) return { ok: false, error: 'Não foi possível mudar. A migração 0010 já rodou?' };
+  return done(exempt ? `${data.name} agora usa o painel sem pagar.` : `${data.name} volta a precisar da assinatura.`);
+}
+
 /** Libera uma conta travada por erros de senha. */
 export async function unlockAccountAction(accountId: string): Promise<InternoResult> {
   const gate = await adminOrNull();

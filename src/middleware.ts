@@ -15,4 +15,4 @@ export function middleware(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ['/painel/:path*', '/escolher-plano'] };
+export const config = { matcher: ['/painel/:path*', '/escolher-plano', '/assinatura'] };
