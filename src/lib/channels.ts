@@ -83,7 +83,7 @@ export const CHANNELS = [
     featured: true,
     logo: '/logos/AMAZON.png',
     group: 'MARKETPLACE',
-    domains: ['amazon.com.br', 'amazon.com', 'amzn.to'],
+    domains: ['amazon.com.br', 'amazon.com', 'amzn.to', 'link.amazon', 'a.co', 'amzlink.to'],
     sync: 'api',
     affiliateUrl: 'https://associados.amazon.com.br/',
     affiliateSteps: [

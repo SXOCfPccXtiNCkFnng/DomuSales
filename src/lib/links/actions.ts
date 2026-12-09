@@ -8,6 +8,7 @@ import { loadShopeeCreds, platformShopeeCreds } from '@/lib/shopee/creds';
 import { fetchPage } from './fetch-page';
 import { isBlockedPage, readProduct, type PageProduct } from './metadata';
 import { readMercadoLivre } from './mercadolivre';
+import { isAmazonCaptcha, nameFromSlug, readAmazon } from './amazon';
 
 export type LinkInfo = {
   channel: Channel;
@@ -159,6 +160,29 @@ async function resolve(input: string, channel: Channel, accountId: string | null
     }
     if (ml) return { ok: true, info: { channel, url: input, ...ml, via: 'pagina' } };
     return { ok: true, info: { channel, url: input, via: 'nada' }, note: 'O Mercado Livre não deixa ler o produto por aqui. Preencha nome e preço à mão.' };
+  }
+
+  // Amazon: leitura própria da página. Se ela bloquear o robô, o nome sai do endereço do produto
+  // (o link curto, link.amazon / amzn.to, é seguido até a página do produto).
+  if (channel === 'AMAZON') {
+    const page = await fetchPage(input);
+    const finalUrl = page?.url ?? input;
+    let data: PageProduct = {};
+    if (page?.html && !isAmazonCaptcha(page.status, page.html)) data = readAmazon(page.html);
+    if (!data.title) {
+      const name = nameFromSlug(finalUrl) ?? nameFromSlug(input);
+      if (name) data.title = name;
+    }
+    const full = Boolean(data.title && data.price !== undefined && data.image);
+    return {
+      ok: true,
+      info: { channel, url: input, ...data, via: data.title || data.image ? 'pagina' : 'nada' },
+      note: full
+        ? undefined
+        : data.title
+          ? 'A Amazon não mostrou tudo por aqui. Confira o nome e preencha o que faltar (preço e foto).'
+          : 'A Amazon não deixa ler esse produto por aqui. Preencha nome e preço à mão.',
+    };
   }
 
   const page = await fetchPage(input);
