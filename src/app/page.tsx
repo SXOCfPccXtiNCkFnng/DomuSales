@@ -4,17 +4,7 @@ import { ArrowRight, Check, Clock, MessageCircle, Plus, Sparkles, Store, Trendin
 import Nav from '@/components/landing/Nav';
 import { ChannelBadge, Logo, ProductThumb, ProgramLogo } from '@/components/brand';
 import { FEATURED_PROGRAMS } from '@/lib/channels';
-import {
-  AddressVisual,
-  ChannelList,
-  ChatMock,
-  ClicksVisual,
-  DashboardMock,
-  PasteLinkVisual,
-  ProgramMarquee,
-  ThemeVisual,
-  TipStack,
-} from '@/components/landing/mocks';
+import { AddressVisual, ChannelList, ChatMock, ClicksVisual, DashboardMock, PasteLinkVisual, ProgramMarquee, ThemeVisual, TipStack } from '@/components/landing/mocks';
 import { brl, DEMO_PRODUCTS, TRENDING } from '@/lib/demo';
 import { PLANS } from '@/lib/plans';
 
@@ -54,14 +44,15 @@ function Comma() {
 }
 
 function Title({ children, accent, light = false, className = '' }: { children: React.ReactNode; accent?: string; light?: boolean; className?: string }) {
-  const text = typeof children === 'string' && children.trimEnd().endsWith(',') ? (
-    <>
-      {children.trimEnd().slice(0, -1)}
-      <Comma />
-    </>
-  ) : (
-    children
-  );
+  const text =
+    typeof children === 'string' && children.trimEnd().endsWith(',') ? (
+      <>
+        {children.trimEnd().slice(0, -1)}
+        <Comma />
+      </>
+    ) : (
+      children
+    );
   return (
     <h2 className={`text-balance font-display text-4xl font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-[3.4rem] ${light ? 'text-white' : 'text-domu-navy'} ${className}`}>
       {text}
@@ -76,11 +67,7 @@ function Title({ children, accent, light = false, className = '' }: { children: 
 }
 
 function Eyebrow({ children, light = false }: { children: React.ReactNode; light?: boolean }) {
-  return (
-    <p className={`inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] ${light ? 'text-sky-300' : 'text-domu-blue'}`}>
-      {children}
-    </p>
-  );
+  return <p className={`inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] ${light ? 'text-sky-300' : 'text-domu-blue'}`}>{children}</p>;
 }
 
 const FAQ = [
@@ -137,14 +124,18 @@ export default function Home() {
                 Atendente de IA no seu WhatsApp
               </p>
               <h1 className="mt-8 font-display text-[2.9rem] font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-[4rem] xl:text-[4.6rem]">
-                Sua loja online<Comma />
+                Sua loja online
+                <Comma />
                 <br className="hidden sm:block" /> sem precisar ter <span className="font-serif text-[1.1em] font-normal italic tracking-[-0.01em] text-sky-300">produto.</span>
               </h1>
               <p className="mt-8 max-w-xl text-lg leading-relaxed text-white/70 sm:text-xl">
                 Venda os produtos da Shopee, do Mercado Livre e da Amazon: elas guardam, cobram e entregam. Tem produtos seus? Eles entram na mesma loja.
               </p>
               <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-                <Link href="/cadastro" className="theme-keep group btn h-14 gap-3 bg-white pl-7 pr-2 text-base text-black hover:-translate-y-px hover:shadow-[0_20px_40px_-12px_rgba(5,96,240,.6)]">
+                <Link
+                  href="/cadastro"
+                  className="theme-keep group btn h-14 gap-3 bg-white pl-7 pr-2 text-base text-black hover:-translate-y-px hover:shadow-[0_20px_40px_-12px_rgba(5,96,240,.6)]"
+                >
                   Criar minha loja
                   <span className="flex h-10 w-10 items-center justify-center rounded-md bg-domu-blue text-white transition-transform duration-300 group-hover:translate-x-0.5">
                     <ArrowRight className="h-4 w-4" aria-hidden />
@@ -167,14 +158,20 @@ export default function Home() {
                 <span aria-hidden className="hidden h-10 w-px bg-white/15 sm:block" />
                 <p className="text-sm leading-snug text-white/65">
                   Produtos das maiores lojas do Brasil
-                  <br />
-                  A partir de <span className="font-semibold text-white">{brl(PLANS[0].price)} por mês</span>, sem fidelidade
+                  <br />A partir de <span className="font-semibold text-white">{brl(PLANS[0].price)} por mês</span>, sem fidelidade
                 </p>
               </div>
             </div>
 
             <div className="relative -mx-5 mt-10 aspect-[3/2] sm:-mx-8 sm:aspect-[2/1] lg:absolute lg:right-[calc(50%-50vw)] lg:top-1/2 lg:mx-0 lg:mt-0 lg:w-[min(84vw,1800px)] lg:-translate-y-1/2 [-webkit-mask-composite:source-in] [mask-composite:intersect] [mask-image:linear-gradient(90deg,transparent,#000_16%),linear-gradient(180deg,transparent,#000_8%,#000_90%,transparent)]">
-              <Image src="/hero-loja.webp" alt="Notebook com uma loja online aberta na tela" fill priority sizes="(max-width: 1024px) 100vw, 84vw" className="object-cover object-[92%_50%] sm:object-right" />
+              <Image
+                src="/hero-loja.webp"
+                alt="Notebook com uma loja online aberta na tela"
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 84vw"
+                className="object-cover object-[92%_50%] sm:object-right"
+              />
             </div>
           </div>
         </section>
@@ -269,7 +266,9 @@ export default function Home() {
                   Da escolha do produto à venda
                 </Title>
               </div>
-              <p className="text-lg leading-relaxed text-slate-600 lg:pb-2">Sem site para montar e sem código. Você escolhe o que vender, a gente cuida da vitrine, do endereço e do atendimento.</p>
+              <p className="text-lg leading-relaxed text-slate-600 lg:pb-2">
+                Sem site para montar e sem código. Você escolhe o que vender, a gente cuida da vitrine, do endereço e do atendimento.
+              </p>
             </div>
             <ol className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((s) => (
@@ -340,7 +339,10 @@ export default function Home() {
 
         {/* ATENDENTE */}
         <section id="recursos" className="relative scroll-mt-24 overflow-hidden bg-domu-navy py-24 text-white sm:py-32">
-          <div aria-hidden className="pointer-events-none absolute right-[-10%] top-1/2 h-[900px] w-[900px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(5,96,240,.45),transparent)]" />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute right-[-10%] top-1/2 h-[900px] w-[900px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(5,96,240,.45),transparent)]"
+          />
           <div className="wrap relative grid items-center gap-16 lg:grid-cols-[1.1fr_1fr]">
             <div>
               <Eyebrow light>Atendente de IA</Eyebrow>
@@ -348,7 +350,8 @@ export default function Home() {
                 Uma atendente no seu WhatsApp
               </Title>
               <p className="mt-7 max-w-xl text-lg leading-relaxed text-slate-300">
-                Quem viu seu post e chamou no WhatsApp recebe resposta na hora: a IA conhece os produtos da sua loja, tira as dúvidas, manda o link certo e anota os pedidos dos seus produtos.
+                Quem viu seu post e chamou no WhatsApp recebe resposta na hora: a IA conhece os produtos da sua loja, tira as dúvidas, manda o link certo e anota os pedidos dos
+                seus produtos.
               </p>
               <ul className="mt-10 grid max-w-xl gap-px overflow-hidden rounded-xl bg-white/10 sm:grid-cols-3">
                 {[
@@ -403,7 +406,7 @@ export default function Home() {
                   <Store className="h-5 w-5 text-domu-blue" aria-hidden /> Um painel para todos os canais
                 </h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  As vendas das lojas parceiras, dos seus produtos e do que você vende pessoalmente, sem abrir um painel para cada um.
+                  As vendas da Shopee entram sozinhas. As das outras lojas, dos seus produtos e do que você vende pessoalmente, você traz para cá em segundos.
                 </p>
                 <div className="mt-5">
                   <ChannelList />
@@ -441,10 +444,7 @@ export default function Home() {
             </div>
             <div className="mx-auto mt-16 grid max-w-5xl gap-5 md:grid-cols-2">
               {PLANS.map((p) => (
-                <div
-                  key={p.name}
-                  className={`relative flex flex-col overflow-hidden rounded-xl p-9 ${p.highlight ? 'bg-domu-navy text-white shadow-lift' : 'bg-domu-paper'}`}
-                >
+                <div key={p.name} className={`relative flex flex-col overflow-hidden rounded-xl p-9 ${p.highlight ? 'bg-domu-navy text-white shadow-lift' : 'bg-domu-paper'}`}>
                   <div className="relative flex items-center justify-between">
                     <p className={`font-serif text-3xl italic ${p.highlight ? 'text-white' : 'text-domu-navy'}`}>{p.name}</p>
                     {p.highlight && <span className="rounded-md bg-white/10 px-3 py-1 text-[11px] font-semibold ring-1 ring-white/20">Com IA</span>}
@@ -506,7 +506,10 @@ export default function Home() {
         <section className="pb-24">
           <div className="wrap">
             <div className="relative grid overflow-hidden rounded-xl bg-domu-navy text-white lg:grid-cols-2">
-              <div aria-hidden className="pointer-events-none absolute -left-40 -top-40 h-[600px] w-[600px] rounded-full bg-[radial-gradient(closest-side,rgba(5,96,240,.5),transparent)]" />
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -left-40 -top-40 h-[600px] w-[600px] rounded-full bg-[radial-gradient(closest-side,rgba(5,96,240,.5),transparent)]"
+              />
               <div className="relative px-8 py-16 sm:px-14 sm:py-24">
                 <h2 className="max-w-xl font-display text-4xl font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-6xl">
                   Sua loja pode estar no ar <span className="font-serif font-normal italic text-sky-300">ainda hoje.</span>
@@ -544,22 +547,33 @@ export default function Home() {
             <p className="text-sm text-slate-500">Um produto da Domu Tech.</p>
           </div>
           <nav aria-label="Rodapé" className="flex flex-wrap gap-x-7 gap-y-2 text-sm text-slate-600">
-            <a href="#como-funciona" className="link-draw">Como funciona</a>
-            <a href="#planos" className="link-draw">Planos</a>
-            <a href="#duvidas" className="link-draw">Dúvidas</a>
-            <Link href="/termos" className="link-draw">Termos</Link>
-            <Link href="/privacidade" className="link-draw">Privacidade</Link>
-            <Link href="/entrar" className="link-draw">Entrar</Link>
+            <a href="#como-funciona" className="link-draw">
+              Como funciona
+            </a>
+            <a href="#planos" className="link-draw">
+              Planos
+            </a>
+            <a href="#duvidas" className="link-draw">
+              Dúvidas
+            </a>
+            <Link href="/termos" className="link-draw">
+              Termos
+            </Link>
+            <Link href="/privacidade" className="link-draw">
+              Privacidade
+            </Link>
+            <Link href="/entrar" className="link-draw">
+              Entrar
+            </Link>
           </nav>
         </div>
         <div className="wrap space-y-1.5 border-t border-slate-100 py-6 text-xs text-slate-400">
           <p>
-            © {new Date().getFullYear()} Domu Tech. Os nomes e logos dos programas citados são marcas de seus donos; a Domu Sales usa os programas de afiliados
-            oficiais de cada um.
+            © {new Date().getFullYear()} Domu Tech. Os nomes e logos dos programas citados são marcas de seus donos; a Domu Sales usa os programas de afiliados oficiais de cada um.
           </p>
           <p>
-            Fotos de exemplo (Unsplash e Wikimedia Commons, CC0, CC BY e CC BY-SA): A S M Jobaer, Jacek Halicki, Doll Joints, Alphacolor, Jens Kreuter, Manu Camargo, David van Dijk, David Lezcano, Bryan Burgos,
-            Mitchell Hollander, Santeri Viinamäki, JESHOOTS.COM, Artsy Vibes e autor desconhecido.
+            Fotos de exemplo (Unsplash e Wikimedia Commons, CC0, CC BY e CC BY-SA): A S M Jobaer, Jacek Halicki, Doll Joints, Alphacolor, Jens Kreuter, Manu Camargo, David van
+            Dijk, David Lezcano, Bryan Burgos, Mitchell Hollander, Santeri Viinamäki, JESHOOTS.COM, Artsy Vibes e autor desconhecido.
           </p>
         </div>
       </footer>

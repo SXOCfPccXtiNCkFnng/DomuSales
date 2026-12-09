@@ -114,7 +114,7 @@ export default function SalesView({ history: serial, recent, demo }: { history: 
           <PanelTitle title="Vendas por canal" hint={`Últimos ${period} dias`} />
           {rows.length === 0 ? (
             <p className="mt-6 text-sm leading-relaxed text-slate-500">
-              Nenhuma venda ainda. As vendas das lojas parceiras entram sozinhas quando as integrações chegarem; as suas, você lança ao lado.
+              Nenhuma venda ainda. As da Shopee entram sozinhas com a sua conta conectada. As das outras lojas e as suas, você traz para cá lançando ao lado.
             </p>
           ) : (
             <table className="mt-3 w-full min-w-[560px] text-sm">

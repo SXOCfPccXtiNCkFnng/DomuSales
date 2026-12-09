@@ -7,7 +7,7 @@ import { BookOpen, Check, ExternalLink, Link2, Loader2, RefreshCw } from 'lucide
 import { guideFor } from '@/lib/guides';
 import { ChannelIcon } from '@/components/brand';
 import { PageHeader } from '@/components/painel/ui';
-import { FEATURED_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels';
+import { DIRECT_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels';
 import { formatMetric, hydrate, metricOf, periodDays, sumDays, type Day, type SerialDay } from '@/lib/metrics';
 import { saveProgramAction } from '@/lib/painel/actions';
 import type { ProgramConnection } from '@/lib/painel/queries';
@@ -41,7 +41,7 @@ export default function ProgramsView({
   const [error, setError] = useState<string | null>(null);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const current = periodDays(30, history).current;
-  const earnings = FEATURED_PROGRAMS.filter((p) => active.has(p.id)).reduce((s, p) => s + sumDays(current, p.id as Channel).earnings, 0);
+  const earnings = DIRECT_PROGRAMS.filter((p) => active.has(p.id)).reduce((s, p) => s + sumDays(current, p.id as Channel).earnings, 0);
 
   const save = async (id: string, on: boolean, tag: string) => {
     const res = await saveProgramAction({ channel: id, on, tag });
@@ -82,14 +82,14 @@ export default function ProgramsView({
       />
 
       <div className="panel mb-5 grid divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <Stat label="Programas ligados" value={`${active.size} de ${FEATURED_PROGRAMS.length}`} />
+        <Stat label="Programas ligados" value={`${DIRECT_PROGRAMS.filter((p) => active.has(p.id)).length} de ${DIRECT_PROGRAMS.length}`} />
         <Stat label="Comissões em 30 dias" value={formatMetric(earnings, 'earnings')} />
         <div className="grid gap-1.5 p-5 text-xs text-slate-600">
           <span className="flex items-center gap-2">
-            <RefreshCw className="h-4 w-4 text-emerald-600" aria-hidden /> Shopee: conecte App ID + Secret para puxar produtos
+            <RefreshCw className="h-4 w-4 text-emerald-600" aria-hidden /> Shopee: conecte o AppID e a Senha e as vendas entram sozinhas
           </span>
           <span className="flex items-center gap-2">
-            <Link2 className="h-4 w-4 text-domu-blue" aria-hidden /> Outros programas: por enquanto cole o link
+            <Link2 className="h-4 w-4 text-domu-blue" aria-hidden /> Outras lojas: cole o link em Produtos e traga as vendas para cá
           </span>
         </div>
       </div>
@@ -120,8 +120,8 @@ export default function ProgramsView({
         </ol>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {FEATURED_PROGRAMS.map((p) => (
+      <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        {DIRECT_PROGRAMS.map((p) => (
           <ProgramCard
             key={p.id}
             program={p}
@@ -136,6 +136,29 @@ export default function ProgramsView({
           />
         ))}
       </div>
+
+      <section className="panel mt-4 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex shrink-0 -space-x-2">
+          {(['HOTMART', 'MAGALU', 'SHEIN'] as Channel[]).map((c) => (
+            <ChannelIcon key={c} channel={c} size={40} className="!rounded-lg ring-2 ring-white" />
+          ))}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-base font-bold text-domu-navy">Vende por outra loja?</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-500">
+            Hotmart, Magalu, Shein ou qualquer outra: cole o link de afiliado do produto em Produtos e ele entra na sua loja, com a sua comissão. As vendas dessas lojas você traz
+            para cá em Vendas, para ver tudo num painel só.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Link href="/painel/produtos" className="btn-dark h-10 min-h-0 text-[13px]">
+            Colar um link
+          </Link>
+          <Link href="/painel/vendas" className="btn-ghost h-10 min-h-0 text-[13px]">
+            Lançar venda
+          </Link>
+        </div>
+      </section>
       {error && (
         <p className="mt-4 text-sm text-red-600" role="alert">
           {error}
@@ -198,9 +221,9 @@ function ProgramCard({
           : on
             ? 'Falta colar a sua tag de afiliado'
             : 'Comissão automática com a sua tag'
-        : program.sync === 'api'
-          ? 'Produtos e vendas automáticos em breve'
-          : 'Por enquanto: cole o link (API depois)';
+        : id === 'MERCADO_LIVRE'
+          ? 'Cole o link gerado no Mercado Livre: a comissão vai nele'
+          : 'Por enquanto: cole o link · conexão direta em breve';
 
   return (
     <article className="panel relative flex flex-col overflow-hidden">
@@ -209,7 +232,7 @@ function ProgramCard({
         <ChannelIcon channel={id} size={48} className="!rounded-lg" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-bold leading-tight text-domu-navy">{program.label}</p>
-          <p className={`mt-0.5 text-xs ${connected || (program.sync === 'api' && id !== 'SHOPEE') ? 'text-emerald-700' : 'text-slate-500'}`}>{statusLabel}</p>
+          <p className={`mt-0.5 text-xs ${connected || (id === 'AMAZON' && on && tag.trim()) ? 'text-emerald-700' : 'text-slate-500'}`}>{statusLabel}</p>
           {guide && (
             <Link href={`/guias/${guide.slug}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-domu-blue hover:underline">
               <BookOpen className="h-3.5 w-3.5" aria-hidden /> Como conectar (guia)

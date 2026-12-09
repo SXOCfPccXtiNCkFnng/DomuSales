@@ -155,7 +155,7 @@ export const CHANNELS = [
     affiliateSteps: [
       'Entre no TikTok Shop Affiliate com a conta de criador',
       'Peça para participar do programa de afiliados',
-      'Por enquanto cole o link; a conexão automática entra depois',
+      'Por enquanto cole o link do produto em Produtos; a conexão direta com a TikTok Shop está chegando',
     ],
   },
   // Redes de afiliados
@@ -286,6 +286,12 @@ export function channelsOf(group: ChannelGroup): ChannelDef[] {
 
 /** Os programas mais conhecidos, que a página inicial mostra (os outros funcionam igual, colando o link). */
 export const FEATURED_PROGRAMS: ChannelDef[] = (CHANNELS as readonly ChannelDef[]).filter((c) => c.featured);
+
+/**
+ * Programas com ligação direta, os únicos na tela Programas (decisão do Alan, dez/2026). Os outros
+ * (Hotmart, Magalu, Shein...) seguem entrando pelo link colado em Produtos, e as vendas deles são lançadas à mão.
+ */
+export const DIRECT_PROGRAMS: ChannelDef[] = (['SHOPEE', 'MERCADO_LIVRE', 'AMAZON', 'TIKTOK_SHOP'] as Channel[]).map(channelDef);
 
 /** Programas de afiliados (tudo menos as vendas próprias). */
 export const AFFILIATE_PROGRAMS: ChannelDef[] = (CHANNELS as readonly ChannelDef[]).filter((c) => c.group !== 'PROPRIO');

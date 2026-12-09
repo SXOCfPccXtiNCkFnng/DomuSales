@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Link2, Plus, Search } from 'lucide-react';
+import { ArrowRight, ExternalLink, Link2, Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/painel/ui';
 import { ChannelBadge, ProductThumb } from '@/components/brand';
 import { brl, isOwn, type Product } from '@/lib/demo';
@@ -81,7 +81,7 @@ export default function ProductsView({
               setNotice(null);
               setChoose(false);
             }}
-            placeholder="Cole o link de afiliado da Shopee, Mercado Livre, Amazon, Magalu, Shein, TikTok Shop ou Hotmart"
+            placeholder="Cole o link do produto: Shopee, Mercado Livre, Amazon, TikTok Shop, Hotmart, Magalu ou qualquer outra loja"
             className="h-full w-full bg-transparent text-sm outline-none"
           />
           {detected && <ChannelBadge channel={detected} small />}
@@ -90,6 +90,18 @@ export default function ProductsView({
           <Plus className="h-4 w-4" aria-hidden /> Adicionar produto
         </button>
       </form>
+      <p className="mt-2 text-xs text-slate-500">
+        Procurando o que vender?{' '}
+        <a
+          href="https://www.amazon.com.br/gp/bestsellers"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-semibold text-domu-blue hover:underline"
+        >
+          Ver os mais vendidos da Amazon <ExternalLink className="h-3 w-3" aria-hidden />
+        </a>{' '}
+        e copie o link dos produtos. A sua tag entra sozinha.
+      </p>
       {notice && <p className="mt-2 text-sm text-red-600">{notice}</p>}
       {choose && detected && (
         <div className="panel mt-2 p-4">
