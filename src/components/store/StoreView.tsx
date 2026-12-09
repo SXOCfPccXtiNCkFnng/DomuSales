@@ -1,11 +1,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight, Heart, MessageCircle, Package, Search, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, MessageCircle, Search } from 'lucide-react';
 import { CHANNEL_LABELS } from '@/lib/channels';
 import { fontSet } from './fonts';
 import { buildFilters, type StoreFilter } from '@/lib/store/filters';
 import { productPath } from '@/lib/seo';
-import { ChannelBadge, ProductThumb } from '@/components/brand';
+import { ProductThumb } from '@/components/brand';
 import { brl, isOwn, type Product, type Store } from '@/lib/demo';
 import { clickHref } from '@/lib/track';
 import VisitBeacon from './VisitBeacon';
@@ -83,132 +83,174 @@ export function Accent({ text, className = '' }: { text: string; className?: str
   );
 }
 
+/** Largura da loja: usa a tela toda, com margem pequena (como as lojas grandes). */
+export const WRAP = 'mx-auto w-full max-w-[1480px] px-4 sm:px-6 lg:px-10';
+
 export function ProductCard({ p, store, preview }: { p: Product; store: Store; preview?: boolean }) {
   const off = discount(p);
   const own = isOwn(p);
-  const page = preview ? undefined : productPath(store, p);
+  // Produto de loja parceira: o cartão inteiro leva direto para a oferta (é o clique que dá comissão).
+  // Produto próprio: abre a página do produto, e o botão põe no pedido.
+  const href = preview ? undefined : own ? productPath(store, p) : clickHref(p.id, store.slug, 'vitrine');
   return (
-    <div className="group flex min-w-0 flex-col">
-      <a href={page} className="block cursor-pointer">
-        <div className="relative overflow-hidden rounded-xl">
-          <ProductThumb
-            product={p}
-            className="aspect-[4/5] rounded-xl transition duration-500 group-hover:scale-[1.025]"
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-          />
-          <div className="absolute left-3 top-3">
-            {own ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Pronta entrega
-              </span>
-            ) : (
-              <span className="rounded-md bg-white/95 px-1.5 py-1">
-                <ChannelBadge channel={p.channel} small />
+    <div className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-white shadow-[0_1px_2px_rgb(15_23_42/0.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-lift">
+      <a href={href} rel={own ? undefined : 'nofollow sponsored'} className="flex flex-1 cursor-pointer flex-col focus-visible:outline-offset-[-4px]">
+        <div className="relative overflow-hidden">
+          <ProductThumb product={p} className="aspect-square rounded-none" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw" />
+          {off > 0 && <span className="absolute left-2.5 top-2.5 rounded-md bg-domu-navy px-2 py-1 text-[11px] font-bold text-white">-{off}%</span>}
+          {own && (
+            <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Pronta entrega
+            </span>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col p-3 sm:p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{own ? store.name : CHANNEL_LABELS[p.channel]}</p>
+          <p className="mt-1 line-clamp-2 text-[14px] font-medium leading-snug text-slate-800 sm:text-[15px]">{p.title}</p>
+          <div className="mt-auto flex items-end justify-between gap-2 pt-3">
+            <div className="min-w-0">
+              {p.oldPrice && <p className="text-xs text-slate-400 line-through">{brl(p.oldPrice)}</p>}
+              <p className="font-display text-[17px] font-bold leading-tight text-domu-navy sm:text-lg">{brl(p.price)}</p>
+            </div>
+            {!own && (
+              <span
+                aria-hidden
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white transition duration-200 group-hover:-translate-y-px group-hover:brightness-110"
+                style={{ background: store.color }}
+              >
+                <ArrowUpRight className="h-4 w-4" />
               </span>
             )}
           </div>
-          {off > 0 && <span className="absolute right-3 top-3 rounded-md bg-domu-navy px-2.5 py-1 text-[11px] font-bold text-white">-{off}%</span>}
-        </div>
-        <p className="mt-3 line-clamp-2 min-h-[2.6rem] text-[15px] font-medium leading-snug text-slate-800 group-hover:text-domu-navy">{p.title}</p>
-        <div className="mt-1.5 flex items-baseline gap-2">
-          <p className="font-display text-lg font-bold text-domu-navy">{brl(p.price)}</p>
-          {p.oldPrice && <p className="text-xs text-slate-400 line-through">{brl(p.oldPrice)}</p>}
         </div>
       </a>
-      {own && !preview && (store.whatsapp || store.demo) ? (
-        <AddToOrder slug={store.slug} product={{ id: p.id, title: p.title, price: p.price }} />
-      ) : own ? (
-        <a
-          href={preview ? undefined : orderLink(store, p)}
-          target="_blank"
-          rel="noopener"
-          className="mt-3 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#25D366] text-[13px] font-semibold text-white transition duration-200 hover:bg-[#1EBE5A] active:scale-[.98]"
-        >
-          <MessageCircle className="h-4 w-4" aria-hidden /> {preview ? 'Adicionar ao pedido' : 'Pedir no WhatsApp'}
-        </a>
-      ) : (
-        <a
-          href={preview ? undefined : clickHref(p.id, store.slug, 'vitrine')}
-          rel="nofollow sponsored"
-          className="mt-3 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-domu-paper text-[13px] font-semibold text-domu-navy ring-1 ring-slate-200 transition duration-200 hover:bg-domu-navy hover:text-white hover:ring-domu-navy active:scale-[.98]"
-        >
-          Ver oferta <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-        </a>
+      {own && (
+        <div className="-mt-1 px-3 pb-3 sm:px-4 sm:pb-4">
+          {!preview && (store.whatsapp || store.demo) ? (
+            <AddToOrder slug={store.slug} product={{ id: p.id, title: p.title, price: p.price }} />
+          ) : (
+            <a
+              href={preview ? undefined : orderLink(store, p)}
+              target="_blank"
+              rel="noopener"
+              className="mt-3 flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#25D366] text-[13px] font-semibold text-white transition duration-200 hover:bg-[#1EBE5A] active:scale-[.98]"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden /> {preview ? 'Adicionar ao pedido' : 'Pedir no WhatsApp'}
+            </a>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-const HIGHLIGHT_ICONS = [ShieldCheck, Heart, Package];
+const TILE_COLS: Record<number, string> = { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' };
 
-/** Texto do topo (nome, frase, busca e categorias), igual nos três estilos. */
+/** Grade de produtos: 2 colunas no celular, até 5 em tela grande. */
+const GRID = 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5';
+
+/**
+ * Topo fixo da loja: marca, categorias, busca e WhatsApp. Igual na vitrine e na página do produto.
+ * `filters` são os filtros de categoria (o de preço fica na lista de produtos).
+ */
+export function StoreHeader({ store, filters, q = '', preview = false }: { store: Store; filters: StoreFilter[]; q?: string; preview?: boolean }) {
+  const base = `/${store.slug}`;
+  const nav = (href: string) => (preview ? undefined : href);
+  const search = (id: string, extra: string) => (
+    <form
+      action={nav(`${base}#produtos`)}
+      method="get"
+      role="search"
+      className={`flex h-10 items-center gap-2 rounded-lg bg-slate-100 px-3 text-slate-700 focus-within:bg-white focus-within:ring-2 ${extra}`}
+    >
+      <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+      <label htmlFor={id} className="sr-only">
+        Buscar produto
+      </label>
+      <input id={id} name="q" defaultValue={q} placeholder="Buscar produto" readOnly={preview} className="h-full w-full min-w-0 bg-transparent text-sm outline-none" />
+    </form>
+  );
+  return (
+    <div className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur" style={{ ['--tw-ring-color' as string]: store.color }}>
+      <div className={`${WRAP} flex h-16 items-center gap-4 lg:gap-8`}>
+        {/* O nome da loja é a marca: grande, na fonte dos títulos, e volta para o início. */}
+        <a href={nav(base)} aria-label={`${store.name}: início`} className="flex min-h-[44px] min-w-0 shrink items-center">
+          <span className="store-head truncate text-[1.45rem] leading-none text-domu-navy sm:text-[1.7rem] lg:max-w-[22rem]">
+            <Accent text={store.name} className="text-domu-navy" />
+          </span>
+        </a>
+        {filters.length > 0 && (
+          <nav aria-label="Categorias" className="hidden min-w-0 flex-1 items-center gap-1 overflow-hidden lg:flex">
+            {filters.slice(0, 6).map((k) => (
+              <a
+                key={k.id}
+                href={nav(`${base}?filtro=${k.id}#produtos`)}
+                className="flex min-h-[40px] shrink-0 items-center rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-domu-navy"
+              >
+                {k.label}
+              </a>
+            ))}
+          </nav>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {search('busca', 'hidden w-56 md:flex xl:w-72')}
+          {store.whatsapp && (
+            <a
+              href={preview ? undefined : `https://wa.me/${store.whatsapp}?text=${encodeURIComponent(`Olá! Vi a ${store.name} e queria falar com você.`)}`}
+              target="_blank"
+              rel="noopener"
+              aria-label="Falar no WhatsApp"
+              className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-domu-navy px-3 text-sm font-semibold text-white transition hover:bg-domu-navy-2 active:scale-[.98]"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">WhatsApp</span>
+            </a>
+          )}
+        </div>
+      </div>
+      {/* No celular a busca fica numa linha só dela, como nos apps de compra. */}
+      <div className={`${WRAP} pb-3 md:hidden`}>{search('busca-celular', 'flex w-full')}</div>
+    </div>
+  );
+}
+
+/** Texto do topo (nome, frase e botão), igual nos três estilos. */
 function HeroText({
   store,
   title,
-  filters,
-  q,
+  count,
   preview,
-  nav,
   center = false,
   light = false,
 }: {
   store: Store;
   title: string;
-  filters: StoreFilter[];
-  q: string;
+  count: number;
   preview: boolean;
-  nav: (href: string) => string | undefined;
   center?: boolean;
   light?: boolean;
 }) {
   const c = store.color;
   return (
     <>
-      {store.headline && (
-        <p className={`text-xs font-semibold uppercase tracking-[.2em] ${light ? '' : 'text-white/70'}`} style={light ? { color: c } : undefined}>
-          {store.name}
-        </p>
-      )}
       <h1
-        className={`store-head mt-4 text-balance leading-[1.02] ${light ? 'text-domu-navy' : ''}`}
-        style={{ fontSize: `calc(clamp(2.6rem, 5.4vw, ${center ? '4.6rem' : '4.1rem'}) * var(--store-head-scale, 1))` }}
+        className={`store-head text-balance leading-[1.02] ${light ? 'text-domu-navy' : ''}`}
+        style={{ fontSize: `calc(clamp(2.4rem, 5vw, ${center ? '4.4rem' : '4rem'}) * var(--store-head-scale, 1))` }}
       >
         <Accent text={title} className={light ? '' : 'text-white/90'} />
       </h1>
       {store.tagline && <p className={`mt-5 max-w-lg text-lg leading-relaxed ${light ? 'text-slate-600' : 'text-white/80'} ${center ? 'mx-auto' : ''}`}>{store.tagline}</p>}
-      <form
-        action={preview ? undefined : '#produtos'}
-        method="get"
-        className={`mt-8 flex h-14 w-full max-w-lg items-center gap-3 rounded-lg bg-white pl-5 pr-2 text-slate-700 ${light ? 'ring-1 ring-slate-200' : 'shadow-[0_20px_50px_-20px_rgba(0,0,0,.6)]'} ${center ? 'mx-auto' : ''}`}
-      >
-        <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-        <label htmlFor="busca" className="sr-only">
-          Buscar produto
-        </label>
-        <input id="busca" name="q" defaultValue={q} placeholder="Buscar produto" readOnly={preview} className="h-full w-full bg-transparent text-[15px] outline-none" />
-        <button
-          type={preview ? 'button' : 'submit'}
-          className="hidden h-10 shrink-0 items-center rounded-lg px-5 text-sm font-semibold text-white transition hover:brightness-110 sm:flex"
-          style={{ background: c }}
-        >
-          Buscar
-        </button>
-      </form>
-      {filters.length > 0 && (
-        <div className={`mt-6 flex flex-wrap gap-2 ${center ? 'justify-center' : ''}`}>
-          {filters.map((k) => (
-            <a
-              key={k.id}
-              href={nav(`?filtro=${k.id}#produtos`)}
-              className={`flex min-h-[40px] cursor-pointer items-center rounded-lg px-4 text-sm font-medium transition ${
-                light
-                  ? 'bg-slate-100 text-slate-700 hover:bg-domu-navy hover:text-white'
-                  : 'bg-white/10 text-white ring-1 ring-white/20 backdrop-blur hover:bg-white hover:text-domu-navy'
-              }`}
-            >
-              {k.label}
-            </a>
-          ))}
+      {count > 0 && (
+        <div className={`mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 ${center ? 'justify-center' : ''}`}>
+          <a
+            href={preview ? undefined : '#produtos'}
+            className="group/cta inline-flex min-h-[52px] items-center gap-2 rounded-lg px-6 text-[15px] font-semibold text-white transition hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.98]"
+            style={{ background: c }}
+          >
+            Ver os produtos <ArrowRight className="h-4 w-4 transition-transform group-hover/cta:translate-x-0.5" aria-hidden />
+          </a>
+          <span className={`text-sm ${light ? 'text-slate-500' : 'text-white/65'}`}>
+            {count} {count === 1 ? 'produto escolhido' : 'produtos escolhidos'}
+          </span>
         </div>
       )}
     </>
@@ -234,13 +276,27 @@ export default function StoreView({
   const filters = buildFilters(products);
   const active = filters.find((f) => f.id === filtro);
   // No topo só entram categorias; faixa de preço fica na lista de produtos.
-  const heroFilters = filters.filter((f) => f.kind !== 'preco');
+  const catFilters = filters.filter((f) => f.kind !== 'preco');
   const term = slugify(q.trim());
   const shown = products.filter((p) => (!active || active.test(p)) && (!term || slugify(p.title).includes(term)));
+  const browsing = !q && !active;
+  // Fileira de ofertas: só quando a loja tem produtos suficientes para não repetir a grade.
+  const deals = products
+    .filter((p) => p.id !== featured?.id && discount(p) >= 5)
+    .sort((a, b) => discount(b) - discount(a))
+    .slice(0, 5);
+  const showDeals = browsing && products.length >= 8 && deals.length >= 4;
+  // Quadros de categoria: a foto é o primeiro produto com foto daquela categoria.
+  const tiles = browsing
+    ? filters
+        .filter((f) => f.kind !== 'preco')
+        .slice(0, 6)
+        .map((filter) => ({ filter, product: products.find((p) => p.image && filter.test(p)) ?? products.find((p) => filter.test(p)) }))
+        .filter((t): t is { filter: StoreFilter; product: Product } => Boolean(t.product))
+    : [];
   const c = store.color;
   const hero = store.heroImage;
   const heroRemote = Boolean(hero && !hero.startsWith('/'));
-  const credit = backgroundCredit(hero);
   const highlights = (store.highlights ?? []).filter((h) => h.title).slice(0, 3);
   const title = store.headline?.trim() || store.name;
   const nav = (href: string) => (preview ? undefined : href);
@@ -248,14 +304,13 @@ export default function StoreView({
   const light = style === 'dividido';
   const fonts = fontSet(store.font);
   const hasOwn = products.some(isOwn);
-  const partners = [...new Set(products.filter((p) => !isOwn(p)).map((p) => CHANNEL_LABELS[p.channel]))];
 
   return (
     <div className={`min-h-screen bg-domu-paper ${fonts.className}`} style={fonts.style}>
       {!preview && !store.demo && <VisitBeacon slug={store.slug} />}
       {store.demo && !preview && (
         <div className="relative z-10 bg-black text-white">
-          <div className="mx-auto flex min-h-[48px] max-w-6xl items-center justify-between gap-3 px-5 text-[13px] sm:px-8">
+          <div className={`${WRAP} flex min-h-[48px] items-center justify-between gap-3 text-[13px]`}>
             <Link href="/" className="group inline-flex min-h-[44px] items-center gap-2 font-semibold">
               <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" aria-hidden />
               Voltar para o site
@@ -268,7 +323,22 @@ export default function StoreView({
         </div>
       )}
 
-      {/* TOPO: três estilos (look.ts) */}
+      {/* Faixa de avisos na cor da loja (os destaques escritos na criação), como nas lojas grandes */}
+      {highlights.length > 0 && (
+        <div className="text-white" style={{ background: c }}>
+          <ul className={`${WRAP} flex min-h-[36px] items-center justify-center gap-x-8 text-[12.5px] font-medium`}>
+            {highlights.map((h, i) => (
+              <li key={h.title} title={h.text || undefined} className={i > 0 ? 'hidden md:block' : 'truncate'}>
+                {h.title}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <StoreHeader store={store} filters={catFilters} q={q} preview={preview} />
+
+      {/* TOPO: três estilos (look.ts). Mais baixo que antes, para os produtos aparecerem logo. */}
       <header className={`relative isolate overflow-hidden ${light ? 'bg-white text-domu-navy' : 'bg-domu-navy text-white'}`}>
         {!light &&
           (hero ? (
@@ -283,97 +353,55 @@ export default function StoreView({
               <div aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(0deg, ${c}55, transparent 45%)` }} />
             </>
           ) : (
-            <>
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 -z-10"
-                style={{
-                  background:
-                    style === 'centro'
-                      ? `radial-gradient(60% 70% at 50% 0%, ${c}cc, transparent 70%), radial-gradient(40% 50% at 50% 110%, ${c}66, transparent 70%)`
-                      : `radial-gradient(55% 75% at 88% 0%, ${c}d9, transparent 70%), radial-gradient(45% 60% at 0% 100%, ${c}73, transparent 70%)`,
-                }}
-              />
-              {style === 'classico' && (
-                <div aria-hidden className="pointer-events-none absolute -right-24 top-1/2 -z-10 h-[420px] w-[420px] -translate-y-1/2 rounded-full border border-white/10" />
-              )}
-            </>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 -z-10"
+              style={{
+                background:
+                  style === 'centro'
+                    ? `radial-gradient(60% 70% at 50% 0%, ${c}cc, transparent 70%), radial-gradient(40% 50% at 50% 110%, ${c}66, transparent 70%)`
+                    : `radial-gradient(55% 75% at 88% 0%, ${c}d9, transparent 70%), radial-gradient(45% 60% at 0% 100%, ${c}73, transparent 70%)`,
+              }}
+            />
           ))}
 
-        <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="flex items-center justify-between py-5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <StoreMark name={store.name} color={c} />
-              {!markShowsFullName(store.name) && <span className={`truncate text-sm font-semibold ${light ? 'text-domu-navy' : 'text-white/90'}`}>{store.name}</span>}
-            </div>
-            <nav aria-label="Loja" className="flex items-center gap-1 text-sm font-medium">
-              <a
-                href={nav('#produtos')}
-                className={`hidden min-h-[40px] items-center rounded-md px-3 transition sm:flex ${light ? 'text-slate-600 hover:bg-slate-100 hover:text-domu-navy' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}
-              >
-                Produtos
-              </a>
-              {store.about && (
-                <a
-                  href={nav('#sobre')}
-                  className={`hidden min-h-[40px] items-center rounded-md px-3 transition sm:flex ${light ? 'text-slate-600 hover:bg-slate-100 hover:text-domu-navy' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}
-                >
-                  Sobre
-                </a>
-              )}
-              {store.whatsapp && (
-                <a
-                  href={preview ? undefined : `https://wa.me/${store.whatsapp}`}
-                  target="_blank"
-                  rel="noopener"
-                  className={`ml-1 flex min-h-[40px] items-center gap-1.5 rounded-md px-3 font-semibold transition ${light ? 'bg-domu-navy text-white hover:bg-domu-navy-2' : 'bg-white/10 text-white ring-1 ring-white/15 backdrop-blur hover:bg-white/20'}`}
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">WhatsApp</span>
-                </a>
-              )}
-            </nav>
-          </div>
-
+        <div className={`relative ${WRAP}`}>
           {style === 'centro' ? (
-            <div
-              className={`mx-auto flex max-w-3xl flex-col items-center text-center ${hero ? 'min-h-[500px] justify-center pb-24 pt-10 lg:min-h-[580px]' : 'pb-20 pt-14 lg:pb-28 lg:pt-20'}`}
-            >
-              <HeroText store={store} title={title} filters={heroFilters} q={q} preview={preview} nav={nav} center />
+            <div className="mx-auto flex max-w-3xl flex-col items-center justify-center py-12 text-center sm:min-h-[420px] sm:py-16 lg:min-h-[460px]">
+              <HeroText store={store} title={title} count={products.length} preview={preview} center />
             </div>
           ) : style === 'dividido' ? (
-            <div className="grid items-center gap-10 pb-14 pt-6 lg:grid-cols-[1fr_1fr] lg:gap-14 lg:pb-20 lg:pt-10">
+            <div className="grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:py-14">
               <div className="max-w-xl">
-                <HeroText store={store} title={title} filters={heroFilters} q={q} preview={preview} nav={nav} light />
+                <HeroText store={store} title={title} count={products.length} preview={preview} light />
               </div>
-              <div className="relative">
-                {hero ? (
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-xl lg:aspect-[4/5] lg:max-h-[560px] lg:w-full">
-                    <Image src={hero} alt="" fill priority sizes="(max-width: 1024px) 100vw, 50vw" unoptimized={heroRemote} className="object-cover" />
-                  </div>
-                ) : (
-                  <div className="grid aspect-[4/3] grid-cols-2 gap-3 rounded-xl p-3 lg:aspect-[4/5] lg:max-h-[560px]" style={{ background: `${c}14` }}>
-                    {(collage.length ? collage : products).slice(0, 2).map((p, i) => (
-                      <ProductThumb key={p.id} product={p} className={`h-full rounded-lg ${i === 1 ? 'mt-10' : 'mb-10'}`} sizes="280px" priority />
-                    ))}
-                  </div>
-                )}
-              </div>
+              {hero ? (
+                <div className="relative aspect-[4/3] overflow-hidden rounded-xl lg:aspect-[16/11]">
+                  <Image src={hero} alt="" fill priority sizes="(max-width: 1024px) 100vw, 55vw" unoptimized={heroRemote} className="object-cover" />
+                </div>
+              ) : (
+                <div className="grid aspect-[4/3] grid-cols-2 gap-3 rounded-xl p-3 lg:aspect-[16/11]" style={{ background: `${c}14` }}>
+                  {(collage.length ? collage : products).slice(0, 2).map((p, i) => (
+                    <ProductThumb key={p.id} product={p} className={`h-full rounded-lg ${i === 1 ? 'mt-10' : 'mb-10'}`} sizes="320px" priority />
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
-            <div className={`grid items-center gap-12 lg:grid-cols-[1.15fr_1fr] ${hero ? 'min-h-[520px] pb-20 pt-10 lg:min-h-[600px]' : 'pb-16 pt-8 lg:pb-24 lg:pt-12'}`}>
+            <div className="grid items-center gap-12 py-10 sm:min-h-[420px] sm:py-14 lg:min-h-[460px] lg:grid-cols-[1.15fr_1fr]">
               <div className="max-w-xl">
-                <HeroText store={store} title={title} filters={heroFilters} q={q} preview={preview} nav={nav} />
+                <HeroText store={store} title={title} count={products.length} preview={preview} />
               </div>
               {/* Sem imagem de fundo: colagem de produtos */}
               {!hero && (
-                <div className="relative hidden h-[440px] lg:block">
+                <div className="relative hidden h-[380px] lg:block">
                   {collage[0] && (
-                    <div className="absolute right-0 top-0 w-[58%]">
+                    <div className="absolute right-0 top-0 w-[54%]">
                       <ProductThumb product={collage[0]} className="aspect-[4/5] rounded-xl shadow-[0_40px_80px_-30px_rgba(0,0,0,.7)]" sizes="320px" priority />
                     </div>
                   )}
                   {collage[1] && (
-                    <div className="absolute bottom-0 left-0 w-[46%]">
+                    <div className="absolute bottom-0 left-[6%] w-[42%]">
                       <ProductThumb product={collage[1]} className="aspect-square rounded-xl shadow-[0_40px_80px_-30px_rgba(0,0,0,.7)]" sizes="260px" priority />
                     </div>
                   )}
@@ -384,57 +412,49 @@ export default function StoreView({
         </div>
       </header>
 
-      {/* Destaques */}
-      {highlights.length > 0 && (
-        <div className="border-b border-slate-200 bg-white">
-          <ul
-            className={`mx-auto grid max-w-6xl gap-4 px-5 py-10 sm:gap-5 sm:px-8 sm:py-12 ${highlights.length === 3 ? 'sm:grid-cols-3' : highlights.length === 2 ? 'sm:grid-cols-2' : ''}`}
-          >
-            {highlights.map((h, i) => {
-              const Icon = HIGHLIGHT_ICONS[i % HIGHLIGHT_ICONS.length];
-              return (
-                <li key={h.title} className="flex gap-4 rounded-xl bg-slate-50/80 p-5 sm:flex-col sm:gap-4 sm:p-6">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white sm:h-14 sm:w-14" style={{ background: c }}>
-                    <Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="store-head !tracking-normal text-domu-navy" style={{ fontSize: 'calc(1.15rem * var(--store-head-scale, 1))' }}>
-                      {h.title}
-                    </p>
-                    {h.text && <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{h.text}</p>}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
-      <main className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
-        {/* Destaque da semana */}
-        {featured && products.length > 3 && (
-          <section className="pt-14">
-            <a
-              href={preview ? undefined : isOwn(featured) ? orderLink(store, featured) : clickHref(featured.id, store.slug, 'destaque')}
-              rel="nofollow sponsored"
-              className="group grid cursor-pointer overflow-hidden rounded-xl bg-white shadow-card transition duration-300 hover:shadow-lift md:grid-cols-2"
+      <main className={`${WRAP} pb-20`}>
+        {/* Compre por categoria: um quadro com foto por categoria */}
+        {tiles.length >= 3 && (
+          <section aria-labelledby="categorias" className="pt-12">
+            <h2 id="categorias" className="store-head text-2xl text-domu-navy sm:text-3xl">
+              Compre por categoria
+            </h2>
+            <div
+              className={`-mx-4 mt-6 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:gap-4 sm:px-6 lg:mx-0 lg:grid lg:overflow-visible lg:px-0 lg:pb-0 ${TILE_COLS[tiles.length]}`}
             >
-              <ProductThumb product={featured} className="aspect-[4/3] rounded-none md:aspect-auto md:min-h-[380px]" sizes="(max-width: 768px) 100vw, 50vw" />
+              {tiles.map(({ filter, product }) => (
+                <a key={filter.id} href={nav(`?filtro=${filter.id}#produtos`)} className="group w-[38%] shrink-0 snap-start sm:w-[24%] lg:w-auto">
+                  <div className="overflow-hidden rounded-xl transition duration-300 group-hover:-translate-y-0.5 group-hover:shadow-lift">
+                    <ProductThumb product={product} className="aspect-square rounded-xl" sizes="(max-width: 1024px) 40vw, 16vw" />
+                  </div>
+                  <p className="mt-2.5 text-sm font-semibold text-domu-navy underline-offset-4 group-hover:underline">{filter.label}</p>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Destaque da semana */}
+        {featured && browsing && products.length > 3 && (
+          <section className="pt-12">
+            <a
+              href={preview ? undefined : isOwn(featured) ? productPath(store, featured) : clickHref(featured.id, store.slug, 'destaque')}
+              rel={isOwn(featured) ? undefined : 'nofollow sponsored'}
+              className="group grid cursor-pointer overflow-hidden rounded-xl bg-white shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-lift md:grid-cols-2"
+            >
+              <ProductThumb product={featured} className="aspect-[4/3] rounded-none md:aspect-auto md:min-h-[360px]" sizes="(max-width: 768px) 100vw, 50vw" />
               <div className="flex flex-col justify-center p-8 sm:p-12">
                 <p className="text-xs font-semibold uppercase tracking-[.2em]" style={{ color: c }}>
                   Destaque da semana
                 </p>
                 <h2 className="store-head mt-3 text-3xl leading-tight text-domu-navy sm:text-4xl">{featured.title}</h2>
-                <div className="mt-4">
-                  <ChannelBadge channel={featured.channel} />
-                </div>
-                <div className="mt-6 flex items-baseline gap-3">
+                <div className="mt-6 flex flex-wrap items-baseline gap-3">
                   <p className="font-display text-4xl font-extrabold text-domu-navy">{brl(featured.price)}</p>
                   {featured.oldPrice && <p className="text-base text-slate-400 line-through">{brl(featured.oldPrice)}</p>}
                   {discount(featured) > 0 && <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">-{discount(featured)}%</span>}
                 </div>
                 <span className="mt-8 inline-flex w-fit items-center gap-3 rounded-lg bg-domu-navy py-2 pl-6 pr-2 text-[15px] font-semibold text-white transition group-hover:bg-domu-navy-2">
-                  {isOwn(featured) ? 'Pedir no WhatsApp' : 'Ver oferta'}
+                  {isOwn(featured) ? 'Ver o produto' : `Ver na ${CHANNEL_LABELS[featured.channel]}`}
                   <span
                     className="flex h-9 w-9 items-center justify-center rounded-lg text-white transition-transform duration-300 group-hover:translate-x-0.5"
                     style={{ background: c }}
@@ -447,17 +467,33 @@ export default function StoreView({
           </section>
         )}
 
+        {/* Em oferta: no celular desliza para o lado; em tela grande, uma fileira de 5 */}
+        {showDeals && (
+          <section aria-labelledby="ofertas" className="pt-14">
+            <h2 id="ofertas" className="store-head text-2xl text-domu-navy sm:text-3xl">
+              Em oferta
+            </h2>
+            <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:gap-4 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0 lg:pb-0">
+              {deals.map((p) => (
+                <div key={p.id} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-auto">
+                  <ProductCard p={p} store={store} preview={preview} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Todos os produtos */}
-        <section id="produtos" className="scroll-mt-6 pt-16">
-          <div className="flex flex-col gap-5 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <section id="produtos" className="scroll-mt-36 pt-14 md:scroll-mt-24">
+          <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h2 className="store-head text-3xl text-domu-navy">{q ? `Resultados para “${q}”` : active?.label || 'Todos os produtos'}</h2>
+              <h2 className="store-head text-2xl text-domu-navy sm:text-3xl">{q ? `Resultados para “${q}”` : active?.label || 'Todos os produtos'}</h2>
               <p className="mt-1 text-sm text-slate-500">
                 {shown.length} {shown.length === 1 ? 'produto' : 'produtos'}
               </p>
             </div>
             {filters.length > 0 && (
-              <nav aria-label="Filtros" className="flex flex-wrap gap-2">
+              <nav aria-label="Filtros" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
                 {[null, ...filters].map((k) => {
                   const on = (k?.id ?? '') === (active?.id ?? '') && !q;
                   return (
@@ -465,7 +501,7 @@ export default function StoreView({
                       key={k?.id ?? 'tudo'}
                       href={nav(k ? `?filtro=${k.id}#produtos` : '?#produtos')}
                       aria-current={on ? 'page' : undefined}
-                      className={`flex min-h-[40px] cursor-pointer items-center rounded-lg px-4 text-sm font-medium transition ${
+                      className={`flex min-h-[40px] shrink-0 cursor-pointer items-center rounded-lg px-4 text-sm font-medium transition ${
                         on ? 'bg-domu-navy text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-domu-navy hover:ring-slate-300'
                       }`}
                     >
@@ -477,7 +513,7 @@ export default function StoreView({
             )}
           </div>
           {shown.length > 0 ? (
-            <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+            <div className={`mt-8 ${GRID}`}>
               {shown.map((p) => (
                 <ProductCard key={p.id} p={p} store={store} preview={preview} />
               ))}
@@ -496,7 +532,7 @@ export default function StoreView({
 
         {/* Sobre a loja */}
         {store.about && (
-          <section id="sobre" className="mt-20 grid scroll-mt-6 gap-8 rounded-xl bg-white p-8 shadow-card sm:p-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+          <section id="sobre" className="mt-20 grid scroll-mt-28 gap-8 rounded-xl bg-white p-8 shadow-card sm:p-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[.2em]" style={{ color: c }}>
                 Sobre a loja
@@ -541,13 +577,12 @@ export function StoreFooter({ store, products, preview = false }: { store: Store
     <footer className="relative isolate overflow-hidden bg-domu-navy text-white">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-px" style={{ background: `linear-gradient(90deg, transparent, ${c}, transparent)` }} />
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={{ background: `radial-gradient(50% 80% at 0% 0%, ${c}26, transparent 70%)` }} />
-      <div className="mx-auto max-w-6xl px-5 pb-8 pt-16 sm:px-8">
+      <div className={`${WRAP} pb-8 pt-16`}>
         <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr_1fr]">
           <div className="max-w-sm">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <StoreMark name={store.name} color={c} size="lg" />
-              {!markShowsFullName(store.name) && <span className="store-head truncate text-xl !tracking-normal">{store.name}</span>}
-            </div>
+            <p className="store-head text-[1.9rem] leading-tight">
+              <Accent text={store.name} className="text-white/90" />
+            </p>
             {store.tagline && <p className="mt-4 text-sm leading-relaxed text-white/60">{store.tagline}</p>}
             {store.whatsapp && (
               <a

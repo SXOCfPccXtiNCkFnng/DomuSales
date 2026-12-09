@@ -69,8 +69,8 @@ body {
   }
   .store-accent {
     font-family: var(--store-accent, var(--font-serif));
-    font-style: italic;
-    font-weight: 400;
+    font-style: var(--store-accent-style, italic);
+    font-weight: var(--store-accent-weight, 400);
     letter-spacing: -0.01em;
   }
   .card-link {

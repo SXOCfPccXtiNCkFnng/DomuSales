@@ -19,11 +19,21 @@ export function Logo({ href = '/', light = false, textClassName = '' }: { href?:
 /** bare: o ícone ocupa todo o espaço, com as cores da própria marca, sem o quadrado branco por trás. */
 export function ProgramLogo({ program, size = 32, className = '', bare = false }: { program: ChannelDef; size?: number; className?: string; bare?: boolean }) {
   if (!program.logo) {
-    return <span className={`inline-block shrink-0 rounded-full ring-1 ring-black/10 ${className}`} style={{ width: size / 3, height: size / 3, background: program.color }} aria-hidden />;
+    return (
+      <span
+        className={`inline-block shrink-0 rounded-full ring-1 ring-black/10 ${className}`}
+        style={{ width: size / 3, height: size / 3, background: program.color }}
+        aria-hidden
+      />
+    );
   }
   if (bare) {
     return (
-      <span className={`theme-keep relative inline-block shrink-0 overflow-hidden ${className}`} style={{ width: size, height: size, background: program.logoBg ?? program.color }} aria-hidden>
+      <span
+        className={`theme-keep relative inline-block shrink-0 overflow-hidden ${className}`}
+        style={{ width: size, height: size, background: program.logoBg ?? program.color }}
+        aria-hidden
+      >
         <Image src={program.badge ?? program.logo} alt="" width={size} height={size} unoptimized className="h-full w-full object-cover" />
       </span>
     );
@@ -45,7 +55,11 @@ export function ChannelIcon({ channel, size = 28, className = '' }: { channel: C
   if (def.logo) return <ProgramLogo program={def} size={size} bare className={`rounded-md ${className}`} />;
   const Icon = channel === 'PRESENCIAL' ? Store : Package;
   return (
-    <span className={`theme-keep inline-flex shrink-0 items-center justify-center rounded-md text-white ${className}`} style={{ width: size, height: size, background: def.color }} aria-hidden>
+    <span
+      className={`theme-keep inline-flex shrink-0 items-center justify-center rounded-md text-white ${className}`}
+      style={{ width: size, height: size, background: def.color }}
+      aria-hidden
+    >
       <Icon style={{ width: size * 0.55, height: size * 0.55 }} />
     </span>
   );
@@ -72,6 +86,13 @@ export function ProductThumb({
   sizes?: string;
   priority?: boolean;
 }) {
+  // Sem foto: o nome do produto no lugar, em vez de um quadrado vazio.
+  if (!product.image)
+    return (
+      <div className={`relative flex items-center justify-center overflow-hidden rounded-xl p-4 text-center ${className}`} style={{ background: product.tint || '#EEF0F4' }}>
+        <span className="store-head line-clamp-4 text-balance text-base leading-snug text-slate-500 sm:text-lg">{product.title}</span>
+      </div>
+    );
   const remote = product.image.startsWith('http://') || product.image.startsWith('https://');
   return (
     <div className={`relative overflow-hidden rounded-xl ${className}`} style={{ background: product.tint }}>

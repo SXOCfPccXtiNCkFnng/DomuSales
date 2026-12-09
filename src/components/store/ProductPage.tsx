@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import { ChannelBadge, ProductThumb } from '@/components/brand';
 import { CHANNEL_LABELS } from '@/lib/channels';
 import { brl, isOwn, type Product, type Store } from '@/lib/demo';
@@ -8,7 +8,8 @@ import VisitBeacon from './VisitBeacon';
 import { AddToOrder, OrderBar } from './OrderCart';
 import { storePath } from '@/lib/seo';
 import { fontSet } from './fonts';
-import { discount, markShowsFullName, orderLink, ProductCard, StoreFooter, StoreMark } from './StoreView';
+import { discount, orderLink, ProductCard, StoreFooter, StoreHeader, WRAP } from './StoreView';
+import { buildFilters } from '@/lib/store/filters';
 
 /**
  * Página de um produto da loja (/<loja>/p/<id>-<nome>). Existe principalmente para o Google:
@@ -21,25 +22,14 @@ export default function ProductPage({ store, product: p, products }: { store: St
   const off = discount(p);
   const home = storePath(store);
   // "Veja também": primeiro da mesma categoria, depois o resto.
-  const more = [...products.filter((x) => x.id !== p.id && x.category === p.category), ...products.filter((x) => x.id !== p.id && x.category !== p.category)].slice(0, 4);
+  const more = [...products.filter((x) => x.id !== p.id && x.category === p.category), ...products.filter((x) => x.id !== p.id && x.category !== p.category)].slice(0, 5);
 
   return (
     <div className={`min-h-screen bg-domu-paper ${fonts.className}`} style={fonts.style}>
       {!store.demo && <VisitBeacon slug={store.slug} />}
-      <header className="bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:px-8">
-          <Link href={home} className="flex min-h-[44px] min-w-0 items-center gap-2.5">
-            <StoreMark name={store.name} color={c} />
-            {!markShowsFullName(store.name) && <span className="truncate text-sm font-semibold text-domu-navy">{store.name}</span>}
-          </Link>
-          <Link href={`${home}#produtos`} className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-domu-navy">
-            <ArrowLeft className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Todos os produtos</span>
-            <span className="sm:hidden">Produtos</span>
-          </Link>
-        </div>
-      </header>
+      <StoreHeader store={store} filters={buildFilters(products).filter((f) => f.kind !== 'preco')} />
 
-      <main className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8 lg:pt-12">
+      <main className={`${WRAP} pb-20 pt-6 lg:pt-10`}>
         <nav aria-label="Caminho" className="text-[13px] text-slate-500">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
@@ -66,9 +56,7 @@ export default function ProductPage({ store, product: p, products }: { store: St
 
           <div className="flex flex-col lg:py-4">
             <div>{own ? <span className="text-sm font-semibold text-emerald-700">Pronta entrega</span> : <ChannelBadge channel={p.channel} />}</div>
-            <h1 className="store-head mt-4 text-balance text-3xl leading-tight text-domu-navy sm:text-[2.6rem]">
-              {p.title}
-            </h1>
+            <h1 className="store-head mt-4 text-balance text-3xl leading-tight text-domu-navy sm:text-[2.6rem]">{p.title}</h1>
             <div className="mt-6 flex flex-wrap items-baseline gap-3">
               <p className="font-display text-4xl font-extrabold text-domu-navy">{brl(p.price)}</p>
               {p.oldPrice && <p className="text-lg text-slate-400 line-through">{brl(p.oldPrice)}</p>}
@@ -78,7 +66,12 @@ export default function ProductPage({ store, product: p, products }: { store: St
             {own && (store.whatsapp || store.demo) ? (
               <div className="mt-8 grid gap-3">
                 <AddToOrder slug={store.slug} product={{ id: p.id, title: p.title, price: p.price }} big />
-                <a href={orderLink(store, p)} target="_blank" rel="noopener" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-slate-600 underline-offset-4 hover:text-domu-navy hover:underline">
+                <a
+                  href={orderLink(store, p)}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-slate-600 underline-offset-4 hover:text-domu-navy hover:underline"
+                >
                   <MessageCircle className="h-4 w-4 text-[#25D366]" aria-hidden /> Ou pedir só este no WhatsApp
                 </a>
               </div>
@@ -121,7 +114,7 @@ export default function ProductPage({ store, product: p, products }: { store: St
         {more.length > 0 && (
           <section className="mt-20">
             <h2 className="store-head text-2xl text-domu-navy sm:text-3xl">Veja também</h2>
-            <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5">
               {more.map((x) => (
                 <ProductCard key={x.id} p={x} store={store} />
               ))}

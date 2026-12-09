@@ -109,7 +109,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
   e os textos. A página da loja fica em `components/store/StoreView.tsx`, que também serve a prévia
   "Ver loja inteira": topo com imagem de fundo, frase do topo, destaques (até 3) e "Sobre a loja".
   A pessoa escolhe o **estilo do topo** (Clássico, Centralizado, Dividido) e a **fonte dos títulos**
-  (Moderna, Elegante, Delicada, Marcante), listas em `lib/store/look.ts` e fontes em
+  (Padrão, Geométrica, Amigável, Marcante, Elegante, Clássica, Delicada; nenhuma é a fonte do site da Domu e o título não usa a palavra em itálico, decisão do Alan dez/2026), listas em `lib/store/look.ts` e fontes em
   `components/store/fonts.ts` (classes `.store-head`/`.store-accent` no globals.css). O rodapé da loja
   tem marca, links da loja, "Como comprar" e o aviso de comissão.
   Filtros da vitrine em `lib/store/filters.ts`: com 2+ categorias, filtra por categoria; loja de um
@@ -163,8 +163,8 @@ mercado: seellfy.com (construtor de loja de afiliado).
 - Limites do plano (`plans.ts`, travados no servidor por `planLimitError` em store/actions.ts):
   Essencial 1 loja e 100 produtos, Pro 3 lojas e sem limite de produtos; `MAX_PRODUCTS` é 100 por
   loja. Provisório até o Alan confirmar.
-- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql` e `0010_billing.sql`. O Alan rodou
-  de 0001 a 0009 (dez/2026); **0010 ainda falta rodar** (assinatura). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
+- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql`, `0010_billing.sql` e `0011_store_fonts.sql`. O Alan rodou
+  de 0001 a 0010 (dez/2026); **0011 ainda falta rodar** (fontes novas da loja). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
 - Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
   com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
   Abas: Cupons (desconto na assinatura), Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
