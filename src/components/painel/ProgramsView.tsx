@@ -192,9 +192,15 @@ function ProgramCard({
         : on
           ? 'Falta conectar: cole o AppID e a Senha'
           : 'Produtos e vendas automáticos'
-      : program.sync === 'api'
-        ? 'Produtos e vendas automáticos em breve'
-        : 'Por enquanto: cole o link (API depois)';
+      : id === 'AMAZON'
+        ? on && tag.trim()
+          ? 'Tag salva · links da Amazon com a sua comissão'
+          : on
+            ? 'Falta colar a sua tag de afiliado'
+            : 'Comissão automática com a sua tag'
+        : program.sync === 'api'
+          ? 'Produtos e vendas automáticos em breve'
+          : 'Por enquanto: cole o link (API depois)';
 
   return (
     <article className="panel relative flex flex-col overflow-hidden">
