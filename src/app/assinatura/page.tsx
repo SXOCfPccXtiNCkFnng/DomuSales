@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import Checkout from '@/components/billing/Checkout';
 import { currentAccount } from '@/lib/auth/session';
@@ -6,7 +7,7 @@ import { parsePlan, type Plan } from '@/lib/auth/rules';
 import { supabaseAdmin } from '@/lib/supabase';
 import { billingEnabled } from '@/lib/billing/asaas';
 import { billingAccess } from '@/lib/billing/access';
-import { formatCpfCnpj } from '@/lib/billing/rules';
+import { formatCpfCnpj, normalizeCode } from '@/lib/billing/rules';
 
 export const metadata: Metadata = { title: 'Assinatura · Domu Sales', robots: { index: false } };
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: 'Assinatura · Domu Sales', robots: {
  * - Pagamento atrasado ou pendente: paga a cobrança em aberto.
  * - Assinatura cancelada e vencida: assina de novo.
  */
-export default async function AssinaturaPage({ searchParams }: { searchParams: Promise<{ plano?: string }> }) {
+export default async function AssinaturaPage({ searchParams }: { searchParams: Promise<{ plano?: string; cupom?: string }> }) {
   if (!billingEnabled()) redirect('/painel');
   const account = await currentAccount();
   if (!account) redirect('/entrar?next=/assinatura');
@@ -29,6 +30,7 @@ export default async function AssinaturaPage({ searchParams }: { searchParams: P
   const db = supabaseAdmin();
   const { data: acc } = db ? await db.from('accounts').select('cpf_cnpj').eq('id', account.id).maybeSingle<{ cpf_cnpj: string | null }>() : { data: null };
   const sp = await searchParams;
+  const jar = await cookies();
   const plan: Plan = sp.plano ? (parsePlan(sp.plano) as Plan) : ((sub?.plan as Plan | undefined) ?? account.plan);
   const hasOpenInvoice = Boolean(sub && sub.status !== 'CANCELED' && sub.current_payment_id);
 
@@ -38,6 +40,7 @@ export default async function AssinaturaPage({ searchParams }: { searchParams: P
       initialPlan={plan}
       initialMethod={sub?.billing_type === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX'}
       initialDoc={acc?.cpf_cnpj ? formatCpfCnpj(acc.cpf_cnpj) : ''}
+      initialCoupon={normalizeCode(sp.cupom || jar.get('ds_cupom')?.value || '')}
       mode={hasOpenInvoice && sub?.status === 'OVERDUE' ? 'overdue' : sub?.status === 'CANCELED' ? 'again' : 'new'}
     />
   );

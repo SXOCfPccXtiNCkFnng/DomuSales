@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, Copy, CreditCard, ExternalLink, Loader2, QrCode, ShieldCheck } from 'lucide-react';
+import { Check, Copy, CreditCard, ExternalLink, Loader2, QrCode, ShieldCheck, X } from 'lucide-react';
 import { Logo } from '@/components/brand';
 import type { Plan } from '@/lib/auth/rules';
 import { PLANS, planById } from '@/lib/plans';
 import { brl } from '@/lib/demo';
-import { checkPaymentAction, openInvoiceAction, startCheckoutAction, type CheckoutResult } from '@/lib/billing/actions';
-import { formatCpfCnpj, validCpfCnpj } from '@/lib/billing/rules';
+import { checkPaymentAction, openInvoiceAction, previewCouponAction, startCheckoutAction, type CheckoutResult } from '@/lib/billing/actions';
+import { discounted, formatCpfCnpj, normalizeCode, validCpfCnpj, type CouponTerms } from '@/lib/billing/rules';
 
 type Method = 'PIX' | 'CREDIT_CARD';
 type Ready = Extract<CheckoutResult, { ok: true }>;
@@ -23,12 +23,14 @@ export default function Checkout({
   initialPlan,
   initialMethod,
   initialDoc,
+  initialCoupon = '',
   mode,
 }: {
   firstName: string;
   initialPlan: Plan;
   initialMethod: Method;
   initialDoc: string;
+  initialCoupon?: string;
   mode: 'new' | 'overdue' | 'again';
 }) {
   const router = useRouter();
@@ -40,6 +42,11 @@ export default function Checkout({
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
+  const [couponOpen, setCouponOpen] = useState(Boolean(initialCoupon));
+  const [couponCode, setCouponCode] = useState(initialCoupon);
+  const [coupon, setCoupon] = useState<{ terms: CouponTerms; label: string } | null>(null);
+  const [couponErr, setCouponErr] = useState<string | null>(null);
+  const [applying, startApply] = useTransition();
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Com a cobrança na tela, pergunta a cada 5 s se já caiu.
@@ -67,8 +74,31 @@ export default function Checkout({
   const pay = () => {
     setError(null);
     if (!validCpfCnpj(doc)) return setError('Confira o CPF (ou CNPJ): o número não está certo.');
-    start(async () => show(await startCheckoutAction({ plan, cpfCnpj: doc, method })));
+    start(async () => show(await startCheckoutAction({ plan, cpfCnpj: doc, method, coupon: couponFits ? coupon?.terms.code : undefined })));
   };
+
+  const applyCoupon = (code: string) => {
+    setCouponErr(null);
+    if (!normalizeCode(code)) return setCouponErr('Digite o cupom.');
+    startApply(async () => {
+      const r = await previewCouponAction({ code, plan });
+      if (r.ok) setCoupon({ terms: r.coupon, label: r.label });
+      else {
+        setCoupon(null);
+        setCouponErr(r.error);
+      }
+    });
+  };
+
+  // Cupom vindo do link (?cupom=): confere sozinho ao abrir.
+  const autoApplied = useRef(false);
+  useEffect(() => {
+    if (initialCoupon && !autoApplied.current && mode !== 'overdue') {
+      autoApplied.current = true;
+      applyCoupon(initialCoupon);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const payOpen = () => {
     setError(null);
@@ -86,6 +116,8 @@ export default function Checkout({
   };
 
   const chosen = planById(plan);
+  const couponFits = Boolean(coupon && (!coupon.terms.plan || coupon.terms.plan === plan));
+  const price = coupon && couponFits ? discounted(chosen.price, coupon.terms) : chosen.price;
   const title =
     mode === 'overdue' ? (
       <>
@@ -235,9 +267,74 @@ export default function Checkout({
                     </div>
                   </fieldset>
 
+                  <div>
+                    {coupon ? (
+                      <div className="flex items-start justify-between gap-3 rounded-lg bg-emerald-50 px-3.5 py-3 ring-1 ring-emerald-200">
+                        <div className="text-sm">
+                          <p className="font-semibold text-emerald-800">
+                            Cupom <span className="font-mono">{coupon.terms.code}</span>
+                          </p>
+                          {couponFits ? (
+                            <p className="mt-0.5 text-emerald-700">
+                              {coupon.label}: {brl(price)}/mês{coupon.terms.months !== null && <>, depois {brl(chosen.price)}</>}.
+                            </p>
+                          ) : (
+                            <p className="mt-0.5 text-amber-700">Vale só para o plano {planById(coupon.terms.plan as Plan).name}. Troque o plano para usar.</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoupon(null);
+                            setCouponCode('');
+                          }}
+                          aria-label="Tirar o cupom"
+                          className="rounded-md p-1 text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <X className="h-4 w-4" aria-hidden />
+                        </button>
+                      </div>
+                    ) : couponOpen ? (
+                      <div>
+                        <label htmlFor="cupom" className="text-sm font-semibold text-domu-navy">
+                          Cupom de desconto
+                        </label>
+                        <div className="mt-1.5 flex gap-2">
+                          <input
+                            id="cupom"
+                            value={couponCode}
+                            onChange={(e) => setCouponCode(normalizeCode(e.target.value))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                applyCoupon(couponCode);
+                              }
+                            }}
+                            autoComplete="off"
+                            autoCapitalize="characters"
+                            placeholder="EX: BEMVINDO"
+                            className="h-11 min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-3 font-mono text-[15px] uppercase text-domu-ink outline-none focus:border-domu-blue focus:ring-2 focus:ring-domu-blue/20"
+                          />
+                          <button type="button" onClick={() => applyCoupon(couponCode)} disabled={applying} className="btn-dark h-11 min-h-0 px-4 text-sm disabled:opacity-70">
+                            {applying ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : 'Aplicar'}
+                          </button>
+                        </div>
+                        {couponErr && (
+                          <p role="alert" className="mt-1.5 text-xs text-red-600">
+                            {couponErr}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setCouponOpen(true)} className="text-[13px] font-semibold text-domu-blue hover:underline">
+                        Tenho um cupom de desconto
+                      </button>
+                    )}
+                  </div>
+
                   <button type="button" onClick={pay} disabled={pending} className="btn-primary h-12 w-full text-[15px] disabled:opacity-70">
                     {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                    {pending ? 'Gerando a cobrança…' : method === 'PIX' ? `Gerar Pix de ${brl(chosen.price)}` : `Pagar ${brl(chosen.price)} no cartão`}
+                    {pending ? 'Gerando a cobrança…' : method === 'PIX' ? `Gerar Pix de ${brl(price)}` : `Pagar ${brl(price)} no cartão`}
                   </button>
                 </div>
               )}

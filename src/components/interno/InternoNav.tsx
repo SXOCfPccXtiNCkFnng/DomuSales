@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Plug, Stethoscope, Store, Users } from 'lucide-react';
+import { LayoutDashboard, Plug, Stethoscope, Store, Ticket, Users } from 'lucide-react';
 
 const TABS = [
   { href: '/interno', label: 'Visão geral', icon: LayoutDashboard },
   { href: '/interno/contas', label: 'Contas', icon: Users },
   { href: '/interno/lojas', label: 'Lojas', icon: Store },
   { href: '/interno/programas', label: 'Programas', icon: Plug },
+  { href: '/interno/cupons', label: 'Cupons', icon: Ticket },
   { href: '/interno/saude', label: 'Saúde do sistema', icon: Stethoscope },
 ];
 

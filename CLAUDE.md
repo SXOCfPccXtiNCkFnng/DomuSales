@@ -67,6 +67,11 @@ mercado: seellfy.com (construtor de loja de afiliado).
   `/assinatura` (a loja pública continua no ar). Cancelado: usa até o fim do mês pago. Admin e conta
   com `billing_exempt` (botão "Isentar" em `/interno/contas`) não pagam. Sem teste grátis e sem
   cobrança proporcional na troca de plano (a nova cobrança já vem com o valor novo).
+  Cupons (`/interno/cupons`, tabela `coupons` na 0010, `lib/billing/coupons.ts`): % ou R$, só no 1º mês,
+  N meses ou para sempre, por plano, limite de usos e validade. O desconto vai no valor da assinatura
+  no Asaas e volta ao preço cheio quando acabam os meses (`consumeCouponMonth` em `markPaid`). Mínimo
+  de R$ 5 por cobrança (Asaas); para dar de graça, usar "Isentar". Link `/cadastro?cupom=CODIGO`
+  guarda o cupom no cookie `ds_cupom` (middleware) e a tela de pagamento já abre com ele.
 - Shopee (completa, falta testar com chaves reais): a pessoa cola App ID e Secret em Programas
   (cifrados com `CREDENTIALS_KEY`). `lib/shopee/affiliate.ts` fala com a API GraphQL (ofertas com
   busca e ordem, oferta por item, link curto de afiliado, relatório de conversões). "Em alta" em
@@ -162,7 +167,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
   de 0001 a 0009 (dez/2026); **0010 ainda falta rodar** (assinatura). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
 - Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
   com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
-  Abas: Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
+  Abas: Cupons (desconto na assinatura), Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
   ativação), Contas (trocar plano, liberar conta travada, desconectar aparelhos), Lojas (tirar do
   ar), Programas (uso por programa, para escolher a próxima integração) e Saúde do sistema
   (migrações, Storage, variáveis, limpar sessões vencidas). Somas nas funções SQL da 0007

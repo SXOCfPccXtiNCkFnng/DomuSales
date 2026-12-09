@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { currentTokenHash } from '@/lib/auth/session';
 import { adminOrNull } from './guard';
+import { PLANS } from '@/lib/plans';
+import { COUPON_CODE_RE, MIN_CHARGE, couponLabel, discounted, normalizeCode } from '@/lib/billing/rules';
 
 export type InternoResult = { ok: true; message: string } | { ok: false; error: string };
 
@@ -79,4 +81,83 @@ export async function cleanExpiredSessionsAction(): Promise<InternoResult> {
   const { error, count } = await gate.db.from('sessions').delete({ count: 'exact' }).lt('expires_at', new Date().toISOString());
   if (error) return { ok: false, error: 'Não foi possível limpar.' };
   return done(count ? `${count} sessões vencidas apagadas.` : 'Nenhuma sessão vencida.');
+}
+
+/* ---------- Cupons ---------- */
+
+export type CouponInput = {
+  code: string;
+  kind: string;
+  amount: string;
+  months: string;
+  plan: string;
+  maxUses: string;
+  expiresOn: string;
+  note: string;
+};
+
+/** Cria um cupom de desconto da assinatura. */
+export async function createCouponAction(input: CouponInput): Promise<InternoResult> {
+  const gate = await adminOrNull();
+  if (!gate) return NO_ACCESS;
+  const code = normalizeCode(String(input?.code ?? ''));
+  if (!COUPON_CODE_RE.test(code)) return { ok: false, error: 'O código precisa ter de 3 a 30 letras ou números (pode usar - e _).' };
+  const kind = input?.kind === 'FIXED' ? 'FIXED' : 'PERCENT';
+  const amount = Number(String(input?.amount ?? '').replace(',', '.'));
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Informe o desconto.' };
+  if (kind === 'PERCENT' && amount > 100) return { ok: false, error: 'O desconto em % vai até 100.' };
+  const months = input?.months ? Math.trunc(Number(input.months)) : null;
+  if (months !== null && (!Number.isFinite(months) || months < 1 || months > 36)) return { ok: false, error: 'Meses com desconto: de 1 a 36 (ou "todo mês").' };
+  const plan = input?.plan === 'ESSENCIAL' || input?.plan === 'PRO' ? input.plan : null;
+  const maxUses = input?.maxUses ? Math.trunc(Number(input.maxUses)) : null;
+  if (maxUses !== null && (!Number.isFinite(maxUses) || maxUses < 1)) return { ok: false, error: 'Limite de usos: um número a partir de 1 (ou deixe vazio).' };
+  const expiresOn = input?.expiresOn?.trim() || null;
+  if (expiresOn && (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || expiresOn < new Date().toISOString().slice(0, 10)))
+    return { ok: false, error: 'A validade precisa ser hoje ou depois.' };
+
+  // O Asaas não cobra abaixo do mínimo: confere o valor final em cada plano que o cupom aceita.
+  const plans = PLANS.filter((p) => !plan || p.id === plan);
+  const tooLow = plans.find((p) => discounted(p.price, { kind, amount }) < MIN_CHARGE);
+  if (tooLow)
+    return {
+      ok: false,
+      error: `No plano ${tooLow.name} a mensalidade ficaria abaixo de ${MIN_CHARGE.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}, o mínimo do Asaas. Para liberar de graça, use "Isentar" em Contas.`,
+    };
+
+  const { error } = await gate.db.from('coupons').insert({
+    code,
+    kind,
+    amount: Math.round(amount * 100) / 100,
+    months,
+    plan,
+    max_uses: maxUses,
+    expires_on: expiresOn,
+    note:
+      String(input?.note ?? '')
+        .trim()
+        .slice(0, 120) || null,
+  });
+  if (error) return { ok: false, error: error.code === '23505' ? 'Já existe um cupom com esse código.' : 'Não foi possível criar. A migração 0010 já rodou?' };
+  return done(`Cupom ${code} criado: ${couponLabel({ kind, amount, months })}.`);
+}
+
+/** Pausa ou volta a liberar um cupom (quem já assinou com ele continua com o desconto). */
+export async function setCouponActiveAction(code: string, active: boolean): Promise<InternoResult> {
+  const gate = await adminOrNull();
+  if (!gate) return NO_ACCESS;
+  const { data, error } = await gate.db.from('coupons').update({ active }).eq('code', normalizeCode(code)).select('code').maybeSingle();
+  if (error || !data) return { ok: false, error: 'Cupom não encontrado.' };
+  return done(active ? `Cupom ${data.code} liberado de novo.` : `Cupom ${data.code} pausado. Quem já assinou com ele continua com o desconto.`);
+}
+
+/** Apaga um cupom que ninguém usou ainda. */
+export async function deleteCouponAction(code: string): Promise<InternoResult> {
+  const gate = await adminOrNull();
+  if (!gate) return NO_ACCESS;
+  const c = normalizeCode(code);
+  const { count } = await gate.db.from('subscriptions').select('account_id', { count: 'exact', head: true }).eq('coupon_code', c);
+  if ((count ?? 0) > 0) return { ok: false, error: 'Esse cupom já foi usado: pause em vez de apagar.' };
+  const { error } = await gate.db.from('coupons').delete().eq('code', c);
+  if (error) return { ok: false, error: 'Não foi possível apagar.' };
+  return done(`Cupom ${c} apagado.`);
 }

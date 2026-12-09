@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import type { Account } from '@/lib/auth/session';
 import { isAdminEmail } from '@/lib/interno/guard';
 import { billingEnabled, type AsaasPayment } from './asaas';
+import { consumeCouponMonth } from './coupons';
 
 /**
  * Quem entra no painel quando a cobrança está ligada:
@@ -30,6 +31,9 @@ export type SubscriptionRow = {
   invoice_url: string | null;
   paid_until: string | null;
   canceled_at: string | null;
+  coupon_code?: string | null;
+  coupon_months_left?: number | null;
+  coupon_last_payment_id?: string | null;
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -99,4 +103,5 @@ export async function markPaid(db: SupabaseClient, sub: SubscriptionRow, payment
     .from('accounts')
     .update({ plan: sub.plan, plan_chosen_at: acc?.plan_chosen_at ?? new Date().toISOString() })
     .eq('id', sub.account_id);
+  await consumeCouponMonth(db, sub.account_id, payment.id);
 }

@@ -19,7 +19,8 @@ import {
   type BillingType,
 } from './asaas';
 import { getSubscription, markPaid } from './access';
-import { onlyDigits, validCpfCnpj } from './rules';
+import { checkCoupon, priceFor } from './coupons';
+import { couponLabel, onlyDigits, validCpfCnpj, type CouponTerms } from './rules';
 
 export type CheckoutResult =
   | { ok: true; method: 'PIX'; pix: { image: string | null; payload: string }; value: number }
@@ -57,7 +58,18 @@ async function paymentView(method: BillingType, payment: { id: string; invoiceUr
  * Começa (ou retoma) a assinatura: cria o cliente e a assinatura mensal no Asaas e devolve
  * o Pix ou o link do cartão da primeira cobrança. O painel só abre quando o pagamento cai.
  */
-export async function startCheckoutAction(input: { plan: string; cpfCnpj: string; method: string }): Promise<CheckoutResult> {
+/** Confere o cupom na tela de pagamento (antes de gerar a cobrança). */
+export async function previewCouponAction(input: {
+  code: string;
+  plan: string;
+}): Promise<{ ok: true; coupon: CouponTerms; label: string; value: number } | { ok: false; error: string }> {
+  const c = await ctx();
+  if ('error' in c) return { ok: false, error: c.error! };
+  const r = await checkCoupon(c.db, String(input?.code ?? ''), parsePlan(input?.plan) as Plan, c.account.id);
+  return r.ok ? { ok: true, coupon: r.coupon, label: couponLabel(r.coupon), value: r.value } : r;
+}
+
+export async function startCheckoutAction(input: { plan: string; cpfCnpj: string; method: string; coupon?: string }): Promise<CheckoutResult> {
   const plan = parsePlan(input?.plan) as Plan;
   const method: BillingType = input?.method === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX';
   const doc = onlyDigits(String(input?.cpfCnpj ?? ''));
@@ -75,6 +87,20 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
     const sub = await getSubscription(db, account.id);
     if (sub?.status === 'ACTIVE') return { ok: false, error: 'Sua assinatura já está em dia. Para mudar de plano, vá em Configurações.' };
 
+    // Cupom novo digitado agora; sem ele, a assinatura retomada mantém o cupom que já tinha.
+    let couponPatch: Record<string, unknown> = {};
+    let value = next.price;
+    if (input?.coupon?.trim()) {
+      const check = await checkCoupon(db, input.coupon, plan, account.id);
+      if (!check.ok) return { ok: false, error: check.error };
+      value = check.value;
+      couponPatch = { coupon_code: check.coupon.code, coupon_months_left: check.coupon.months, coupon_last_payment_id: null };
+    } else if (sub && sub.status !== 'CANCELED') {
+      value = await priceFor(db, plan, sub);
+    } else {
+      couponPatch = { coupon_code: null, coupon_months_left: null, coupon_last_payment_id: null };
+    }
+
     const { data: acc } = await db.from('accounts').select('phone').eq('id', account.id).maybeSingle<{ phone: string | null }>();
     await db.from('accounts').update({ cpf_cnpj: doc }).eq('id', account.id);
     const customer = await findOrCreateCustomer({ accountId: account.id, name: account.name, email: account.email, cpfCnpj: doc, phone: acc?.phone ?? undefined });
@@ -82,9 +108,9 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
     let subscriptionId = sub?.status !== 'CANCELED' ? sub?.asaas_subscription_id : null;
     if (subscriptionId) {
       // Retomando: ajusta plano e forma de pagamento da assinatura que já existe.
-      await updateSubscription(subscriptionId, { value: next.price, description: description(plan), billingType: method });
+      await updateSubscription(subscriptionId, { value, description: description(plan), billingType: method });
     } else {
-      const created = await createSubscription({ customer: customer.id, billingType: method, value: next.price, description: description(plan), accountId: account.id });
+      const created = await createSubscription({ customer: customer.id, billingType: method, value, description: description(plan), accountId: account.id });
       subscriptionId = created.id;
     }
 
@@ -93,7 +119,8 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
       plan,
       status: sub?.status === 'OVERDUE' ? 'OVERDUE' : 'PENDING',
       billing_type: method,
-      value: next.price,
+      value,
+      ...couponPatch,
       asaas_customer_id: customer.id,
       asaas_subscription_id: subscriptionId,
       canceled_at: null,

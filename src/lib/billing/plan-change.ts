@@ -4,6 +4,7 @@ import type { Plan } from '@/lib/auth/rules';
 import { planById } from '@/lib/plans';
 import { AsaasError, updateSubscription } from './asaas';
 import type { SubscriptionRow } from './access';
+import { priceFor } from './coupons';
 
 /**
  * Troca de plano com a assinatura em dia: muda o valor no Asaas (vale a partir da próxima
@@ -14,11 +15,13 @@ export async function changeSubscriptionPlan(sub: SubscriptionRow, plan: Plan): 
   const db = supabaseAdmin();
   if (!db || !sub.asaas_subscription_id) return 'Assinatura não encontrada.';
   const next = planById(plan);
+  // Cupom que ainda vale continua valendo no plano novo (se o cupom aceitar esse plano).
+  const value = await priceFor(db, plan, sub);
   try {
-    await updateSubscription(sub.asaas_subscription_id, { value: next.price, description: `Domu Sales · plano ${next.name}` });
+    await updateSubscription(sub.asaas_subscription_id, { value, description: `Domu Sales · plano ${next.name}` });
   } catch (e) {
     return e instanceof AsaasError ? e.message : 'Não deu para trocar o plano no pagamento. Tente de novo.';
   }
-  await db.from('subscriptions').update({ plan, value: next.price, updated_at: new Date().toISOString() }).eq('account_id', sub.account_id);
+  await db.from('subscriptions').update({ plan, value, updated_at: new Date().toISOString() }).eq('account_id', sub.account_id);
   return null;
 }
