@@ -9,8 +9,8 @@ import { couponLabel, discounted, normalizeCode } from '@/lib/billing/rules';
 
 const EMPTY: CouponInput = { code: '', kind: 'PERCENT', amount: '', months: '1', plan: '', maxUses: '', expiresOn: '', note: '' };
 
-const FIELD =
-  'h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-domu-ink outline-none transition focus:border-domu-blue focus:ring-2 focus:ring-domu-blue/15';
+const FIELD = 'h-10 rounded-md border border-slate-200 bg-white px-3 text-sm text-domu-ink outline-none transition focus:border-domu-blue focus:ring-2 focus:ring-domu-blue/15';
+const FULL = `${FIELD} w-full`;
 const LABEL = 'grid gap-1.5 text-[13px] font-semibold text-domu-navy';
 
 /** Formulário de novo cupom, com a prévia do valor em cada plano. */
@@ -45,7 +45,7 @@ export default function CouponForm() {
             value={f.code}
             onChange={(e) => setF((s) => ({ ...s, code: normalizeCode(e.target.value) }))}
             placeholder="BEMVINDO"
-            className={`${FIELD} font-mono uppercase`}
+            className={`${FULL} font-mono uppercase`}
             required
           />
         </label>
@@ -57,11 +57,11 @@ export default function CouponForm() {
               onChange={set('amount')}
               inputMode="decimal"
               placeholder={kind === 'PERCENT' ? '20' : '10,00'}
-              className={FIELD}
+              className={`${FIELD} min-w-0 flex-1`}
               required
               aria-label="Valor do desconto"
             />
-            <select value={f.kind} onChange={set('kind')} className={`${FIELD} w-24 shrink-0`} aria-label="Tipo de desconto">
+            <select value={f.kind} onChange={set('kind')} className={`${FIELD} w-20 shrink-0`} aria-label="Tipo de desconto">
               <option value="PERCENT">%</option>
               <option value="FIXED">R$</option>
             </select>
@@ -69,7 +69,7 @@ export default function CouponForm() {
         </div>
         <label className={LABEL}>
           Por quanto tempo
-          <select value={f.months} onChange={set('months')} className={FIELD}>
+          <select value={f.months} onChange={set('months')} className={FULL}>
             <option value="1">Só o primeiro mês</option>
             <option value="2">2 primeiros meses</option>
             <option value="3">3 primeiros meses</option>
@@ -80,7 +80,7 @@ export default function CouponForm() {
         </label>
         <label className={LABEL}>
           Plano
-          <select value={f.plan} onChange={set('plan')} className={FIELD}>
+          <select value={f.plan} onChange={set('plan')} className={FULL}>
             <option value="">Qualquer plano</option>
             {PLANS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -90,16 +90,22 @@ export default function CouponForm() {
           </select>
         </label>
         <label className={LABEL}>
-          Limite de usos <span className="font-normal text-slate-500">(vazio = sem limite)</span>
-          <input value={f.maxUses} onChange={set('maxUses')} inputMode="numeric" placeholder="100" className={FIELD} />
+          <span>
+            Limite de usos <span className="font-normal text-slate-500">(vazio = sem limite)</span>
+          </span>
+          <input value={f.maxUses} onChange={set('maxUses')} inputMode="numeric" placeholder="100" className={FULL} />
         </label>
         <label className={LABEL}>
-          Vale até <span className="font-normal text-slate-500">(vazio = sem prazo)</span>
-          <input type="date" value={f.expiresOn} onChange={set('expiresOn')} className={FIELD} />
+          <span>
+            Vale até <span className="font-normal text-slate-500">(vazio = sem prazo)</span>
+          </span>
+          <input type="date" value={f.expiresOn} onChange={set('expiresOn')} className={FULL} />
         </label>
         <label className={`${LABEL} sm:col-span-2`}>
-          Anotação <span className="font-normal text-slate-500">(só você vê)</span>
-          <input value={f.note} onChange={set('note')} maxLength={120} placeholder="Ex.: parceria com influenciadora X" className={FIELD} />
+          <span>
+            Anotação <span className="font-normal text-slate-500">(só você vê)</span>
+          </span>
+          <input value={f.note} onChange={set('note')} maxLength={120} placeholder="Ex.: parceria com influenciadora X" className={FULL} />
         </label>
       </div>
 
