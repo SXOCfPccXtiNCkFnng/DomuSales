@@ -5,6 +5,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { logAccess } from '@/lib/audit/log';
 import { sendEmail } from '@/lib/email/send';
 import { passwordChangedEmail, resetEmail } from '@/lib/email/templates';
 import { hashPassword } from './password';
@@ -38,6 +39,7 @@ export async function requestResetAction(_prev: ForgotState, data: FormData): Pr
 
   const { data: account } = await db.from('accounts').select('id, name').eq('email', email).maybeSingle<{ id: string; name: string }>();
   if (account) {
+    await logAccess('pediu_senha_nova', { accountId: account.id, email });
     const since = new Date(Date.now() - 3600_000).toISOString();
     const { count } = await db.from('password_resets').select('token_hash', { count: 'exact', head: true }).eq('account_id', account.id).gte('created_at', since);
     if ((count ?? 0) < MAX_PER_HOUR) {
@@ -101,6 +103,7 @@ export async function resetPasswordAction(_prev: ResetState, data: FormData): Pr
 
   await db.from('password_resets').delete().eq('account_id', reset.account_id).neq('token_hash', sha256(token));
   await db.from('sessions').delete().eq('account_id', reset.account_id);
+  await logAccess('senha_redefinida', { accountId: reset.account_id, email: acc.email });
   const msg = passwordChangedEmail(acc.name);
   after(() => sendEmail({ to: acc.email, ...msg }));
 

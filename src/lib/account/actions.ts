@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase';
+import { logAccess } from '@/lib/audit/log';
 import { currentAccount, currentTokenHash, endSession } from '@/lib/auth/session';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { checkEmail, checkName, checkNewPassword, normalizeEmail, parsePlan, SESSION_COOKIE, type Plan } from '@/lib/auth/rules';
@@ -72,6 +73,7 @@ export async function changeEmailAction(input: { email: string; password: string
   const { data: taken } = await c.db.from('accounts').select('id').eq('email', email).maybeSingle();
   if (taken) return { ok: false, errors: { email: 'Esse e-mail já tem uma conta.' } };
   const { error } = await c.db.from('accounts').update({ email }).eq('id', c.account.id);
+  if (!error) await logAccess('email_trocado', { accountId: c.account.id, email: `${c.account.email} -> ${email}` });
   return error ? { ok: false, errors: { form: 'Não deu para trocar o e-mail. Tente de novo.' } } : { ok: true, message: 'E-mail trocado. Use o novo para entrar.' };
 }
 
@@ -99,6 +101,7 @@ export async function changePasswordAction(input: { current: string; next: strin
   if (error) return { ok: false, errors: { form: 'Não deu para trocar a senha. Tente de novo.' } };
   const mine = await currentTokenHash();
   if (mine) await c0.db.from('sessions').delete().eq('account_id', c0.account.id).neq('token_hash', mine);
+  await logAccess('senha_trocada', { accountId: c0.account.id, email: c0.account.email });
   return { ok: true, message: 'Senha trocada. Os outros aparelhos precisam entrar de novo.' };
 }
 
@@ -110,6 +113,7 @@ export async function endOtherSessionsAction(): Promise<Result> {
   const mine = await currentTokenHash();
   if (!mine) return { ok: false, errors: { form: 'Sua sessão terminou. Entre de novo.' } };
   await c.db.from('sessions').delete().eq('account_id', c.account.id).neq('token_hash', mine);
+  await logAccess('saiu_outros_aparelhos', { accountId: c.account.id, email: c.account.email });
   return { ok: true, message: 'Pronto: só este aparelho continua conectado.' };
 }
 
@@ -167,6 +171,7 @@ export async function deleteAccountAction(input: { password: string; confirm: st
   // As tabelas ligadas à conta apagam junto (ON DELETE CASCADE).
   const { error } = await c.db.from('accounts').delete().eq('id', c.account.id);
   if (error) return { ok: false, errors: { form: 'Não deu para excluir agora. Tente de novo.' } };
+  await logAccess('conta_excluida', { accountId: c.account.id, email: c.account.email });
   (await cookies()).delete(SESSION_COOKIE);
   redirect('/?conta=excluida');
 }
@@ -218,6 +223,8 @@ export async function changePlanAction(input: { plan: string }): Promise<Result>
 
 /** Sair (botão da tela de configurações). */
 export async function signOutAction() {
+  const me = await currentAccount();
+  if (me) await logAccess('saiu', { accountId: me.id, email: me.email });
   await endSession();
   redirect('/entrar');
 }

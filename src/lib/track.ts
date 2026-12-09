@@ -13,8 +13,8 @@ export function isCountable(headers: Headers): boolean {
   return true;
 }
 
-/** Onde o clique aconteceu: vitrine da loja ou página do produto. */
-export const CLICK_SOURCES = ['vitrine', 'produto', 'destaque'] as const;
+/** Onde o clique aconteceu: vitrine da loja, página do produto, destaque ou link mandado pela atendente no WhatsApp. */
+export const CLICK_SOURCES = ['vitrine', 'produto', 'destaque', 'whatsapp'] as const;
 export type ClickSource = (typeof CLICK_SOURCES)[number];
 
 /** Link curto com a loja e o lugar do clique (para contar por loja). */

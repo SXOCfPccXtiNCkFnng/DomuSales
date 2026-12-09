@@ -4,13 +4,14 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { open } from '@/lib/crypto/secret-box';
 import { syncShopeeAccount } from '@/lib/shopee/sync';
 import type { ShopeeCreds } from '@/lib/shopee/affiliate';
+import { purgeOldAccessLogs } from '@/lib/audit/log';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 /**
  * Tarefa agendada da Vercel (vercel.json): traz as vendas dos últimos 7 dias e atualiza os
- * preços de quem conectou a Shopee. A Vercel manda "Authorization: Bearer <CRON_SECRET>".
+ * preços de quem conectou a Shopee. Também apaga os registros de acesso com mais de 6 meses. A Vercel manda "Authorization: Bearer <CRON_SECRET>".
  */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET ?? '';
@@ -33,7 +34,8 @@ export async function GET(req: NextRequest) {
     .limit(200)
     .returns<{ account_id: string; credentials: string }[]>();
 
-  const summary = { accounts: 0, sales: 0, prices: 0, errors: 0 };
+  const summary = { accounts: 0, sales: 0, prices: 0, errors: 0, oldLogs: 0 };
+  summary.oldLogs = await purgeOldAccessLogs().catch(() => 0);
   for (const r of rows ?? []) {
     // Deixa folga antes do limite de 5 minutos da função; o resto fica para a próxima rodada.
     if (Date.now() - started > 240_000) break;

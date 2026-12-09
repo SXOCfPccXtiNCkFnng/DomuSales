@@ -12,6 +12,9 @@ mercado: seellfy.com (construtor de loja de afiliado).
   a ferramenta de disparo e atendimento no WhatsApp. **Não copiar o motor de WhatsApp para cá:** o
   atendente e os disparos do Domu Sales vão chamar o PainelDomu por uma API interna
   (`DOMU_PANEL_URL` / `DOMU_PANEL_API_KEY` no `.env.example`).
+- **WhatsApp (dez/2026, decisão do Alan):** a pessoa conecta **pelo Domu Sales**, na janela oficial da
+  Meta (Embedded Signup com **coexistência**: lê um QR code com o WhatsApp Business e o número segue no
+  celular). Não é QR de WhatsApp Web. O PainelDomu guarda o token, recebe as mensagens e roda a IA.
 - Nome em inglês, fácil de pronunciar: "Sales" (venceu "Seller").
 - Começar validando com afiliados; venda presencial entra no mesmo painel (plano Pro).
 - **Posicionamento (decisão do Alan, dez/2026):** não falar "loja de afiliado" para o cliente. A
@@ -51,7 +54,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
   hash, 1 hora, uso único, 3 pedidos por hora; ao trocar, fecha todas as sessões e destrava a conta).
   Ainda falta confirmação de e-mail. Termos (`/termos`) e privacidade (`/privacidade`) revisados em
   dez/2026 (contato `contato@domutech.digital`, `LEGAL_CONTACT`), ainda para um advogado revisar;
-  faltam o CNPJ e a guarda de registros de acesso por 6 meses (Marco Civil).
+  falta o CNPJ. Registros de acesso (Marco Civil, art. 15): tabela `access_logs` (0013, sem chave estrangeira para sobreviver à exclusão da conta), `lib/audit/log.ts` grava cadastro, entrada, senha errada, saída, senha nova/trocada, e-mail trocado e conta excluída com IP e navegador; o cron apaga o que passa de 190 dias.
 - E-mails pelo Resend, mesma conta e chave do PainelDomu (`RESEND_API_KEY`, domínio `domutech.digital` verificado). Alternativa: SMTP sem pacote (`lib/email/smtp.ts`, porta 465, `SMTP_*`; se preenchido, tem prioridade). Sem nenhum, só registra no log:
   boas-vindas no cadastro (`accounts.welcome_sent_at`), link de senha nova e aviso de senha trocada.
   Modelos em `lib/email/templates.ts` (tabelas com estilo inline, topo preto com o logo, destaque em
@@ -164,8 +167,8 @@ mercado: seellfy.com (construtor de loja de afiliado).
 - Limites do plano (`plans.ts`, travados no servidor por `planLimitError` em store/actions.ts):
   Essencial 1 loja e 100 produtos, Pro 3 lojas e sem limite de produtos; `MAX_PRODUCTS` é 100 por
   loja. Provisório até o Alan confirmar.
-- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql`, `0010_billing.sql`, `0011_store_fonts.sql` e `0012_product_description.sql`. O Alan rodou
-  de 0001 a 0011 (dez/2026); **0012 ainda falta rodar** (descrição dos produtos; sem ela a loja lê do jeito antigo). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
+- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql`, `0010_billing.sql`, `0011_store_fonts.sql` , `0012_product_description.sql` e `0013_access_logs.sql`. O Alan rodou
+  de 0001 a 0011 (dez/2026); **0012 e 0013 ainda faltam rodar** (0012: descrição dos produtos, sem ela a loja lê do jeito antigo; 0013: registros de acesso, sem ela o registro só é pulado). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
 - Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
   com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
   Abas: Cupons (desconto na assinatura), Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
@@ -176,6 +179,16 @@ mercado: seellfy.com (construtor de loja de afiliado).
   para admin. Ainda sem verificação em duas etapas (o PainelDomu exige).
 - As lojas de exemplo (`/achadinhos-da-ana`, `/beleza-e-cursos`) continuam abrindo com o banco
   ligado, e esses endereços (e `interno`) estão reservados em rules.ts.
+- Atendente de IA no WhatsApp (dez/2026), Pro: `/painel/atendente` (`AttendantView`, `WhatsappConnect` abre o
+  popup da Meta com `NEXT_PUBLIC_META_APP_ID`/`NEXT_PUBLIC_META_CONFIG_ID`, os mesmos do PainelDomu). O código
+  da Meta vai para `connectWhatsappAction` → PainelDomu. Ponte em `lib/painel-domu` (`client.ts` com a chave,
+  `actions.ts`, `queries.ts`, `attendant.ts`). No PainelDomu: `/api/internal/sales/whatsapp/connect`,
+  `/whatsapp/status` e `/assistant` (chave `DOMU_SALES_API_KEY` = nossa `DOMU_PANEL_API_KEY`), migração
+  `20261209_domu_sales_link.sql` (tenant com `external_source='domu_sales'`, segment `loja_online`, sem login e
+  sem assinatura de lá), vertical `loja` (`lojaPrompt.ts`, `lojaTools.ts`: buscar_produto, chamar_dono,
+  passar_pedido; avisos por e-mail para o dono). A IA lê o catálogo daqui na hora:
+  `/api/painel-domu/catalogo?account=` (só lojas no ar; link de parceira com `/r/...&o=whatsapp`).
+  Falta: desligar a atendente quando a conta sai do Pro ou para de pagar; disparos.
 - No ar em `sales.domutech.digital` (Vercel), repositório no git.
 
 ## Próximos passos
@@ -188,7 +201,8 @@ mercado: seellfy.com (construtor de loja de afiliado).
    atual estiver funcionando. A ordem vai pelos programas com **mais gente vendendo** no Brasil
    (Shopee e Mercado Livre na frente, os de nicho depois). Antes de definir a ordem final,
    pesquisar o volume de afiliados de cada programa.
-4. Dicas da IA (Gemini) e atendente/disparo pela API interna do PainelDomu.
+4. Atendente: rodar a migração do PainelDomu, pôr as chaves nos dois projetos, liberar
+   `sales.domutech.digital` no app da Meta e testar com um número real. Depois: disparos.
 
 **Decisão do Alan (dez/2026): montar a estrutura primeiro.** Integrações e o que depende de conta
 externa ficam para depois, na lista abaixo. Não começar nada daqui sem o Alan pedir.

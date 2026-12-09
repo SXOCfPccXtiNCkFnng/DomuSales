@@ -94,6 +94,7 @@ const SECTIONS: LegalSection[] = [
     body: [
       'Enquanto a conta existir. Ao excluir a conta, apagamos na hora a conta, as lojas, os produtos, as vendas, as chaves dos programas, as fotos enviadas e os aparelhos conectados. Cópias de segurança são apagadas em até 30 dias.',
       'Links para criar senha nova valem 1 hora e são apagados depois de usados. Registros que a lei manda guardar (por exemplo, de pagamentos) ficam pelo prazo da lei, mesmo depois de a conta ser excluída.',
+      'Registros de acesso (data, hora, IP e navegador de cada entrada, saída e troca de senha ou e-mail) ficam guardados em sigilo por 6 meses, como manda o Marco Civil da Internet (art. 15), e depois são apagados. Só são entregues com ordem de um juiz.',
     ],
   },
   {

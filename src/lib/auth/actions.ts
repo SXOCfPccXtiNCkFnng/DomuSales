@@ -5,8 +5,9 @@ import { after } from 'next/server';
 import { sendEmail } from '@/lib/email/send';
 import { welcomeEmail } from '@/lib/email/templates';
 import { supabaseAdmin } from '@/lib/supabase';
+import { logAccess } from '@/lib/audit/log';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './password';
-import { demoPlanChosen, endSession, startSession } from './session';
+import { currentAccount, demoPlanChosen, endSession, startSession } from './session';
 import { LOCK_MINUTES, MAX_FAILED_LOGINS, checkEmail, checkName, checkNewPassword, normalizeEmail, parsePlan, safeNext, type AuthState } from './rules';
 
 const field = (data: FormData, name: string) => String(data.get(name) ?? '');
@@ -52,6 +53,8 @@ export async function signupAction(_prev: AuthState, data: FormData): Promise<Au
 
   if (error?.code === '23505') return { errors: { email: 'Já existe uma conta com esse e-mail. Entre ou use outro e-mail.' }, values };
   if (error || !created) return { errors: { form: 'Não conseguimos criar sua conta agora. Tente de novo em instantes.' }, values };
+
+  await logAccess('cadastro', { accountId: created.id, email });
 
   // E-mail de boas-vindas depois de responder (o cadastro não espera o envio).
   after(async () => {
@@ -103,6 +106,7 @@ export async function loginAction(_prev: AuthState, data: FormData): Promise<Aut
         .from('accounts')
         .update({ failed_logins: lock ? 0 : failed, locked_until: lock ? new Date(Date.now() + LOCK_MINUTES * 60000).toISOString() : null })
         .eq('id', account.id);
+      await logAccess('senha_errada', { accountId: account.id, email });
       if (lock) return { errors: { form: `Muitas tentativas com senha errada. Por segurança, espere ${LOCK_MINUTES} min.` }, values };
     }
     return { errors: { form: 'E-mail ou senha incorretos.' }, values };
@@ -110,12 +114,15 @@ export async function loginAction(_prev: AuthState, data: FormData): Promise<Aut
 
   await db.from('accounts').update({ failed_logins: 0, locked_until: null, last_login_at: new Date().toISOString() }).eq('id', account.id);
   await startSession(account.id);
+  await logAccess('entrou', { accountId: account.id, email });
   if (!account.plan_chosen_at) redirect('/escolher-plano');
   redirect(next);
 }
 
 /** Sair: fecha a sessão e volta para a tela de entrar. */
 export async function logoutAction() {
+  const me = await currentAccount();
+  if (me) await logAccess('saiu', { accountId: me.id, email: me.email });
   await endSession();
   redirect('/entrar');
 }
