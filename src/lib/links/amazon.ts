@@ -35,7 +35,8 @@ export function nameFromSlug(url: string): string | undefined {
   }
 }
 
-export const isAmazonCaptcha = (status: number, html: string) => status === 503 || /validateCaptcha|\/errors\/validateCaptcha|api-services-support@amazon/i.test(html.slice(0, 30000));
+export const isAmazonCaptcha = (status: number, html: string) =>
+  status === 503 || /validateCaptcha|\/errors\/validateCaptcha|api-services-support@amazon/i.test(html.slice(0, 30000));
 
 export function readAmazon(html: string): PageProduct {
   const out: PageProduct = {};
@@ -59,7 +60,8 @@ export function readAmazon(html: string): PageProduct {
   }
   if (out.price === undefined) out.price = toPrice(html.match(/"priceAmount"\s*:\s*([\d.]+)/)?.[1]);
 
-  const img = html.match(/data-old-hires=["'](https:\/\/[^"']+)["']/i)?.[1] ?? html.match(/"hiRes"\s*:\s*"(https:\/\/[^"]+)"/)?.[1] ?? html.match(/"large"\s*:\s*"(https:\/\/[^"]+)"/)?.[1];
+  const img =
+    html.match(/data-old-hires=["'](https:\/\/[^"']+)["']/i)?.[1] ?? html.match(/"hiRes"\s*:\s*"(https:\/\/[^"]+)"/)?.[1] ?? html.match(/"large"\s*:\s*"(https:\/\/[^"]+)"/)?.[1];
   if (img) out.image = img;
 
   if (out.price === undefined) delete out.price;

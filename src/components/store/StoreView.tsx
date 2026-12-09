@@ -22,7 +22,12 @@ export const discount = (p: Product) => (p.oldPrice ? Math.round((1 - p.price / 
 /** Iniciais para fallback (2 letras). Preferir StoreMark na interface. */
 export const initials = (name: string) => {
   const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return words.slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  if (words.length >= 2)
+    return words
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase();
   const w = words[0] || '?';
   return (w.length >= 2 ? w.slice(0, 2) : w).toUpperCase();
 };
@@ -31,17 +36,7 @@ export const initials = (name: string) => {
  * Marca da loja no topo: nome curto vira o próprio ícone; nome longo vira
  * monograma de 2 letras (em vez de um quadrado com uma letra só).
  */
-export function StoreMark({
-  name,
-  color,
-  size = 'md',
-  className = '',
-}: {
-  name: string;
-  color: string;
-  size?: 'sm' | 'md' | 'lg';
-  className?: string;
-}) {
+export function StoreMark({ name, color, size = 'md', className = '' }: { name: string; color: string; size?: 'sm' | 'md' | 'lg'; className?: string }) {
   const trimmed = name.trim() || 'Loja';
   const words = trimmed.split(/\s+/).filter(Boolean);
   const shortWord = words.length === 1 && trimmed.length <= 12;
@@ -96,7 +91,11 @@ export function ProductCard({ p, store, preview }: { p: Product; store: Store; p
     <div className="group flex min-w-0 flex-col">
       <a href={page} className="block cursor-pointer">
         <div className="relative overflow-hidden rounded-xl">
-          <ProductThumb product={p} className="aspect-[4/5] rounded-xl transition duration-500 group-hover:scale-[1.025]" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" />
+          <ProductThumb
+            product={p}
+            className="aspect-[4/5] rounded-xl transition duration-500 group-hover:scale-[1.025]"
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          />
           <div className="absolute left-3 top-3">
             {own ? (
               <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
@@ -187,7 +186,11 @@ function HeroText({
           Buscar produto
         </label>
         <input id="busca" name="q" defaultValue={q} placeholder="Buscar produto" readOnly={preview} className="h-full w-full bg-transparent text-[15px] outline-none" />
-        <button type={preview ? 'button' : 'submit'} className="hidden h-10 shrink-0 items-center rounded-lg px-5 text-sm font-semibold text-white transition hover:brightness-110 sm:flex" style={{ background: c }}>
+        <button
+          type={preview ? 'button' : 'submit'}
+          className="hidden h-10 shrink-0 items-center rounded-lg px-5 text-sm font-semibold text-white transition hover:brightness-110 sm:flex"
+          style={{ background: c }}
+        >
           Buscar
         </button>
       </form>
@@ -198,7 +201,9 @@ function HeroText({
               key={k.id}
               href={nav(`?filtro=${k.id}#produtos`)}
               className={`flex min-h-[40px] cursor-pointer items-center rounded-lg px-4 text-sm font-medium transition ${
-                light ? 'bg-slate-100 text-slate-700 hover:bg-domu-navy hover:text-white' : 'bg-white/10 text-white ring-1 ring-white/20 backdrop-blur hover:bg-white hover:text-domu-navy'
+                light
+                  ? 'bg-slate-100 text-slate-700 hover:bg-domu-navy hover:text-white'
+                  : 'bg-white/10 text-white ring-1 ring-white/20 backdrop-blur hover:bg-white hover:text-domu-navy'
               }`}
             >
               {k.label}
@@ -289,7 +294,9 @@ export default function StoreView({
                       : `radial-gradient(55% 75% at 88% 0%, ${c}d9, transparent 70%), radial-gradient(45% 60% at 0% 100%, ${c}73, transparent 70%)`,
                 }}
               />
-              {style === 'classico' && <div aria-hidden className="pointer-events-none absolute -right-24 top-1/2 -z-10 h-[420px] w-[420px] -translate-y-1/2 rounded-full border border-white/10" />}
+              {style === 'classico' && (
+                <div aria-hidden className="pointer-events-none absolute -right-24 top-1/2 -z-10 h-[420px] w-[420px] -translate-y-1/2 rounded-full border border-white/10" />
+              )}
             </>
           ))}
 
@@ -297,16 +304,20 @@ export default function StoreView({
           <div className="flex items-center justify-between py-5">
             <div className="flex min-w-0 items-center gap-2.5">
               <StoreMark name={store.name} color={c} />
-              {!markShowsFullName(store.name) && (
-                <span className={`truncate text-sm font-semibold ${light ? 'text-domu-navy' : 'text-white/90'}`}>{store.name}</span>
-              )}
+              {!markShowsFullName(store.name) && <span className={`truncate text-sm font-semibold ${light ? 'text-domu-navy' : 'text-white/90'}`}>{store.name}</span>}
             </div>
             <nav aria-label="Loja" className="flex items-center gap-1 text-sm font-medium">
-              <a href={nav('#produtos')} className={`hidden min-h-[40px] items-center rounded-md px-3 transition sm:flex ${light ? 'text-slate-600 hover:bg-slate-100 hover:text-domu-navy' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>
+              <a
+                href={nav('#produtos')}
+                className={`hidden min-h-[40px] items-center rounded-md px-3 transition sm:flex ${light ? 'text-slate-600 hover:bg-slate-100 hover:text-domu-navy' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}
+              >
                 Produtos
               </a>
               {store.about && (
-                <a href={nav('#sobre')} className={`hidden min-h-[40px] items-center rounded-md px-3 transition sm:flex ${light ? 'text-slate-600 hover:bg-slate-100 hover:text-domu-navy' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>
+                <a
+                  href={nav('#sobre')}
+                  className={`hidden min-h-[40px] items-center rounded-md px-3 transition sm:flex ${light ? 'text-slate-600 hover:bg-slate-100 hover:text-domu-navy' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}
+                >
                   Sobre
                 </a>
               )}
@@ -324,7 +335,9 @@ export default function StoreView({
           </div>
 
           {style === 'centro' ? (
-            <div className={`mx-auto flex max-w-3xl flex-col items-center text-center ${hero ? 'min-h-[500px] justify-center pb-24 pt-10 lg:min-h-[580px]' : 'pb-20 pt-14 lg:pb-28 lg:pt-20'}`}>
+            <div
+              className={`mx-auto flex max-w-3xl flex-col items-center text-center ${hero ? 'min-h-[500px] justify-center pb-24 pt-10 lg:min-h-[580px]' : 'pb-20 pt-14 lg:pb-28 lg:pt-20'}`}
+            >
               <HeroText store={store} title={title} filters={heroFilters} q={q} preview={preview} nav={nav} center />
             </div>
           ) : style === 'dividido' ? (
@@ -374,7 +387,9 @@ export default function StoreView({
       {/* Destaques */}
       {highlights.length > 0 && (
         <div className="border-b border-slate-200 bg-white">
-          <ul className={`mx-auto grid max-w-6xl gap-4 px-5 py-10 sm:gap-5 sm:px-8 sm:py-12 ${highlights.length === 3 ? 'sm:grid-cols-3' : highlights.length === 2 ? 'sm:grid-cols-2' : ''}`}>
+          <ul
+            className={`mx-auto grid max-w-6xl gap-4 px-5 py-10 sm:gap-5 sm:px-8 sm:py-12 ${highlights.length === 3 ? 'sm:grid-cols-3' : highlights.length === 2 ? 'sm:grid-cols-2' : ''}`}
+          >
             {highlights.map((h, i) => {
               const Icon = HIGHLIGHT_ICONS[i % HIGHLIGHT_ICONS.length];
               return (
@@ -420,7 +435,10 @@ export default function StoreView({
                 </div>
                 <span className="mt-8 inline-flex w-fit items-center gap-3 rounded-lg bg-domu-navy py-2 pl-6 pr-2 text-[15px] font-semibold text-white transition group-hover:bg-domu-navy-2">
                   {isOwn(featured) ? 'Pedir no WhatsApp' : 'Ver oferta'}
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg text-white transition-transform duration-300 group-hover:translate-x-0.5" style={{ background: c }}>
+                  <span
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-white transition-transform duration-300 group-hover:translate-x-0.5"
+                    style={{ background: c }}
+                  >
                     <ArrowUpRight className="h-4 w-4" aria-hidden />
                   </span>
                 </span>
@@ -591,25 +609,25 @@ export function StoreFooter({ store, products, preview = false }: { store: Store
           <div className="grid gap-1">
             <p>
               © {new Date().getFullYear()} {store.name}.{partners.length > 0 && ' Posso ganhar uma comissão pelas compras feitas nos links das lojas parceiras.'}
+              {products.some((p) => p.channel === 'AMAZON') && ' Como Associado da Amazon, ganho com compras qualificadas.'}
             </p>
             {credit && (
               <p className="text-white/35">
-                Foto do topo: <a href={preview ? undefined : credit.page} className="underline-offset-2 hover:underline">{credit.by}</a> (Unsplash, CC0)
+                Foto do topo:{' '}
+                <a href={preview ? undefined : credit.page} className="underline-offset-2 hover:underline">
+                  {credit.by}
+                </a>{' '}
+                (Unsplash, CC0)
               </p>
             )}
           </div>
           {preview ? (
             <span className="inline-flex shrink-0 items-center gap-1.5 text-white/55 transition hover:text-white">
-            Loja criada com <span className="font-display font-bold text-white">Domu</span>
-            <span className="-ml-1 font-display font-bold text-sky-300">Sales</span>
-          </span>
+              Loja criada com <span className="font-display font-bold text-white">Domu</span>
+              <span className="-ml-1 font-display font-bold text-sky-300">Sales</span>
+            </span>
           ) : (
-            <Link
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1.5 text-white/55 transition hover:text-white"
-            >
+            <Link href="/" target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1.5 text-white/55 transition hover:text-white">
               Loja criada com <span className="font-display font-bold text-white">Domu</span>
               <span className="-ml-1 font-display font-bold text-sky-300">Sales</span>
             </Link>

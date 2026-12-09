@@ -27,12 +27,12 @@ export type LinkInfo = {
 
 export type LinkResult = { ok: true; info: LinkInfo; note?: string } | { ok: false; error: string };
 
-// Limite simples por pessoa (memória do servidor): 60 links por hora.
+// Limite simples por pessoa (memória do servidor): 200 links por hora (a colagem de vários links usa muitos).
 const hits = new Map<string, number[]>();
 function allowed(key: string) {
   const now = Date.now();
   const list = (hits.get(key) ?? []).filter((t) => now - t < 3600_000);
-  if (list.length >= 60) return false;
+  if (list.length >= 200) return false;
   list.push(now);
   hits.set(key, list);
   return true;

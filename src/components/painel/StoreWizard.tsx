@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, Copy, ExternalLink, Eye, Link2, Loader2, MessageCircle, Package, Plus, Trash2, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, Copy, ExternalLink, Eye, Link2, Loader2, MessageCircle, Package, Plus, Trash2, X } from 'lucide-react';
 import StoreView, { markShowsFullName, StoreMark } from '@/components/store/StoreView';
 import SharePreview from './SharePreview';
 import { prepareAndUpload } from '@/lib/store/image-client';
@@ -99,7 +99,9 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
   }, [name, look.hint, products]);
 
   useEffect(() => {
-    aiStatusAction().then(setAiStatus).catch(() => {});
+    aiStatusAction()
+      .then(setAiStatus)
+      .catch(() => {});
   }, []);
 
   // O que a IA recebe: nome, cor, o que a pessoa contou e os produtos escolhidos.
@@ -205,7 +207,22 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
         return;
       }
       if (r.demo) {
-        const entry = { slug, name: name.trim(), tagline: tagline.trim(), color, whatsapp, published: publish, products, headline: headline.trim(), about: about.trim(), highlights, heroImage, heroStyle, font, createdAt: Date.now() };
+        const entry = {
+          slug,
+          name: name.trim(),
+          tagline: tagline.trim(),
+          color,
+          whatsapp,
+          published: publish,
+          products,
+          headline: headline.trim(),
+          about: about.trim(),
+          highlights,
+          heroImage,
+          heroStyle,
+          font,
+          createdAt: Date.now(),
+        };
         const save = (item: typeof entry) => {
           const list: (typeof entry)[] = JSON.parse(localStorage.getItem(DEMO_STORAGE_KEY) || '[]');
           if (initial) {
@@ -307,20 +324,32 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
                     {slugState.state === 'bad' && <X className="h-4 w-4 text-red-500" />}
                   </span>
                 </div>
-                <p id="store-slug-status" className={`text-[13px] ${slugState.state === 'ok' ? 'text-emerald-700' : slugState.state === 'bad' ? 'text-red-600' : 'text-slate-500'}`} aria-live="polite">
-                  {slugState.state === 'checking'
-                    ? 'Conferindo…'
-                    : slugState.message ?? 'Só letras minúsculas, números e hífen. Ex.: achadinhos-da-ana'}
+                <p
+                  id="store-slug-status"
+                  className={`text-[13px] ${slugState.state === 'ok' ? 'text-emerald-700' : slugState.state === 'bad' ? 'text-red-600' : 'text-slate-500'}`}
+                  aria-live="polite"
+                >
+                  {slugState.state === 'checking' ? 'Conferindo…' : (slugState.message ?? 'Só letras minúsculas, números e hífen. Ex.: achadinhos-da-ana')}
                 </p>
                 {initial && slug !== initial.slug && (
-                  <p className="rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-800">Atenção: mudar o endereço faz parar de funcionar o link que você já divulgou ({APP_HOST}/{initial.slug}).</p>
+                  <p className="rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+                    Atenção: mudar o endereço faz parar de funcionar o link que você já divulgou ({APP_HOST}/{initial.slug}).
+                  </p>
                 )}
               </Field>
             </div>
           )}
 
           {step === 1 && (
-            <ProductsStep demo={demo} products={products} setProducts={setProducts} error={errors.products} suggestions={catSuggestions} storage={aiStatus.storage} prefillLink={prefillLink} />
+            <ProductsStep
+              demo={demo}
+              products={products}
+              setProducts={setProducts}
+              error={errors.products}
+              suggestions={catSuggestions}
+              storage={aiStatus.storage}
+              prefillLink={prefillLink}
+            />
           )}
 
           {step === 2 && <StoreLookStep look={look} set={setLookField} brief={brief} status={aiStatus} errors={errors} />}
@@ -354,7 +383,16 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
               </Field>
 
               <SharePreview
-                store={{ slug, name: name.trim(), tagline: tagline.trim(), color, productIds: [], published: true, headline: headline.trim() || undefined, about: about.trim() || undefined }}
+                store={{
+                  slug,
+                  name: name.trim(),
+                  tagline: tagline.trim(),
+                  color,
+                  productIds: [],
+                  published: true,
+                  headline: headline.trim() || undefined,
+                  about: about.trim() || undefined,
+                }}
                 products={products.map(toPreviewProduct)}
               />
 
@@ -369,7 +407,11 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
                   <Summary label="Frase do topo" value={headline.trim() || '—'} />
                 </dl>
               </div>
-              {errors.products && <p className="text-sm text-red-600" role="alert">{errors.products}</p>}
+              {errors.products && (
+                <p className="text-sm text-red-600" role="alert">
+                  {errors.products}
+                </p>
+              )}
             </div>
           )}
 
@@ -394,7 +436,12 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
               </button>
             ) : (
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={saving} onClick={() => submit(false)} className="btn h-11 min-h-0 bg-slate-100 text-domu-navy hover:bg-slate-200 disabled:opacity-60">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => submit(false)}
+                  className="btn h-11 min-h-0 bg-slate-100 text-domu-navy hover:bg-slate-200 disabled:opacity-60"
+                >
                   {editing ? 'Salvar sem publicar' : 'Salvar rascunho'}
                 </button>
                 <button type="button" disabled={saving} onClick={() => submit(true)} className="btn-primary h-11 min-h-0 disabled:opacity-70">
@@ -411,7 +458,11 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
       <aside className="min-w-0 xl:sticky xl:top-6 xl:self-start">
         <div className="mb-2 flex items-center justify-between gap-3">
           <p className="text-xs font-semibold uppercase tracking-[.14em] text-slate-400">Prévia</p>
-          <button type="button" onClick={() => setShowFull(true)} className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-domu-blue hover:bg-domu-blue-soft">
+          <button
+            type="button"
+            onClick={() => setShowFull(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-domu-blue hover:bg-domu-blue-soft"
+          >
             <Eye className="h-3.5 w-3.5" aria-hidden /> Ver loja inteira
           </button>
         </div>
@@ -421,7 +472,21 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
         <FullPreview
           onClose={() => setShowFull(false)}
           slug={slug}
-          store={{ slug: slug || 'sua-loja', name: name.trim() || 'Nome da sua loja', tagline: tagline.trim(), color, productIds: [], published: false, whatsapp: undefined, headline: headline.trim() || undefined, about: about.trim() || undefined, highlights, heroImage: heroImage || undefined, heroStyle, font }}
+          store={{
+            slug: slug || 'sua-loja',
+            name: name.trim() || 'Nome da sua loja',
+            tagline: tagline.trim(),
+            color,
+            productIds: [],
+            published: false,
+            whatsapp: undefined,
+            headline: headline.trim() || undefined,
+            about: about.trim() || undefined,
+            highlights,
+            heroImage: heroImage || undefined,
+            heroStyle,
+            font,
+          }}
           products={products.map(toPreviewProduct)}
         />
       )}
@@ -429,8 +494,7 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
   );
 }
 
-const stepOf = (e: StoreErrors) =>
-  e.name || e.slug ? 0 : e.products ? 1 : e.tagline || e.color || e.headline || e.about || e.highlights || e.heroImage ? 2 : 3;
+const stepOf = (e: StoreErrors) => (e.name || e.slug ? 0 : e.products ? 1 : e.tagline || e.color || e.headline || e.about || e.highlights || e.heroImage ? 2 : 3);
 
 const toPreviewProduct = (p: DraftProduct): Product => ({
   id: p.key,
@@ -536,7 +600,9 @@ function ProductsStep({
   const setImage = (key: string, image: string) => setProducts((l) => l.map((x) => (x.key === key ? { ...x, image } : x)));
   const setCategory = (key: string, category: string) => setProducts((l) => l.map((x) => (x.key === key ? { ...x, category } : x)));
   const usedCats = new Set(products.map((p) => p.category?.trim()).filter(Boolean));
-  const [tab, setTab] = useState<'alta' | 'link' | 'own'>(prefillLink || !demo ? 'link' : 'alta');
+  const [tab, setTab] = useState<'alta' | 'link' | 'bulk' | 'own'>(prefillLink || !demo ? 'link' : 'alta');
+  // Link que veio da aba "Vários links" para completar à mão (nome ou preço faltando).
+  const [linkSeed, setLinkSeed] = useState(prefillLink);
   const full = products.length >= MAX_PRODUCTS;
   const picked = new Set(products.map((p) => p.catalogId).filter(Boolean));
 
@@ -554,6 +620,7 @@ function ProductsStep({
   const tabs = [
     ...(demo ? [{ id: 'alta' as const, label: 'Em alta' }] : []),
     { id: 'link' as const, label: 'Colar link' },
+    { id: 'bulk' as const, label: 'Vários links' },
     { id: 'own' as const, label: 'Produto seu' },
   ];
 
@@ -603,7 +670,18 @@ function ProductsStep({
         </div>
       )}
 
-      {tab === 'link' && <LinkForm disabled={full} initialUrl={prefillLink} onAdd={(p) => setProducts((l) => [...l, p])} />}
+      {tab === 'link' && <LinkForm key={linkSeed} disabled={full} initialUrl={linkSeed} onAdd={(p) => setProducts((l) => [...l, p])} />}
+      {tab === 'bulk' && (
+        <BulkLinks
+          existing={products}
+          room={MAX_PRODUCTS - products.length}
+          onAdd={(list) => setProducts((l) => [...l, ...list].slice(0, MAX_PRODUCTS))}
+          onFix={(url) => {
+            setLinkSeed(url);
+            setTab('link');
+          }}
+        />
+      )}
       {tab === 'own' && <OwnForm disabled={full} onAdd={(p) => setProducts((l) => [...l, p])} />}
 
       {error && (
@@ -615,13 +693,18 @@ function ProductsStep({
       {/* Lista escolhida */}
       <div>
         <p className="text-sm font-semibold text-domu-navy">
-          Na sua loja <span className="font-normal text-slate-500">· {products.length} de até {MAX_PRODUCTS}</span>
+          Na sua loja{' '}
+          <span className="font-normal text-slate-500">
+            · {products.length} de até {MAX_PRODUCTS}
+          </span>
         </p>
         {products.length > 0 && (
           <p className="mt-1 text-xs text-slate-500">
             {usedCats.size >= 2
               ? `Sua loja vai ter filtros por categoria (${[...usedCats].slice(0, 4).join(', ')}).`
-              : 'Dê uma categoria aos produtos (ex.: ' + suggestions.slice(0, 3).join(', ') + '). Com 2 ou mais, a loja ganha filtros. Sem categoria, os filtros saem por faixa de preço.'}
+              : 'Dê uma categoria aos produtos (ex.: ' +
+                suggestions.slice(0, 3).join(', ') +
+                '). Com 2 ou mais, a loja ganha filtros. Sem categoria, os filtros saem por faixa de preço.'}
           </p>
         )}
         <datalist id="cat-sugestoes">
@@ -758,7 +841,7 @@ function LinkForm({ disabled, onAdd, initialUrl = '' }: { disabled: boolean; onA
           <p className="text-[13px] leading-snug text-slate-600">
             {reading
               ? 'Buscando nome, preço e foto…'
-              : note ?? (info?.via === 'api' ? 'Dados da Shopee, com o seu link de afiliado. Confira e adicione.' : 'Dados lidos da página do produto. Confira e adicione.')}
+              : (note ?? (info?.via === 'api' ? 'Dados da Shopee, com o seu link de afiliado. Confira e adicione.' : 'Dados lidos da página do produto. Confira e adicione.'))}
           </p>
         </div>
       )}
@@ -773,12 +856,156 @@ function LinkForm({ disabled, onAdd, initialUrl = '' }: { disabled: boolean; onA
           <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="0,00" className={input} />
         </label>
       </div>
-      <p className="text-xs text-slate-500">Nome, preço e foto vêm sozinhos do link quando a loja permite. Dá para mudar o nome; a foto você troca tocando no quadradinho do produto.</p>
-      {error && <p className="text-[13px] text-red-600" role="alert">{error}</p>}
+      <p className="text-xs text-slate-500">
+        Nome, preço e foto vêm sozinhos do link quando a loja permite. Dá para mudar o nome; a foto você troca tocando no quadradinho do produto.
+      </p>
+      {error && (
+        <p className="text-[13px] text-red-600" role="alert">
+          {error}
+        </p>
+      )}
       <button type="submit" disabled={disabled || reading} className="btn-dark h-11 min-h-0 w-fit disabled:opacity-50">
         <Plus className="h-4 w-4" aria-hidden /> Adicionar produto
       </button>
     </form>
+  );
+}
+
+type BulkRow = { url: string; state: 'wait' | 'ok' | 'fix' | 'bad'; title?: string; price?: number; msg?: string };
+
+/** Tira os links de um texto colado (um por linha, ou misturados com texto, como o "Texto sugerido" das lojas). */
+function linksIn(text: string): string[] {
+  const found = text.match(/https?:\/\/[^\s<>"']+/gi) ?? [];
+  return [...new Set(found.map((u) => u.replace(/[).,;!?]+$/, '')))];
+}
+
+/**
+ * Cola vários links de uma vez: busca nome, preço e foto de cada um (3 por vez) e já coloca na
+ * loja os que vieram completos. Os que faltam nome ou preço ficam numa lista para completar.
+ */
+function BulkLinks({ existing, room, onAdd, onFix }: { existing: DraftProduct[]; room: number; onAdd: (p: DraftProduct[]) => void; onFix: (url: string) => void }) {
+  const [text, setText] = useState('');
+  const [rows, setRows] = useState<BulkRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const urls = linksIn(text);
+
+  const run = async () => {
+    setError(null);
+    const have = new Set(existing.map((p) => p.url).filter(Boolean));
+    const fresh = urls.filter((u) => !have.has(u) && detectChannel(u));
+    if (!fresh.length) return setError(urls.length ? 'Esses links já estão na loja.' : 'Cole pelo menos um link começando com https://');
+    if (room <= 0) return setError(`A loja já tem o máximo de ${MAX_PRODUCTS} produtos.`);
+    const todo = fresh.slice(0, room);
+    setRows(todo.map((url) => ({ url, state: 'wait' })));
+    setBusy(true);
+    const set = (i: number, patch: Partial<BulkRow>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+    let next = 0;
+    const worker = async () => {
+      while (next < todo.length) {
+        const i = next++;
+        const url = todo[i];
+        try {
+          const r = await resolveLinkAction(url);
+          if (!r.ok) {
+            set(i, { state: 'bad', msg: r.error });
+            continue;
+          }
+          const p: DraftProduct = {
+            key: `l-${Date.now()}-${i}`,
+            source: 'link',
+            channel: r.info.channel,
+            url: r.info.url,
+            title: (r.info.title ?? '').slice(0, PRODUCT_TITLE_MAX),
+            price: r.info.price ?? 0,
+            image: r.info.image,
+            externalId: r.info.externalId,
+            oldPrice: r.info.oldPrice,
+            commissionPct: r.info.commissionPct,
+          };
+          if (checkDraftProduct(p)) {
+            set(i, { state: 'fix', title: p.title || undefined, msg: !p.title ? 'Sem nome' : 'Sem preço' });
+          } else {
+            onAdd([p]);
+            set(i, { state: 'ok', title: p.title, price: p.price });
+          }
+        } catch {
+          set(i, { state: 'bad', msg: 'Não deu para ler agora.' });
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    setBusy(false);
+    setText('');
+  };
+
+  const ok = rows.filter((r) => r.state === 'ok').length;
+  const pending = rows.filter((r) => r.state === 'fix' || r.state === 'bad');
+
+  return (
+    <div className="grid gap-3">
+      <label className="grid gap-1.5 text-sm font-medium text-slate-700">
+        Links dos produtos
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={6}
+          placeholder={'Cole um link por linha (ou um texto com vários links):\nhttps://link.amazon/...\nhttps://s.shopee.com.br/...\nhttps://meli.la/...'}
+          className="min-h-[9rem] rounded-md border border-slate-200 bg-white px-3 py-2.5 font-mono text-[13px] leading-relaxed text-domu-ink outline-none transition focus:border-domu-blue focus:ring-2 focus:ring-domu-blue/20"
+        />
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={run} disabled={busy || !urls.length} className="btn-dark h-11 min-h-0 w-fit disabled:opacity-50">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
+          {busy
+            ? 'Buscando os produtos…'
+            : urls.length
+              ? `Adicionar ${Math.min(urls.length, Math.max(room, 0))} ${urls.length === 1 ? 'produto' : 'produtos'}`
+              : 'Adicionar produtos'}
+        </button>
+        <p className="text-xs text-slate-500">Nome, preço e foto vêm sozinhos quando a loja permite. Cabem mais {Math.max(room, 0)} nesta loja.</p>
+      </div>
+      {error && (
+        <p className="text-[13px] text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <div className="rounded-md bg-slate-50 px-3 py-2.5" aria-live="polite">
+          <p className="text-[13px] font-semibold text-domu-navy">
+            {busy ? `Buscando… ${rows.filter((r) => r.state !== 'wait').length} de ${rows.length}` : `${ok} ${ok === 1 ? 'produto entrou' : 'produtos entraram'} na loja`}
+            {!busy && pending.length > 0 && <span className="font-normal text-slate-600"> · {pending.length} para completar</span>}
+          </p>
+          <ul className="mt-2 grid gap-1.5">
+            {rows.map((r) => (
+              <li key={r.url} className="flex items-center gap-2 text-[13px]">
+                {r.state === 'wait' ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-slate-400" aria-hidden />
+                ) : r.state === 'ok' ? (
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
+                ) : (
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
+                )}
+                <span className="min-w-0 flex-1 truncate text-slate-700">{r.title || r.url}</span>
+                {r.state === 'ok' && r.price !== undefined && <span className="shrink-0 font-medium text-domu-navy">{brl(r.price)}</span>}
+                {(r.state === 'fix' || r.state === 'bad') && (
+                  <>
+                    <span className="shrink-0 text-xs text-amber-700">{r.msg}</span>
+                    {r.state === 'fix' && (
+                      <button type="button" onClick={() => onFix(r.url)} className="shrink-0 text-xs font-semibold text-domu-blue hover:underline">
+                        Completar
+                      </button>
+                    )}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -814,7 +1041,11 @@ function OwnForm({ disabled, onAdd }: { disabled: boolean; onAdd: (p: DraftProdu
         </label>
       </div>
       <p className="text-xs text-slate-500">Depois de adicionar, toque no quadradinho ao lado do produto para colocar a foto.</p>
-      {error && <p className="text-[13px] text-red-600" role="alert">{error}</p>}
+      {error && (
+        <p className="text-[13px] text-red-600" role="alert">
+          {error}
+        </p>
+      )}
       <button type="submit" disabled={disabled} className="btn-dark h-11 min-h-0 w-fit disabled:opacity-50">
         <Plus className="h-4 w-4" aria-hidden /> Adicionar produto seu
       </button>
@@ -880,7 +1111,16 @@ function PhotoButton({ p, storage, onDone, onError }: { p: DraftProduct; storage
   };
   return (
     <label htmlFor={id} title={p.image ? 'Trocar foto' : 'Colocar foto'} className="relative block shrink-0 cursor-pointer">
-      <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+      <input
+        id={id}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="sr-only"
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
       {p.image ? (
         <ProductTile p={p} size={40} />
       ) : (
@@ -893,7 +1133,10 @@ function PhotoButton({ p, storage, onDone, onError }: { p: DraftProduct; storage
           <Loader2 className="h-4 w-4 animate-spin text-domu-blue" aria-hidden />
         </span>
       )}
-      <span className="sr-only">{p.image ? 'Trocar foto de ' : 'Colocar foto em '}{p.title}</span>
+      <span className="sr-only">
+        {p.image ? 'Trocar foto de ' : 'Colocar foto em '}
+        {p.title}
+      </span>
     </label>
   );
 }
@@ -907,7 +1150,11 @@ function ProductTile({ p, size, className = '' }: { p: DraftProduct; size?: numb
   }
   return (
     <span style={style} className={`flex shrink-0 items-center justify-center rounded-md bg-slate-200/70 ${className}`}>
-      {p.source === 'own' ? <Package className="h-1/3 w-1/3 text-slate-500" aria-hidden /> : <ChannelIcon channel={p.channel} size={size ? Math.round(size * 0.45) : 28} className="!rounded" />}
+      {p.source === 'own' ? (
+        <Package className="h-1/3 w-1/3 text-slate-500" aria-hidden />
+      ) : (
+        <ChannelIcon channel={p.channel} size={size ? Math.round(size * 0.45) : 28} className="!rounded" />
+      )}
     </span>
   );
 }
@@ -977,7 +1224,10 @@ export function StorePreview({
           )}
         </div>
       ) : (
-        <div className={`relative overflow-hidden px-5 pb-6 pt-4 text-white transition-colors duration-300 ${center ? 'text-center' : ''}`} style={{ background: heroImage ? '#0B0C10' : center ? `radial-gradient(80% 90% at 50% 0%, ${color}, #0B0C10)` : color }}>
+        <div
+          className={`relative overflow-hidden px-5 pb-6 pt-4 text-white transition-colors duration-300 ${center ? 'text-center' : ''}`}
+          style={{ background: heroImage ? '#0B0C10' : center ? `radial-gradient(80% 90% at 50% 0%, ${color}, #0B0C10)` : color }}
+        >
           {heroImage && (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -995,7 +1245,9 @@ export function StorePreview({
           >
             {words.join(' ')} {last && <span className="store-accent">{last}</span>}
           </p>
-          <p className={`relative mt-2 line-clamp-2 text-[13px] text-white/80 ${heroImage ? 'mb-4' : ''} ${center ? 'mx-auto max-w-[90%]' : heroImage ? 'max-w-[80%]' : ''}`}>{tagline.trim() || 'A frase da sua loja aparece aqui.'}</p>
+          <p className={`relative mt-2 line-clamp-2 text-[13px] text-white/80 ${heroImage ? 'mb-4' : ''} ${center ? 'mx-auto max-w-[90%]' : heroImage ? 'max-w-[80%]' : ''}`}>
+            {tagline.trim() || 'A frase da sua loja aparece aqui.'}
+          </p>
         </div>
       )}
       <div className="grid grid-cols-3 gap-2.5 p-4">
@@ -1006,10 +1258,7 @@ export function StorePreview({
                 <ProductTile p={p} className="aspect-[4/5] w-full" />
                 <p className="mt-1.5 truncate text-[11px] text-slate-700">{p.title}</p>
                 <p className="text-[11px] font-bold text-domu-navy">{brl(p.price)}</p>
-                <span
-                  className="mt-1.5 block rounded py-1 text-center text-[10px] font-semibold text-white"
-                  style={{ background: p.source === 'own' ? '#25D366' : color }}
-                >
+                <span className="mt-1.5 block rounded py-1 text-center text-[10px] font-semibold text-white" style={{ background: p.source === 'own' ? '#25D366' : color }}>
                   {p.source === 'own' ? 'Pedir no WhatsApp' : 'Ver oferta'}
                 </span>
               </div>
@@ -1064,7 +1313,15 @@ function Success({ done, name, color, editing }: { done: Done; name: string; col
         )}
       </h1>
       <p className="mt-2 text-slate-600">
-        {editing ? (done.published ? 'A loja já mostra as mudanças.' : 'A loja está salva, mas fora do ar.') : done.demo ? 'Tudo certo com o nome, o endereço e os produtos.' : done.published ? 'Copie o link e coloque na bio, no status e nos vídeos.' : 'Quando quiser, coloque a loja no ar em Minhas lojas.'}
+        {editing
+          ? done.published
+            ? 'A loja já mostra as mudanças.'
+            : 'A loja está salva, mas fora do ar.'
+          : done.demo
+            ? 'Tudo certo com o nome, o endereço e os produtos.'
+            : done.published
+              ? 'Copie o link e coloque na bio, no status e nos vídeos.'
+              : 'Quando quiser, coloque a loja no ar em Minhas lojas.'}
       </p>
       <div className="mt-6 flex items-center gap-2 rounded-md bg-white p-1.5 pl-3 text-left text-sm shadow-[0_1px_2px_rgb(15_23_42/0.06)]">
         <span className="truncate text-slate-700">{url.replace(/^https:\/\//, '')}</span>
@@ -1105,7 +1362,8 @@ function Success({ done, name, color, editing }: { done: Done; name: string; col
       </div>
       {done.demo && (
         <p className="mt-8 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
-          {editing ? 'Modo demonstração: as mudanças foram conferidas e guardadas só neste navegador.' : 'Modo demonstração: a loja foi conferida e guardada só neste navegador.'} Ela vai ao ar de verdade quando o banco estiver ligado.
+          {editing ? 'Modo demonstração: as mudanças foram conferidas e guardadas só neste navegador.' : 'Modo demonstração: a loja foi conferida e guardada só neste navegador.'}{' '}
+          Ela vai ao ar de verdade quando o banco estiver ligado.
         </p>
       )}
     </div>

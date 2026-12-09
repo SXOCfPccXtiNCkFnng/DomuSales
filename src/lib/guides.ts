@@ -107,6 +107,120 @@ export const GUIDES: Guide[] = [
       'Vendas e comissões aparecem no painel sozinhas, atualizadas a cada 6 horas.',
     ],
   },
+  {
+    channel: 'AMAZON',
+    slug: 'amazon',
+    title: 'Como conectar a Amazon',
+    intro: 'Com a sua tag de afiliado salva, todo link da Amazon nas suas lojas sai com a sua comissão, mesmo que você cole o link comum do produto. Você faz isso uma vez só.',
+    time: 'Uns 15 minutos. A inscrição costuma ser aprovada na hora.',
+    updated: '9 de dezembro de 2026',
+    steps: [
+      {
+        title: 'Crie a sua loja primeiro',
+        body: [
+          'A Amazon pede o endereço do site onde você vai divulgar. Se ainda não tem, crie a sua loja na Domu Sales antes: o endereço dela serve (sales.domutech.digital/sua-loja).',
+        ],
+      },
+      {
+        title: 'Inscreva-se no Programa de Associados',
+        body: [
+          'Abra o site de Associados e clique em Inscreva-se, usando a mesma conta que você usa para comprar na Amazon.',
+          'Na inscrição:',
+          [
+            'Informações da conta: seu nome, endereço e telefone.',
+            'Sites e aplicativos: cole o endereço da sua loja na Domu Sales. Se quiser, coloque também o seu Instagram ou TikTok.',
+            'Perfil: escolha um ID de loja (vira a sua tag, terminada em -20), conte em poucas palavras do que é a sua loja e marque os assuntos dela.',
+          ],
+        ],
+        link: { href: 'https://associados.amazon.com.br/', label: 'Abrir o site de Associados da Amazon' },
+      },
+      {
+        title: 'Copie a sua tag',
+        body: [
+          'No fim da inscrição aparece "Parabéns" com o seu ID de Associado, por exemplo sualoja-20. Ele também fica no canto de cima da Central de Associados.',
+          'Essa tag é o que diz à Amazon que a venda veio de você.',
+        ],
+      },
+      {
+        title: 'Cole na Domu Sales',
+        body: [
+          'No painel da Domu Sales, abra Programas, ligue a Amazon, cole a tag e salve.',
+          'A partir daí, a Domu coloca a sua tag em todo link da Amazon que entrar nas suas lojas.',
+        ],
+      },
+      {
+        title: 'Escolha os produtos',
+        body: [
+          'Abra o produto na Amazon e copie o endereço da barra do navegador. Não precisa de mais nada: a Domu põe a sua tag.',
+          'Se preferir, use a barra SiteStripe, que aparece no topo das páginas da Amazon quando você está logado na conta de Associado: clique em Obter link → Texto e copie.',
+          'Na Domu Sales, cole em Produtos. Para colocar muitos de uma vez, use a aba Vários links na loja: cole um link por linha e a Domu busca nome, preço e foto de cada um.',
+        ],
+        tip: 'Links curtos (amzn.to ou link.amazon) gerados pela SiteStripe já vêm com a sua tag e ficam como estão.',
+      },
+      {
+        title: 'Cadastre como você quer receber',
+        body: ['Na Central de Associados, abra a sua conta → Informações fiscais e de pagamento e preencha.', 'Sem isso a Amazon não paga as comissões.'],
+      },
+      {
+        title: 'Faça a primeira venda em até 180 dias',
+        body: [
+          'A Amazon só aprova a conta de vez depois da primeira venda feita pelo seu link. Se não sair nenhuma venda em 180 dias, ela fecha a conta e você precisa se inscrever de novo.',
+          'Divulgue a sua loja: o botão Divulgar, em Minhas lojas, tem textos prontos para a bio, o status e as legendas.',
+        ],
+      },
+    ],
+    after: [
+      'Todo produto da Amazon nas suas lojas abre com a sua tag de afiliado.',
+      'O rodapé da sua loja mostra o aviso que a Amazon exige: "Como Associado da Amazon, ganho com compras qualificadas."',
+      'Os cliques aparecem no painel da Domu Sales. As vendas e comissões, por enquanto, você vê no relatório da Central de Associados: a Amazon só libera a busca automática de produtos e dados para quem já tem vendas.',
+    ],
+  },
+  {
+    channel: 'MERCADO_LIVRE',
+    slug: 'mercado-livre',
+    title: 'Como usar o Mercado Livre',
+    intro: 'No Mercado Livre, a comissão vem do link que você gera na sua conta de afiliado. Você cria o link de cada produto lá e cola na Domu Sales, e a venda fica com você.',
+    time: 'Uns 10 minutos para entrar no programa. Depois, alguns segundos por produto.',
+    updated: '9 de dezembro de 2026',
+    steps: [
+      {
+        title: 'Entre no Programa de Afiliados do Mercado Livre',
+        body: [
+          'Entre na sua conta do Mercado Livre e procure por "Afiliados Mercado Livre". Faça a inscrição com a mesma conta que você usa para comprar.',
+          'Quando for aprovado, aparece no topo das páginas de produto uma barra de afiliado, com quanto você ganha naquele produto (por exemplo, GANHOS 5%).',
+        ],
+        tip: 'A comissão muda de categoria para categoria. Olhe o GANHOS na barra antes de escolher o produto.',
+      },
+      {
+        title: 'Gere o link do produto',
+        body: [
+          'Abra o produto no Mercado Livre, logado na sua conta.',
+          'Na barra de afiliado, clique em Gerar link (ou Compartilhar) e copie o link. Ele começa com meli.la.',
+          'Use sempre esse link. O endereço comum do produto, copiado da barra do navegador, não leva a sua comissão.',
+        ],
+      },
+      {
+        title: 'Cole na Domu Sales',
+        body: [
+          'No painel da Domu Sales, cole o link em Produtos. Para muitos de uma vez, use a aba Vários links na loja: um link por linha.',
+          'Se o nome ou o preço não vierem sozinhos, é só digitar (na aba Vários links, pelo botão Completar).',
+        ],
+      },
+      {
+        title: 'Ligue o Mercado Livre em Programas',
+        body: ['Em Programas, ligue o Mercado Livre. Não precisa colar nada: a comissão já está no link que você gerou.'],
+      },
+      {
+        title: 'Cadastre como você quer receber',
+        body: ['No painel de afiliados do Mercado Livre, preencha os dados para receber. As comissões caem na sua conta do Mercado Pago.'],
+      },
+    ],
+    after: [
+      'Cada produto do Mercado Livre na sua loja abre com o seu link, e a venda conta para você.',
+      'Os cliques aparecem no painel da Domu Sales.',
+      'As vendas e comissões você vê nas Métricas do painel de afiliados do Mercado Livre: o Mercado Livre ainda não deixa outros sistemas lerem esses dados. Se quiser tudo num lugar só, lance a venda em Vendas.',
+    ],
+  },
 ];
 
 export const guideBySlug = (slug: string) => GUIDES.find((g) => g.slug === slug);
