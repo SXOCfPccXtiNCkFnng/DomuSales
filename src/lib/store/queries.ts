@@ -35,6 +35,7 @@ type ProductRow = {
   category: string | null;
   commission_pct: number | null;
   external_id?: string | null;
+  description?: string | null;
 };
 
 const toProduct = (p: ProductRow): Product => ({
@@ -50,6 +51,7 @@ const toProduct = (p: ProductRow): Product => ({
   clicks7d: 0,
   sales7d: 0,
   url: p.affiliate_url || '#',
+  description: p.description || undefined,
 });
 
 /**
@@ -62,11 +64,11 @@ export const getPublicStore = cache(async (slug: string): Promise<{ store: Store
     const store = storeBySlug(slug);
     return store ? { store, products: productsOf(store) } : null;
   }
-  const { data } = await db
-    .from('stores')
-    .select('id, account_id, slug, name, tagline, color, whatsapp, published, headline, about, highlights, hero_image_url, hero_style, font, store_products(position, products(id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct))')
-    .eq('slug', slug)
-    .maybeSingle<Row>();
+  const fields = (extra: string) =>
+    `id, account_id, slug, name, tagline, color, whatsapp, published, headline, about, highlights, hero_image_url, hero_style, font, store_products(position, products(id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct${extra}))`;
+  let { data, error } = await db.from('stores').select(fields(', description')).eq('slug', slug).maybeSingle<Row>();
+  // Sem a migração 0012 (coluna description), lê do jeito antigo em vez de derrubar a loja.
+  if (error?.code === '42703') ({ data, error } = await db.from('stores').select(fields('')).eq('slug', slug).maybeSingle<Row>());
   if (!data) {
     // As lojas de exemplo (link "ver loja de exemplo" da página inicial) continuam abrindo com o banco ligado.
     const demo = storeBySlug(slug);
@@ -133,7 +135,9 @@ export async function getOwnStoreForEdit(accountId: string, slug: string): Promi
   if (!db) return null;
   const { data } = await db
     .from('stores')
-    .select('slug, name, tagline, color, whatsapp, published, headline, about, highlights, hero_image_url, hero_style, font, store_products(position, products(id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct, external_id))')
+    .select(
+      'slug, name, tagline, color, whatsapp, published, headline, about, highlights, hero_image_url, hero_style, font, store_products(position, products(id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct, external_id))',
+    )
     .eq('slug', slug)
     .eq('account_id', accountId)
     .maybeSingle<Omit<Row, 'id'>>();

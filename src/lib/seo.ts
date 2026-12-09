@@ -55,6 +55,7 @@ export function storeDescription(store: Store, products: Product[]) {
 }
 
 export function productDescription(store: Store, p: Product) {
+  if (p.description) return clip(p.description);
   const price = p.oldPrice ? `por ${brl(p.price)} (de ${brl(p.oldPrice)})` : `por ${brl(p.price)}`;
   const how = isOwn(p) ? 'Pronta entrega: peça pelo WhatsApp.' : `Compra direto na ${CHANNEL_LABELS[p.channel]}.`;
   return clip(`${p.title} ${price}. ${how} Indicado pela ${store.name}.`);

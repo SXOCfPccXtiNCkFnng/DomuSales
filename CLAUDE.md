@@ -164,8 +164,8 @@ mercado: seellfy.com (construtor de loja de afiliado).
 - Limites do plano (`plans.ts`, travados no servidor por `planLimitError` em store/actions.ts):
   Essencial 1 loja e 100 produtos, Pro 3 lojas e sem limite de produtos; `MAX_PRODUCTS` é 100 por
   loja. Provisório até o Alan confirmar.
-- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql`, `0010_billing.sql` e `0011_store_fonts.sql`. O Alan rodou
-  de 0001 a 0011 (dez/2026). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
+- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql`, `0010_billing.sql`, `0011_store_fonts.sql` e `0012_product_description.sql`. O Alan rodou
+  de 0001 a 0011 (dez/2026); **0012 ainda falta rodar** (descrição dos produtos; sem ela a loja lê do jeito antigo). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
 - Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
   com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
   Abas: Cupons (desconto na assinatura), Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
@@ -207,9 +207,9 @@ externa ficam para depois, na lista abaixo. Não começar nada daqui sem o Alan 
 **Google (o automático já está feito; isto é o que falta)**
 - Feito (9/dez/2026): domínio `domutech.digital` verificado no Search Console (TXT no DNS) e
   `sitemap.xml` enviado e processado. Novas lojas e produtos entram sozinhos pelo sitemap.
-- Descrição de cada produto escrita pela IA (texto único por página de produto ajuda no Google).
+- Feito: descrição de cada produto pela IA (`lib/ai/describe.ts`, roda depois de salvar a loja com `after()`, só com `GEMINI_API_KEY`; reescreve se o nome mudar; aparece na página do produto e na descrição do Google).
 - Endereço antigo da loja levar para o novo quando a pessoa muda o endereço (tabela de redirecionamento).
-- Google Merchant Center (produtos grátis na aba Shopping): feed de produtos a partir do banco.
+- Google Merchant Center: **não dá** para produtos de afiliado (a política proíbe link de afiliado e exige compra na própria página). Só faria sentido para produto próprio depois do pagamento online.
 - Domínio próprio da loja (coluna `stores.custom_domain` já existe).
 
 **Estrutura que ainda falta (modo real)**

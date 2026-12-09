@@ -24,6 +24,8 @@ export type Product = {
   clicks7d: number;
   sales7d: number;
   url: string;
+  /** Descrição escrita pela IA (lib/ai/describe.ts), para a página do produto e o Google. */
+  description?: string;
   /** Id do produto no programa (Shopee: "loja:item"), para preço e vendas automáticos. */
   externalId?: string;
 };

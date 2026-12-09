@@ -48,6 +48,7 @@ export default async function InternoSaude() {
     ['0008 (escolha do plano)', db.from('accounts').select('plan_chosen_at').limit(1)],
     ['0009 (senha nova e vendas da Shopee)', db.from('password_resets').select('token_hash', { head: true, count: 'exact' })],
     ['0010 (assinatura pelo Asaas)', db.from('subscriptions').select('account_id', { head: true, count: 'exact' })],
+    ['0012 (descrição dos produtos pela IA)', db.from('products').select('description').limit(1)],
   ];
   const results = await Promise.all(probes.map(([, p]) => p));
   const migrations: Check[] = probes.map(([label], i) => ({

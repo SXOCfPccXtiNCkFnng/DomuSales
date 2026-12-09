@@ -1,6 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { describeMissing } from '@/lib/ai/describe';
 import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount, type Account } from '@/lib/auth/session';
 import { planById, storesLabel } from '@/lib/plans';
@@ -11,7 +13,9 @@ import { LIBRARY_BACKGROUNDS } from './themes';
 import { withAmazonTag } from '@/lib/links/amazon-tag';
 
 /** Depois de criar ou editar: a lista de lojas e o painel atualizam sem precisar dar F5. */
-function refreshStorePaths(slug: string, previousSlug?: string) {
+function refreshStorePaths(slug: string, previousSlug?: string, accountId?: string) {
+  // Descrições dos produtos pela IA, depois da resposta (não atrasa o salvar).
+  if (accountId) after(() => describeMissing(accountId).catch(() => 0));
   revalidatePath('/painel', 'layout');
   revalidatePath('/painel/lojas');
   revalidatePath('/painel/produtos');
@@ -202,7 +206,7 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
     }
   }
 
-  refreshStorePaths(draft.slug);
+  refreshStorePaths(draft.slug, undefined, account.id);
   return { ok: true, slug: draft.slug, demo: false, published: draft.publish };
 }
 
@@ -288,6 +292,6 @@ export async function updateStoreAction(originalSlug: string, input: StoreDraft)
   const removed = [...current].filter((id) => !ids.includes(id));
   if (removed.length) await db.from('products').delete().in('id', removed).eq('account_id', account.id);
 
-  refreshStorePaths(draft.slug, originalSlug);
+  refreshStorePaths(draft.slug, originalSlug, account.id);
   return { ok: true, slug: draft.slug, demo: false, published: draft.publish };
 }

@@ -96,6 +96,8 @@ export default function ProductPage({ store, product: p, products }: { store: St
               </a>
             )}
 
+            {p.description && <p className="mt-8 text-[15px] leading-relaxed text-slate-700">{p.description}</p>}
+
             <ul className="mt-8 grid gap-3 border-t border-slate-200 pt-6 text-[15px] leading-relaxed text-slate-600">
               {own ? (
                 <>
