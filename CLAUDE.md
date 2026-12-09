@@ -157,14 +157,15 @@ mercado: seellfy.com (construtor de loja de afiliado).
 - Pedido dos produtos próprios: carrinho no navegador (`components/store/cart.ts`, localStorage
   `ds_pedido_<loja>`) e `OrderCart.tsx` (botão "Adicionar ao pedido" e barra que manda a lista com o
   total pelo WhatsApp da loja).
+- Vitrine da loja (dez/2026, referência: lojas grandes como Insider, Sallve e Allbirds): largura toda (`WRAP` em StoreView), faixa de avisos na cor da loja, topo fixo com o nome da loja grande (volta ao início), categorias e busca; sem foto enviada (vazio ou foto da biblioteca `/fundos/`) o topo vira vitrine com 3 produtos e preço (`ShowcaseHero`); "Compre por categoria", "Mais clicados da semana" (cliques de 7 dias via `product_stats` em getPublicStore), "Em oferta", ordem `?ordem=` (menor preço, maior desconto, mais clicados). Cartão de produto de parceira leva direto para a oferta (`/r/`); produto próprio abre a página do produto. Página do produto com quadro de compra fixo e barra fixa no celular (`StickyOffer`).
+- Dicas da IA (`lib/ai/tips.ts`): regras sobre os números reais da conta (Shopee sem conectar, tag da Amazon, sem cliques, produto sem foto, mais clicado, melhor dia, poucos produtos); com `GEMINI_API_KEY` a IA reescreve o texto (cache por conta e dia) e responde perguntas (`tips-actions.ts`, 20 por dia).
 - Loja fora do ar mostra `StorePaused` (noindex). "Divulgar" em Minhas lojas abre o `ShareKit`
-  (textos prontos para bio, status e legenda). QR code ainda não: instalar `qrcode` foi barrado pela
-  permissão, falta o Alan liberar.
+  (textos prontos para bio, status e legenda). e o QR code da loja (pacote `qrcode`, feito no navegador, botão Baixar).
 - Limites do plano (`plans.ts`, travados no servidor por `planLimitError` em store/actions.ts):
   Essencial 1 loja e 100 produtos, Pro 3 lojas e sem limite de produtos; `MAX_PRODUCTS` é 100 por
   loja. Provisório até o Alan confirmar.
 - Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql`, `0010_billing.sql` e `0011_store_fonts.sql`. O Alan rodou
-  de 0001 a 0010 (dez/2026); **0011 ainda falta rodar** (fontes novas da loja). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
+  de 0001 a 0011 (dez/2026). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
 - Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
   com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
   Abas: Cupons (desconto na assinatura), Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de
@@ -214,7 +215,6 @@ externa ficam para depois, na lista abaixo. Não começar nada daqui sem o Alan 
 **Estrutura que ainda falta (modo real)**
 - Alan confirmar os limites dos planos; CNPJ nos termos; advogado revisar os textos.
 - Verificação em duas etapas para o `/interno`.
-- QR code no kit de divulgação (precisa liberar a instalação do pacote `qrcode`).
 
 ## Como trabalhar aqui
 

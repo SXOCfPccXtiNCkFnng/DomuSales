@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, Send, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Loader2, Send, Sparkles } from 'lucide-react';
 import { TipIcon } from '@/components/painel/Dashboard';
 import { PageHeader, PanelTitle } from '@/components/painel/ui';
 import { DEMO_TIPS } from '@/lib/demo';
+import type { RankedTip } from '@/lib/ai/tips';
+import { askTipsAction } from '@/lib/ai/tips-actions';
 import { change, formatMetric, hydrate, periodDays, shortDate, sumDays, WEEKDAY_LABELS, type SerialDay } from '@/lib/metrics';
 
 const WEEKDAY_NAMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -19,7 +21,18 @@ const EXTRA = [
 
 const QUESTIONS = ['Qual produto devo tirar da loja?', 'Que dia eu mais vendo?', 'Qual programa me paga mais?', 'O que postar esta semana?'];
 
-export default function TipsView({ history: serial, demo }: { history: SerialDay[]; demo: boolean }) {
+export default function TipsView({ history: serial, demo, tips: realTips, aiOn }: { history: SerialDay[]; demo: boolean; tips: RankedTip[] | null; aiOn: boolean }) {
+  const list: RankedTip[] = demo || !realTips ? DEMO_TIPS.map((t, i) => ({ ...t, priority: EXTRA[i].priority as RankedTip['priority'] })) : realTips;
+  const [answer, setAnswer] = useState<{ ok: boolean; text: string } | null>(null);
+  const [asking, startAsk] = useTransition();
+  const ask = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (demo || !aiOn) return;
+    startAsk(async () => {
+      const r = await askTipsAction(question);
+      setAnswer(r.ok ? { ok: true, text: r.answer } : { ok: false, text: r.message });
+    });
+  };
   const history = useMemo(() => hydrate(serial), [serial]);
   const [done, setDone] = useState<Set<number>>(new Set());
   const [question, setQuestion] = useState('');
@@ -30,15 +43,25 @@ export default function TipsView({ history: serial, demo }: { history: SerialDay
   const today = history[history.length - 1].date;
   // Melhor dia da semana nas últimas 4 semanas (pelos ganhos).
   const month = periodDays(30, history).current.slice(-28);
-  const byWeekday = WEEKDAY_LABELS.map((_, wd) => sumDays(month.filter((d) => d.date.getDay() === wd), 'ALL').earnings);
+  const byWeekday = WEEKDAY_LABELS.map(
+    (_, wd) =>
+      sumDays(
+        month.filter((d) => d.date.getDay() === wd),
+        'ALL',
+      ).earnings,
+  );
   const best = byWeekday.indexOf(Math.max(...byWeekday));
   const summary = demo
     ? `Seus ganhos ${(growth ?? 0) >= 0 ? 'subiram' : 'caíram'} ${Math.abs(growth ?? 0).toFixed(0)}% na semana. O sábado continua sendo o seu melhor dia, e a luminária precisa de atenção.`
     : now.clicks + now.sales === 0
       ? 'Ainda não há cliques nem vendas nesta semana. Divulgue o link da loja e os números aparecem aqui.'
       : [
-          growth === null ? `Você ganhou ${formatMetric(now.earnings, 'earnings')} nesta semana.` : `Seus ganhos ${growth >= 0 ? 'subiram' : 'caíram'} ${Math.abs(growth).toFixed(0)}% na semana.`,
-          byWeekday[best] > 0 ? `${WEEKDAY_NAMES[best][0].toUpperCase()}${WEEKDAY_NAMES[best].slice(1)} é o seu melhor dia.` : `Foram ${now.clicks.toLocaleString('pt-BR')} cliques nos seus produtos.`,
+          growth === null
+            ? `Você ganhou ${formatMetric(now.earnings, 'earnings')} nesta semana.`
+            : `Seus ganhos ${growth >= 0 ? 'subiram' : 'caíram'} ${Math.abs(growth).toFixed(0)}% na semana.`,
+          byWeekday[best] > 0
+            ? `${WEEKDAY_NAMES[best][0].toUpperCase()}${WEEKDAY_NAMES[best].slice(1)} é o seu melhor dia.`
+            : `Foram ${now.clicks.toLocaleString('pt-BR')} cliques nos seus produtos.`,
         ].join(' ');
 
   const toggle = (i: number) =>
@@ -51,7 +74,7 @@ export default function TipsView({ history: serial, demo }: { history: SerialDay
 
   return (
     <>
-      <PageHeader title="Dicas da IA" subtitle="Toda segunda-feira a IA lê seus cliques e vendas e diz o que fazer em seguida." />
+      <PageHeader title="Dicas da IA" subtitle="A IA lê seus cliques e vendas e diz o que fazer em seguida." />
 
       {/* Resumo da semana */}
       <section className="relative overflow-hidden rounded-lg bg-domu-navy p-6 text-white sm:p-8">
@@ -74,24 +97,24 @@ export default function TipsView({ history: serial, demo }: { history: SerialDay
             </div>
             <div>
               <dt className="text-xs text-white/60">{demo ? 'Dicas feitas' : 'Cliques'}</dt>
-              <dd className="mt-1 font-display text-xl font-bold tabular-nums">{demo ? `${done.size} de ${DEMO_TIPS.length}` : now.clicks.toLocaleString('pt-BR')}</dd>
+              <dd className="mt-1 font-display text-xl font-bold tabular-nums">{demo ? `${done.size} de ${list.length}` : now.clicks.toLocaleString('pt-BR')}</dd>
             </div>
           </dl>
         </div>
       </section>
 
-      {!demo && (
+      {!demo && list.length === 0 && (
         <section className="panel mt-4 p-6">
-          <p className="font-display text-lg font-bold text-domu-navy">As dicas da IA chegam em breve</p>
+          <p className="font-display text-lg font-bold text-domu-navy">Tudo em ordem por aqui</p>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500">
-            Toda segunda, a IA vai ler seus cliques e vendas e dizer o que fazer: qual produto trocar, que dia postar e o que está em alta. O resumo acima já usa os seus números de verdade.
+            Nenhuma dica nova nesta semana. Assim que os seus cliques e vendas mostrarem algo, ela aparece aqui.
           </p>
         </section>
       )}
 
       {/* Dicas */}
-      <div className={`mt-4 gap-3 ${demo ? 'grid' : 'hidden'}`}>
-        {DEMO_TIPS.map((t, i) => {
+      <div className="mt-4 grid gap-3">
+        {list.map((t, i) => {
           const ok = done.has(i);
           return (
             <article key={t.title} className={`panel flex flex-col gap-4 p-5 transition sm:flex-row sm:items-start ${ok ? 'opacity-60' : ''}`}>
@@ -100,12 +123,12 @@ export default function TipsView({ history: serial, demo }: { history: SerialDay
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                      EXTRA[i].priority === 'Alta' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+                      t.priority === 'Alta' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    Prioridade {EXTRA[i].priority.toLowerCase()}
+                    Prioridade {t.priority.toLowerCase()}
                   </span>
-                  <span className="text-xs text-emerald-700">{EXTRA[i].impact}</span>
+                  {demo && EXTRA[i] && <span className="text-xs text-emerald-700">{EXTRA[i].impact}</span>}
                 </div>
                 <h2 className={`mt-2 font-display text-lg font-bold leading-snug text-domu-navy ${ok ? 'line-through decoration-slate-400' : ''}`}>{t.title}</h2>
                 <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-600">{t.body}</p>
@@ -143,7 +166,7 @@ export default function TipsView({ history: serial, demo }: { history: SerialDay
             </button>
           ))}
         </div>
-        <form onSubmit={(e) => e.preventDefault()} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={ask} className="mt-3 flex flex-col gap-2 sm:flex-row">
           <label className="flex-1">
             <span className="sr-only">Sua pergunta</span>
             <input
@@ -153,11 +176,23 @@ export default function TipsView({ history: serial, demo }: { history: SerialDay
               className="h-11 w-full rounded-md bg-slate-50 px-3 text-sm outline-none ring-1 ring-slate-200 focus:bg-white focus:ring-2 focus:ring-domu-blue"
             />
           </label>
-          <button type="submit" disabled className="btn-primary disabled:cursor-not-allowed disabled:opacity-60" title="Disponível quando a IA for ligada">
-            <Send className="h-4 w-4" aria-hidden /> Perguntar
+          <button type="submit" disabled={demo || !aiOn || asking || question.trim().length < 3} className="btn-primary disabled:cursor-not-allowed disabled:opacity-60">
+            {asking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />} Perguntar
           </button>
         </form>
-        <p className="mt-2 text-xs text-slate-400">As respostas chegam quando a IA for ligada. Por enquanto, as dicas acima são de exemplo.</p>
+        {answer && (
+          <p
+            role="status"
+            className={`mt-3 whitespace-pre-line rounded-md p-4 text-sm leading-relaxed ${answer.ok ? 'bg-domu-blue-soft text-domu-navy' : 'bg-amber-50 text-amber-800'}`}
+          >
+            {answer.text}
+          </p>
+        )}
+        {(demo || !aiOn) && (
+          <p className="mt-2 text-xs text-slate-400">
+            {demo ? 'Na demonstração as respostas não funcionam.' : 'As respostas chegam quando a IA for ligada. As dicas acima já usam os seus números.'}
+          </p>
+        )}
       </section>
     </>
   );

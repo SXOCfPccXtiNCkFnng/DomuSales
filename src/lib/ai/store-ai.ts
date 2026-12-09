@@ -7,7 +7,7 @@ import { ABOUT_MAX, HEADLINE_MAX, HIGHLIGHT_TEXT_MAX, HIGHLIGHT_TITLE_MAX, TAGLI
  */
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
-const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash';
+export const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash';
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image';
 const key = () => process.env.GEMINI_API_KEY || '';
 export const aiEnabled = () => Boolean(key());
@@ -56,7 +56,7 @@ function briefText(b: StoreBrief) {
     .join('\n');
 }
 
-async function gemini(model: string, body: unknown, timeoutMs = 60_000) {
+export async function gemini(model: string, body: unknown, timeoutMs = 60_000) {
   const res = await fetch(`${API}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key() },

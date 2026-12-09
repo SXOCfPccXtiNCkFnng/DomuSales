@@ -5,10 +5,10 @@ import { CHANNEL_LABELS } from '@/lib/channels';
 import { brl, isOwn, type Product, type Store } from '@/lib/demo';
 import { clickHref } from '@/lib/track';
 import VisitBeacon from './VisitBeacon';
-import { AddToOrder, OrderBar } from './OrderCart';
+import { AddToOrder, OrderBar, StickyOffer } from './OrderCart';
 import { storePath } from '@/lib/seo';
 import { fontSet } from './fonts';
-import { discount, orderLink, ProductCard, StoreFooter, StoreHeader, WRAP } from './StoreView';
+import { discount, orderLink, ProductRow, StoreFooter, StoreHeader, WRAP } from './StoreView';
 import { buildFilters } from '@/lib/store/filters';
 
 /**
@@ -48,18 +48,19 @@ export default function ProductPage({ store, product: p, products }: { store: St
           </ol>
         </nav>
 
-        <article className="mt-6 grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
-          <div className="relative">
-            <ProductThumb product={p} className="aspect-square rounded-xl" sizes="(max-width: 1024px) 100vw, 560px" priority />
+        <article className="mt-6 grid items-start gap-6 lg:grid-cols-[1.25fr_1fr] lg:gap-12">
+          <div className="relative overflow-hidden rounded-xl bg-white">
+            <ProductThumb product={p} className="aspect-square rounded-xl" sizes="(max-width: 1024px) 100vw, 760px" priority />
             {off > 0 && <span className="absolute left-4 top-4 rounded-md bg-domu-navy px-3 py-1.5 text-sm font-bold text-white">-{off}%</span>}
           </div>
 
-          <div className="flex flex-col lg:py-4">
+          <div className="flex flex-col rounded-xl bg-white p-6 shadow-[0_1px_2px_rgb(15_23_42/0.06)] sm:p-8 lg:sticky lg:top-24">
             <div>{own ? <span className="text-sm font-semibold text-emerald-700">Pronta entrega</span> : <ChannelBadge channel={p.channel} />}</div>
-            <h1 className="store-head mt-4 text-balance text-3xl leading-tight text-domu-navy sm:text-[2.6rem]">{p.title}</h1>
+            <h1 className="store-head mt-4 text-balance text-[1.9rem] leading-tight text-domu-navy sm:text-[2.3rem]">{p.title}</h1>
             <div className="mt-6 flex flex-wrap items-baseline gap-3">
               <p className="font-display text-4xl font-extrabold text-domu-navy">{brl(p.price)}</p>
               {p.oldPrice && <p className="text-lg text-slate-400 line-through">{brl(p.oldPrice)}</p>}
+              {off > 0 && <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">{off}% off</span>}
             </div>
             {!own && <p className="mt-1 text-[13px] text-slate-500">Preço conferido pela loja. Pode mudar na {CHANNEL_LABELS[p.channel]}.</p>}
 
@@ -88,7 +89,7 @@ export default function ProductPage({ store, product: p, products }: { store: St
               <a
                 href={clickHref(p.id, store.slug, 'produto')}
                 rel="nofollow sponsored"
-                className="mt-8 flex min-h-[56px] items-center justify-center gap-2 rounded-lg px-6 text-base font-semibold text-white transition hover:brightness-110 active:scale-[.98] sm:w-fit"
+                className="mt-8 flex min-h-[56px] items-center justify-center gap-2 rounded-lg px-6 text-base font-semibold text-white transition hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.98]"
                 style={{ background: c }}
               >
                 Ver oferta na {CHANNEL_LABELS[p.channel]} <ArrowUpRight className="h-5 w-5" aria-hidden />
@@ -111,19 +112,11 @@ export default function ProductPage({ store, product: p, products }: { store: St
           </div>
         </article>
 
-        {more.length > 0 && (
-          <section className="mt-20">
-            <h2 className="store-head text-2xl text-domu-navy sm:text-3xl">Veja também</h2>
-            <div className="mt-8 grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5">
-              {more.map((x) => (
-                <ProductCard key={x.id} p={x} store={store} />
-              ))}
-            </div>
-          </section>
-        )}
+        {more.length > 0 && <ProductRow id="parecidos" title="Você também pode gostar" items={more} store={store} preview={false} />}
       </main>
 
-      <StoreFooter store={store} products={products} />
+      <StoreFooter store={store} products={products} hideCredit />
+      {!own && <StickyOffer slug={store.slug} price={p.price} href={clickHref(p.id, store.slug, 'produto')} label={`Ver na ${CHANNEL_LABELS[p.channel]}`} color={c} />}
       {(store.whatsapp || store.demo) && products.some(isOwn) && <OrderBar slug={store.slug} storeName={store.name} whatsapp={store.whatsapp ?? ''} />}
     </div>
   );

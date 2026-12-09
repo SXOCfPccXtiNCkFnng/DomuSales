@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, MessageCircle, X } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Check, Copy, Download, MessageCircle, X } from 'lucide-react';
 
 /** Textos prontos para divulgar a loja (bio, status, legenda). */
 export function shareTexts(name: string, url: string, hasOwn: boolean) {
@@ -52,6 +53,13 @@ export default function ShareKit({ name, url, hasOwn, published, onClose }: { na
     if (d && !d.open) d.showModal();
   }, []);
   const texts = shareTexts(name, url, hasOwn);
+  // QR code da loja (para cartão, embalagem, balcão). Feito no navegador, sem serviço de fora.
+  const [qr, setQr] = useState('');
+  useEffect(() => {
+    QRCode.toDataURL(url, { width: 768, margin: 2, color: { dark: '#0B0C10', light: '#FFFFFF' } })
+      .then(setQr)
+      .catch(() => setQr(''));
+  }, [url]);
   const host = url.replace(/^https?:\/\//, '');
 
   return (
@@ -69,7 +77,12 @@ export default function ShareKit({ name, url, hasOwn, published, onClose }: { na
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">Copie e cole onde seus clientes estão.</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar"
+          className="flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        >
           <X className="h-4 w-4" aria-hidden />
         </button>
       </div>
@@ -86,6 +99,24 @@ export default function ShareKit({ name, url, hasOwn, published, onClose }: { na
             </span>
           </div>
         </div>
+
+        {qr && (
+          <div className="flex items-center gap-4 rounded-md bg-slate-50 p-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qr} alt={`QR code da loja ${name}`} width={96} height={96} className="h-24 w-24 shrink-0 rounded-md bg-white" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-domu-navy">QR code da loja</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-slate-500">Para cartão, embalagem, etiqueta e balcão. Quem aponta a câmera abre a loja.</p>
+              <a
+                href={qr}
+                download={`qr-${host.replace(/[^a-z0-9]+/gi, '-')}.png`}
+                className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-md bg-white px-3 text-xs font-semibold text-domu-navy shadow-sm ring-1 ring-slate-200 transition hover:text-domu-blue active:scale-[.97]"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden /> Baixar QR code
+              </a>
+            </div>
+          </div>
+        )}
 
         {texts.map((t) => (
           <div key={t.id}>

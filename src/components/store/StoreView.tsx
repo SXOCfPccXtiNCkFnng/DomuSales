@@ -257,11 +257,74 @@ function HeroText({
   );
 }
 
+/** Ordens da lista de produtos (?ordem=). */
+const SORTS: { id: string; label: string; apply: (list: Product[]) => Product[] }[] = [
+  { id: '', label: 'Relevância', apply: (l) => l },
+  { id: 'menor-preco', label: 'Menor preço', apply: (l) => [...l].sort((a, b) => a.price - b.price) },
+  { id: 'maior-desconto', label: 'Maior desconto', apply: (l) => [...l].sort((a, b) => discount(b) - discount(a)) },
+  { id: 'mais-clicados', label: 'Mais clicados', apply: (l) => [...l].sort((a, b) => b.clicks7d - a.clicks7d) },
+];
+
+/** Produto com foto de verdade (não a imagem de "sem foto"). */
+const hasPhoto = (p: Product) => Boolean(p.image) && p.image !== '/produto-sem-foto.svg';
+
+/** Fileira de produtos: no celular desliza para o lado; em tela grande, 5 lado a lado. */
+export function ProductRow({ id, title, items, store, preview }: { id: string; title: string; items: Product[]; store: Store; preview: boolean }) {
+  return (
+    <section aria-labelledby={id} className="pt-14">
+      <h2 id={id} className="store-head text-2xl text-domu-navy sm:text-3xl">
+        {title}
+      </h2>
+      <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:gap-4 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0 lg:pb-0">
+        {items.map((p) => (
+          <div key={p.id} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-auto">
+            <ProductCard p={p} store={store} preview={preview} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Topo quando a pessoa não enviou foto: fundo claro na cor da loja e os produtos dela em destaque
+ * (um grande e dois menores, com o preço), em vez de uma foto genérica.
+ */
+function ShowcaseHero({ store, title, items, count, preview, center }: { store: Store; title: string; items: Product[]; count: number; preview: boolean; center: boolean }) {
+  const c = store.color;
+  return (
+    <header className="relative isolate overflow-hidden bg-white text-domu-navy">
+      <div aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(180deg, ${c}14, ${c}05)` }} />
+      <div className={`${WRAP} grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14 lg:py-14`}>
+        <div className={`max-w-xl ${center ? 'lg:mx-auto lg:text-center' : ''}`}>
+          <HeroText store={store} title={title} count={count} preview={preview} light center={center} />
+        </div>
+        <div className="grid grid-cols-3 gap-3 lg:h-[460px] lg:grid-cols-2 lg:grid-rows-2 lg:gap-4">
+          {items.map((p, i) => (
+            <a
+              key={p.id}
+              href={preview ? undefined : isOwn(p) ? productPath(store, p) : clickHref(p.id, store.slug, 'destaque')}
+              rel={isOwn(p) ? undefined : 'nofollow sponsored'}
+              className={`group relative block aspect-square overflow-hidden rounded-xl bg-white shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-lift lg:aspect-auto ${i === 0 ? 'lg:row-span-2' : ''}`}
+            >
+              <ProductThumb product={p} className="h-full w-full rounded-none" sizes={i === 0 ? '(max-width: 1024px) 33vw, 28vw' : '(max-width: 1024px) 33vw, 14vw'} priority />
+              <span className="absolute bottom-2 left-2 rounded-md bg-white/95 px-2 py-1 text-xs font-bold text-domu-navy shadow-sm sm:bottom-3 sm:left-3 sm:px-2.5 sm:py-1.5 sm:text-sm">
+                {brl(p.price)}
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export default function StoreView({
   store,
   products,
   q = '',
   filtro = '',
+  ordem = '',
   preview = false,
 }: {
   store: Store;
@@ -269,6 +332,8 @@ export default function StoreView({
   q?: string;
   /** Filtro ativo (id de lib/store/filters.ts). */
   filtro?: string;
+  /** Ordem da lista (id de SORTS). */
+  ordem?: string;
   preview?: boolean;
 }) {
   const featured = products.length ? products.reduce((a, b) => (discount(b) > discount(a) ? b : a), products[0]) : undefined;
@@ -278,11 +343,28 @@ export default function StoreView({
   // No topo só entram categorias; faixa de preço fica na lista de produtos.
   const catFilters = filters.filter((f) => f.kind !== 'preco');
   const term = slugify(q.trim());
-  const shown = products.filter((p) => (!active || active.test(p)) && (!term || slugify(p.title).includes(term)));
+  const hasClicks = products.some((p) => p.clicks7d > 0);
+  const sorts = SORTS.filter((s) => s.id !== 'mais-clicados' || hasClicks);
+  const sort = sorts.find((s) => s.id === ordem) ?? sorts[0];
+  const shown = sort.apply(products.filter((p) => (!active || active.test(p)) && (!term || slugify(p.title).includes(term))));
   const browsing = !q && !active;
+  // Link de ordem mantendo a busca e o filtro.
+  const sortHref = (id: string) => {
+    const sp = new URLSearchParams();
+    if (q) sp.set('q', q);
+    if (active) sp.set('filtro', active.id);
+    if (id) sp.set('ordem', id);
+    return `?${sp.toString()}#produtos`;
+  };
+  // Mais clicados da semana (cliques de verdade, guardados pelo /r/).
+  const popular = [...products]
+    .filter((p) => p.clicks7d > 0)
+    .sort((a, b) => b.clicks7d - a.clicks7d)
+    .slice(0, 5);
+  const showPopular = browsing && products.length >= 8 && popular.length >= 4;
   // Fileira de ofertas: só quando a loja tem produtos suficientes para não repetir a grade.
   const deals = products
-    .filter((p) => p.id !== featured?.id && discount(p) >= 5)
+    .filter((p) => p.id !== featured?.id && discount(p) >= 5 && !(showPopular && popular.some((x) => x.id === p.id)))
     .sort((a, b) => discount(b) - discount(a))
     .slice(0, 5);
   const showDeals = browsing && products.length >= 8 && deals.length >= 4;
@@ -295,7 +377,11 @@ export default function StoreView({
         .filter((t): t is { filter: StoreFilter; product: Product } => Boolean(t.product))
     : [];
   const c = store.color;
-  const hero = store.heroImage;
+  // Sem foto enviada pela pessoa (vazio ou foto da biblioteca), o topo vira uma vitrine com os produtos da loja.
+  const withPhoto = products.filter(hasPhoto);
+  const showcase = (!store.heroImage || store.heroImage.startsWith('/fundos/')) && withPhoto.length >= 3;
+  const showcaseItems = [...withPhoto.filter((p) => p.id === featured?.id), ...withPhoto.filter((p) => p.id !== featured?.id)].slice(0, 3);
+  const hero = showcase ? undefined : store.heroImage;
   const heroRemote = Boolean(hero && !hero.startsWith('/'));
   const highlights = (store.highlights ?? []).filter((h) => h.title).slice(0, 3);
   const title = store.headline?.trim() || store.name;
@@ -338,79 +424,83 @@ export default function StoreView({
 
       <StoreHeader store={store} filters={catFilters} q={q} preview={preview} />
 
-      {/* TOPO: três estilos (look.ts). Mais baixo que antes, para os produtos aparecerem logo. */}
-      <header className={`relative isolate overflow-hidden ${light ? 'bg-white text-domu-navy' : 'bg-domu-navy text-white'}`}>
-        {!light &&
-          (hero ? (
-            <>
-              <Image src={hero} alt="" fill priority sizes="100vw" unoptimized={heroRemote} className="-z-20 object-cover" />
-              {style === 'centro' ? (
-                <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_80%_at_50%_50%,rgba(6,8,14,.72),rgba(6,8,14,.5))]" />
-              ) : (
-                // Escurece à esquerda (onde fica o texto)
-                <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(6,8,14,.88)_0%,rgba(6,8,14,.66)_42%,rgba(6,8,14,.18)_100%)]" />
-              )}
-              <div aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(0deg, ${c}55, transparent 45%)` }} />
-            </>
-          ) : (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 -z-10"
-              style={{
-                background:
-                  style === 'centro'
-                    ? `radial-gradient(60% 70% at 50% 0%, ${c}cc, transparent 70%), radial-gradient(40% 50% at 50% 110%, ${c}66, transparent 70%)`
-                    : `radial-gradient(55% 75% at 88% 0%, ${c}d9, transparent 70%), radial-gradient(45% 60% at 0% 100%, ${c}73, transparent 70%)`,
-              }}
-            />
-          ))}
+      {showcase ? (
+        <ShowcaseHero store={store} title={title} items={showcaseItems} count={products.length} preview={preview} center={style === 'centro'} />
+      ) : (
+        /* TOPO: três estilos (look.ts). Mais baixo que antes, para os produtos aparecerem logo. */
+        <header className={`relative isolate overflow-hidden ${light ? 'bg-white text-domu-navy' : 'bg-domu-navy text-white'}`}>
+          {!light &&
+            (hero ? (
+              <>
+                <Image src={hero} alt="" fill priority sizes="100vw" unoptimized={heroRemote} className="-z-20 object-cover" />
+                {style === 'centro' ? (
+                  <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_80%_at_50%_50%,rgba(6,8,14,.72),rgba(6,8,14,.5))]" />
+                ) : (
+                  // Escurece à esquerda (onde fica o texto)
+                  <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(6,8,14,.88)_0%,rgba(6,8,14,.66)_42%,rgba(6,8,14,.18)_100%)]" />
+                )}
+                <div aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(0deg, ${c}55, transparent 45%)` }} />
+              </>
+            ) : (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 -z-10"
+                style={{
+                  background:
+                    style === 'centro'
+                      ? `radial-gradient(60% 70% at 50% 0%, ${c}cc, transparent 70%), radial-gradient(40% 50% at 50% 110%, ${c}66, transparent 70%)`
+                      : `radial-gradient(55% 75% at 88% 0%, ${c}d9, transparent 70%), radial-gradient(45% 60% at 0% 100%, ${c}73, transparent 70%)`,
+                }}
+              />
+            ))}
 
-        <div className={`relative ${WRAP}`}>
-          {style === 'centro' ? (
-            <div className="mx-auto flex max-w-3xl flex-col items-center justify-center py-12 text-center sm:min-h-[420px] sm:py-16 lg:min-h-[460px]">
-              <HeroText store={store} title={title} count={products.length} preview={preview} center />
-            </div>
-          ) : style === 'dividido' ? (
-            <div className="grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:py-14">
-              <div className="max-w-xl">
-                <HeroText store={store} title={title} count={products.length} preview={preview} light />
+          <div className={`relative ${WRAP}`}>
+            {style === 'centro' ? (
+              <div className="mx-auto flex max-w-3xl flex-col items-center justify-center py-12 text-center sm:min-h-[420px] sm:py-16 lg:min-h-[460px]">
+                <HeroText store={store} title={title} count={products.length} preview={preview} center />
               </div>
-              {hero ? (
-                <div className="relative aspect-[4/3] overflow-hidden rounded-xl lg:aspect-[16/11]">
-                  <Image src={hero} alt="" fill priority sizes="(max-width: 1024px) 100vw, 55vw" unoptimized={heroRemote} className="object-cover" />
+            ) : style === 'dividido' ? (
+              <div className="grid items-center gap-10 py-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14 lg:py-14">
+                <div className="max-w-xl">
+                  <HeroText store={store} title={title} count={products.length} preview={preview} light />
                 </div>
-              ) : (
-                <div className="grid aspect-[4/3] grid-cols-2 gap-3 rounded-xl p-3 lg:aspect-[16/11]" style={{ background: `${c}14` }}>
-                  {(collage.length ? collage : products).slice(0, 2).map((p, i) => (
-                    <ProductThumb key={p.id} product={p} className={`h-full rounded-lg ${i === 1 ? 'mt-10' : 'mb-10'}`} sizes="320px" priority />
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="grid items-center gap-12 py-10 sm:min-h-[420px] sm:py-14 lg:min-h-[460px] lg:grid-cols-[1.15fr_1fr]">
-              <div className="max-w-xl">
-                <HeroText store={store} title={title} count={products.length} preview={preview} />
+                {hero ? (
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-xl lg:aspect-[16/11]">
+                    <Image src={hero} alt="" fill priority sizes="(max-width: 1024px) 100vw, 55vw" unoptimized={heroRemote} className="object-cover" />
+                  </div>
+                ) : (
+                  <div className="grid aspect-[4/3] grid-cols-2 gap-3 rounded-xl p-3 lg:aspect-[16/11]" style={{ background: `${c}14` }}>
+                    {(collage.length ? collage : products).slice(0, 2).map((p, i) => (
+                      <ProductThumb key={p.id} product={p} className={`h-full rounded-lg ${i === 1 ? 'mt-10' : 'mb-10'}`} sizes="320px" priority />
+                    ))}
+                  </div>
+                )}
               </div>
-              {/* Sem imagem de fundo: colagem de produtos */}
-              {!hero && (
-                <div className="relative hidden h-[380px] lg:block">
-                  {collage[0] && (
-                    <div className="absolute right-0 top-0 w-[54%]">
-                      <ProductThumb product={collage[0]} className="aspect-[4/5] rounded-xl shadow-[0_40px_80px_-30px_rgba(0,0,0,.7)]" sizes="320px" priority />
-                    </div>
-                  )}
-                  {collage[1] && (
-                    <div className="absolute bottom-0 left-[6%] w-[42%]">
-                      <ProductThumb product={collage[1]} className="aspect-square rounded-xl shadow-[0_40px_80px_-30px_rgba(0,0,0,.7)]" sizes="260px" priority />
-                    </div>
-                  )}
+            ) : (
+              <div className="grid items-center gap-12 py-10 sm:min-h-[420px] sm:py-14 lg:min-h-[460px] lg:grid-cols-[1.15fr_1fr]">
+                <div className="max-w-xl">
+                  <HeroText store={store} title={title} count={products.length} preview={preview} />
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-      </header>
+                {/* Sem imagem de fundo: colagem de produtos */}
+                {!hero && (
+                  <div className="relative hidden h-[380px] lg:block">
+                    {collage[0] && (
+                      <div className="absolute right-0 top-0 w-[54%]">
+                        <ProductThumb product={collage[0]} className="aspect-[4/5] rounded-xl shadow-[0_40px_80px_-30px_rgba(0,0,0,.7)]" sizes="320px" priority />
+                      </div>
+                    )}
+                    {collage[1] && (
+                      <div className="absolute bottom-0 left-[6%] w-[42%]">
+                        <ProductThumb product={collage[1]} className="aspect-square rounded-xl shadow-[0_40px_80px_-30px_rgba(0,0,0,.7)]" sizes="260px" priority />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </header>
+      )}
 
       <main className={`${WRAP} pb-20`}>
         {/* Compre por categoria: um quadro com foto por categoria */}
@@ -435,7 +525,7 @@ export default function StoreView({
         )}
 
         {/* Destaque da semana */}
-        {featured && browsing && products.length > 3 && (
+        {featured && browsing && !showcase && products.length > 3 && (
           <section className="pt-12">
             <a
               href={preview ? undefined : isOwn(featured) ? productPath(store, featured) : clickHref(featured.id, store.slug, 'destaque')}
@@ -467,21 +557,8 @@ export default function StoreView({
           </section>
         )}
 
-        {/* Em oferta: no celular desliza para o lado; em tela grande, uma fileira de 5 */}
-        {showDeals && (
-          <section aria-labelledby="ofertas" className="pt-14">
-            <h2 id="ofertas" className="store-head text-2xl text-domu-navy sm:text-3xl">
-              Em oferta
-            </h2>
-            <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:gap-4 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0 lg:pb-0">
-              {deals.map((p) => (
-                <div key={p.id} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-auto">
-                  <ProductCard p={p} store={store} preview={preview} />
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {showPopular && <ProductRow id="mais-clicados" title="Mais clicados da semana" items={popular} store={store} preview={preview} />}
+        {showDeals && <ProductRow id="ofertas" title="Em oferta" items={deals} store={store} preview={preview} />}
 
         {/* Todos os produtos */}
         <section id="produtos" className="scroll-mt-36 pt-14 md:scroll-mt-24">
@@ -512,8 +589,23 @@ export default function StoreView({
               </nav>
             )}
           </div>
+          {shown.length > 1 && (
+            <nav aria-label="Ordenar" className="-mx-4 mt-4 flex items-center gap-1 overflow-x-auto px-4 text-sm [scrollbar-width:none] sm:mx-0 sm:px-0">
+              <span className="mr-1 shrink-0 text-slate-500">Ordenar:</span>
+              {sorts.map((o) => (
+                <a
+                  key={o.id || 'relevancia'}
+                  href={nav(sortHref(o.id))}
+                  aria-current={o.id === sort.id ? 'true' : undefined}
+                  className={`flex min-h-[36px] shrink-0 items-center rounded-md px-3 font-medium transition ${o.id === sort.id ? 'bg-white text-domu-navy shadow-[0_1px_2px_rgb(15_23_42/0.08)]' : 'text-slate-500 hover:text-domu-navy'}`}
+                >
+                  {o.label}
+                </a>
+              ))}
+            </nav>
+          )}
           {shown.length > 0 ? (
-            <div className={`mt-8 ${GRID}`}>
+            <div className={`mt-6 ${GRID}`}>
               {shown.map((p) => (
                 <ProductCard key={p.id} p={p} store={store} preview={preview} />
               ))}
@@ -558,21 +650,21 @@ export default function StoreView({
         )}
       </main>
 
-      <StoreFooter store={store} products={products} preview={preview} />
+      <StoreFooter store={store} products={products} preview={preview} hideCredit={showcase} />
       {hasOwn && !preview && (store.whatsapp || store.demo) && <OrderBar slug={store.slug} storeName={store.name} whatsapp={store.whatsapp ?? ''} />}
     </div>
   );
 }
 
 /** Rodapé da loja (vitrine e páginas de produto). */
-export function StoreFooter({ store, products, preview = false }: { store: Store; products: Product[]; preview?: boolean }) {
+export function StoreFooter({ store, products, preview = false, hideCredit = false }: { store: Store; products: Product[]; preview?: boolean; hideCredit?: boolean }) {
   const c = store.color;
   const base = `/${store.slug}`;
   const nav = (href: string) => (preview ? undefined : href);
   const filters = buildFilters(products);
   const hasOwn = products.some(isOwn);
   const partners = [...new Set(products.filter((p) => !isOwn(p)).map((p) => CHANNEL_LABELS[p.channel]))];
-  const credit = backgroundCredit(store.heroImage);
+  const credit = hideCredit ? undefined : backgroundCredit(store.heroImage);
   return (
     <footer className="relative isolate overflow-hidden bg-domu-navy text-white">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-px" style={{ background: `linear-gradient(90deg, transparent, ${c}, transparent)` }} />

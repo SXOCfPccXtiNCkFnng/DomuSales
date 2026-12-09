@@ -87,7 +87,7 @@ export function ProductThumb({
   priority?: boolean;
 }) {
   // Sem foto: o nome do produto no lugar, em vez de um quadrado vazio.
-  if (!product.image)
+  if (!product.image || product.image === '/produto-sem-foto.svg')
     return (
       <div className={`relative flex items-center justify-center overflow-hidden rounded-xl p-4 text-center ${className}`} style={{ background: product.tint || '#EEF0F4' }}>
         <span className="store-head line-clamp-4 text-balance text-base leading-snug text-slate-500 sm:text-lg">{product.title}</span>

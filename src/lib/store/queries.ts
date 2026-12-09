@@ -9,6 +9,7 @@ export const NO_IMAGE = '/produto-sem-foto.svg';
 
 type Row = {
   id: string;
+  account_id?: string;
   slug: string;
   name: string;
   tagline: string | null;
@@ -63,7 +64,7 @@ export const getPublicStore = cache(async (slug: string): Promise<{ store: Store
   }
   const { data } = await db
     .from('stores')
-    .select('id, slug, name, tagline, color, whatsapp, published, headline, about, highlights, hero_image_url, hero_style, font, store_products(position, products(id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct))')
+    .select('id, account_id, slug, name, tagline, color, whatsapp, published, headline, about, highlights, hero_image_url, hero_style, font, store_products(position, products(id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct))')
     .eq('slug', slug)
     .maybeSingle<Row>();
   if (!data) {
@@ -76,6 +77,12 @@ export const getPublicStore = cache(async (slug: string): Promise<{ store: Store
     .map((sp) => sp.products)
     .filter((p): p is ProductRow => Boolean(p))
     .map(toProduct);
+  // Cliques dos últimos 7 dias (para "Mais clicados da semana" e a ordem por cliques). Sem isso a loja abre igual.
+  if (data.account_id && products.length) {
+    const { data: stats } = await db.rpc('product_stats', { p_account: data.account_id, p_days: 7 });
+    const clicks = new Map(((stats ?? []) as { product_id: string; clicks: number }[]).map((s) => [s.product_id, Number(s.clicks)]));
+    for (const p of products) p.clicks7d = clicks.get(p.id) ?? 0;
+  }
   const store: Store = {
     slug: data.slug,
     name: data.name,

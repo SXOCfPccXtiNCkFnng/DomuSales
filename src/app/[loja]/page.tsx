@@ -6,7 +6,7 @@ import { DEMO_STORES } from '@/lib/demo';
 import { getPublicStore } from '@/lib/store/queries';
 import { absolute, ldScript, storeDescription, storeJsonLd, storePath, storeTitle } from '@/lib/seo';
 
-type Props = { params: Promise<{ loja: string }>; searchParams: Promise<{ q?: string; filtro?: string }> };
+type Props = { params: Promise<{ loja: string }>; searchParams: Promise<{ q?: string; filtro?: string; ordem?: string }> };
 
 export function generateStaticParams() {
   return DEMO_STORES.filter((s) => s.published).map((s) => ({ loja: s.slug }));
@@ -38,14 +38,14 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 /** A vitrine pública da loja: sales.domutech.digital/<nome-da-loja>. */
 export default async function StorePage({ params, searchParams }: Props) {
   const { loja } = await params;
-  const { q = '', filtro = '' } = await searchParams;
+  const { q = '', filtro = '', ordem = '' } = await searchParams;
   const found = await getPublicStore(loja);
   if (!found) notFound();
   if (!found.store.published) return <StorePaused name={found.store.name} color={found.store.color} />;
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScript(storeJsonLd(found.store, found.products)) }} />
-      <StoreView store={found.store} products={found.products} q={q} filtro={filtro} />
+      <StoreView store={found.store} products={found.products} q={q} filtro={filtro} ordem={ordem} />
     </>
   );
 }
