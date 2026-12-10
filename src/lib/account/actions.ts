@@ -132,12 +132,17 @@ export async function exportDataAction(): Promise<{ ok: true; json: string } | {
   const c = await ctx();
   if (c.demo) return { ok: true, json: JSON.stringify({ aviso: 'Modo demonstração: dados de exemplo.', conta: { nome: 'Demonstração' }, lojas: [] }, null, 2) };
   if ('error' in c) return { ok: false, message: 'Sua sessão terminou. Entre de novo.' };
-  const [{ data: account }, { data: stores }, { data: products }] = await Promise.all([
+  const [{ data: account }, { data: stores }, { data: products }, { data: ml }] = await Promise.all([
     c.db.from('accounts').select('name, email, phone, plan, created_at, preferences').eq('id', c.account.id).maybeSingle(),
     c.db.from('stores').select('slug, name, tagline, headline, about, highlights, color, whatsapp, published, created_at').eq('account_id', c.account.id),
     c.db.from('products').select('title, channel, price, category, affiliate_url, image_url, created_at').eq('account_id', c.account.id),
+    // Conexão com a loja do ML, sem os tokens.
+    c.db.from('seller_connections').select('provider, seller_id, nickname, status, last_sync_at, created_at').eq('account_id', c.account.id),
   ]);
-  return { ok: true, json: JSON.stringify({ exportado_em: new Date().toISOString(), conta: account, lojas: stores ?? [], produtos: products ?? [] }, null, 2) };
+  return {
+    ok: true,
+    json: JSON.stringify({ exportado_em: new Date().toISOString(), conta: account, lojas: stores ?? [], produtos: products ?? [], conexoes_de_vendedor: ml ?? [] }, null, 2),
+  };
 }
 
 /** Excluir a conta e tudo dela (lojas, produtos, sessões). Pede a senha e a palavra EXCLUIR. */

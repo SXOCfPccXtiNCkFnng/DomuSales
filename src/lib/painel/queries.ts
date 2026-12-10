@@ -2,7 +2,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import type { Account } from '@/lib/auth/session';
 import { CHANNEL_IDS, type Channel } from '@/lib/channels';
 import { DEMO_PRODUCTS, DEMO_STORES, isOwn, productsOf, type Product } from '@/lib/demo';
-import { fillDays, fromKey, HISTORY, HISTORY_DAYS, serialize, type SerialDay } from '@/lib/metrics';
+import { fillDays, fromKey, HISTORY, HISTORY_DAYS, isOwnChannel, serialize, type SerialDay } from '@/lib/metrics';
 import { NO_IMAGE } from '@/lib/store/queries';
 
 /*
@@ -260,7 +260,7 @@ export async function getRecentSales(account: Account | null, limit = 40): Promi
   const now = new Date();
   return (data ?? []).map((s) => {
     const channel = asChannel(s.channel);
-    const own = channel === 'ESTOQUE_PROPRIO' || channel === 'PRESENCIAL';
+    const own = isOwnChannel(channel);
     const value = Number(s.amount);
     const p = s.products;
     return {

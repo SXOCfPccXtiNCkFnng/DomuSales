@@ -265,6 +265,8 @@ export const CHANNELS = [
   // Suas vendas
   { id: 'ESTOQUE_PROPRIO', label: 'Seus produtos', color: '#0B0C10', group: 'PROPRIO', domains: [], sync: 'link' },
   { id: 'PRESENCIAL', label: 'Presencial', color: '#0560F0', group: 'PROPRIO', domains: [], sync: 'link' },
+  // Anúncios da própria conta de vendedor no Mercado Livre (login oficial do ML, lib/mercadolivre). O nome aparece para o cliente da loja, por isso só "Mercado Livre". Sem domínio: link colado do ML continua sendo afiliado.
+  { id: 'ML_LOJA', label: 'Mercado Livre', color: '#FFE600', logo: '/logos/MERCADO_LIVRE.png', group: 'PROPRIO', domains: [], sync: 'api' },
   { id: 'OUTRO', label: 'Outra loja', color: '#94A3B8', group: 'PROPRIO', domains: [], sync: 'link' },
 ] as const satisfies readonly ChannelDef[];
 

@@ -10,8 +10,11 @@ import { brl, isOwn, type Product } from '@/lib/demo';
 import { CHANNEL_LABELS, detectChannel } from '@/lib/channels';
 import type { PanelProduct } from '@/lib/painel/queries';
 import { slugify } from '@/lib/store/rules';
+import type { MlSellerState } from '@/lib/mercadolivre/queries';
+import { MlConnectCard, MlListings } from '@/components/painel/MlSellerPanel';
 
 type StoreRef = { slug: string; name: string };
+type Origin = 'todos' | 'meus' | 'ml';
 
 const editHref = (slug: string, link?: string) => `/painel/lojas/${slug}/editar?passo=produtos${link ? `&link=${encodeURIComponent(link)}` : ''}`;
 
@@ -25,6 +28,9 @@ export default function ProductsView({
   search,
   initialTab,
   demo,
+  ml,
+  initialOrigin,
+  mlNotice,
 }: {
   products: PanelProduct[];
   stores: StoreRef[];
@@ -36,16 +42,25 @@ export default function ProductsView({
   search?: { keyword: string; sort: string; sorts: { id: string; label: string }[]; suggestions?: string[] };
   initialTab?: 'meus' | 'alta';
   demo: boolean;
+  /** Loja do vendedor no Mercado Livre (anúncios trazidos pelo login do ML). */
+  ml: MlSellerState;
+  initialOrigin?: Origin;
+  /** Resultado da volta do login do ML (?ml=ok, cancelado...). */
+  mlNotice?: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'meus' | 'alta'>(initialTab ?? (demo || trendingSource === 'shopee' ? 'alta' : 'meus'));
+  const [tab, setTab] = useState<'meus' | 'alta'>(initialTab ?? (initialOrigin ? 'meus' : demo || trendingSource === 'shopee' ? 'alta' : 'meus'));
+  const [origin, setOrigin] = useState<Origin>(initialOrigin ?? 'todos');
+  const showMl = tab === 'meus' && origin === 'ml';
+  const unplaced = ml.listings.filter((l) => l.stores.length === 0);
   const shopeeLive = tab === 'alta' && trendingSource === 'shopee';
   const [category, setCategory] = useState('Todas');
   const [q, setQ] = useState('');
   const [link, setLink] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [choose, setChoose] = useState(false);
-  const source: Product[] = tab === 'alta' ? trending : products;
+  const mine = origin === 'meus' ? products.filter((p) => p.channel !== 'ML_LOJA') : products;
+  const source: Product[] = tab === 'alta' ? trending : mine;
   const categories = useMemo(() => ['Todas', ...Array.from(new Set(source.map((p) => p.category).filter(Boolean)))], [source]);
   const term = slugify(q.trim());
   const list = source.filter((p) => (category === 'Todas' || p.category === category) && (!term || slugify(p.title).includes(term)));
@@ -133,8 +148,9 @@ export default function ProductsView({
             {t.label}
           </button>
         ))}
-        {!shopeeLive && categories.length > 2 && <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />}
+        {!shopeeLive && !showMl && categories.length > 2 && <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />}
         {!shopeeLive &&
+          !showMl &&
           categories.length > 2 &&
           categories.map((c) => (
             <button
@@ -147,7 +163,7 @@ export default function ProductsView({
               {c}
             </button>
           ))}
-        {!shopeeLive && source.length > 8 && (
+        {!shopeeLive && !showMl && source.length > 8 && (
           <label className="ml-auto flex h-10 w-full items-center gap-2 rounded-md bg-white px-3 shadow-[0_1px_2px_rgb(15_23_42/0.06)] focus-within:ring-2 focus-within:ring-domu-blue sm:w-64">
             <Search className="h-4 w-4 text-slate-400" aria-hidden />
             <span className="sr-only">Buscar produto</span>
@@ -155,6 +171,31 @@ export default function ProductsView({
           </label>
         )}
       </div>
+
+      {tab === 'meus' && (
+        <div role="group" aria-label="De onde vem o produto" className="mt-3 flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              ['todos', 'Todos'],
+              ['meus', 'Cadastrados por mim'],
+              ['ml', `Do Mercado Livre${ml.listings.length ? ` (${ml.listings.length.toLocaleString('pt-BR')})` : ''}`],
+            ] as [Origin, string][]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={origin === id}
+              onClick={() => {
+                setOrigin(id);
+                setCategory('Todas');
+              }}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold ring-1 transition ${origin === id ? 'bg-domu-navy text-white ring-domu-navy' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {shopeeLive && search && (
         <form action="/painel/produtos" className="panel mt-4 flex flex-col gap-2 p-3 sm:flex-row sm:items-center" role="search">
@@ -211,7 +252,15 @@ export default function ProductsView({
         </nav>
       )}
 
-      {tab === 'alta' && trendingSource === 'none' ? (
+      {showMl ? (
+        <>
+          <MlConnectCard ml={ml} demo={demo} notice={mlNotice} />
+          {ml.connected && ml.listings.length === 0 && (
+            <p className="mt-4 text-sm text-slate-500">Nenhum anúncio ativo ou pausado ainda. Se você acabou de conectar, atualize em alguns segundos.</p>
+          )}
+          <MlListings listings={ml.listings} stores={stores} />
+        </>
+      ) : tab === 'alta' && trendingSource === 'none' ? (
         <section className="panel mt-4 max-w-2xl p-6">
           <p className="font-display text-lg font-bold text-domu-navy">Conecte a Shopee para ver os produtos em alta</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
@@ -245,7 +294,7 @@ export default function ProductsView({
             Ver conexão
           </Link>
         </section>
-      ) : tab === 'meus' && products.length === 0 ? (
+      ) : tab === 'meus' && mine.length === 0 ? (
         <section className="panel mt-4 max-w-2xl p-6">
           <p className="font-display text-lg font-bold text-domu-navy">Nenhum produto ainda</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">Cole o link de afiliado acima ou cadastre um produto seu dentro da loja.</p>
@@ -315,6 +364,7 @@ export default function ProductsView({
           </div>
         </>
       )}
+      {tab === 'meus' && origin === 'todos' && <MlListings listings={unplaced} stores={stores} title="Da sua loja no Mercado Livre, ainda fora das lojas" />}
     </>
   );
 }

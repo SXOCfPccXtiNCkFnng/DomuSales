@@ -3,13 +3,19 @@ import { currentAccount } from '@/lib/auth/session';
 import { getAccountProducts, getStoresOverview } from '@/lib/painel/queries';
 import { getTrendingProducts, isOfferSort, OFFER_SORTS } from '@/lib/shopee/offers';
 import { suggestSearches } from '@/lib/painel/suggest';
+import { getMlSellerState } from '@/lib/mercadolivre/queries';
 
-export default async function ProdutosPage({ searchParams }: { searchParams: Promise<{ busca?: string; ordem?: string; aba?: string }> }) {
+export default async function ProdutosPage({ searchParams }: { searchParams: Promise<{ busca?: string; ordem?: string; aba?: string; origem?: string; ml?: string }> }) {
   const sp = await searchParams;
   const keyword = (sp.busca ?? '').trim().slice(0, 80);
   const sort = isOfferSort(sp.ordem) ? sp.ordem : undefined;
   const account = await currentAccount();
-  const [products, stores, trending] = await Promise.all([getAccountProducts(account), getStoresOverview(account), getTrendingProducts(account, { keyword, sort })]);
+  const [products, stores, trending, ml] = await Promise.all([
+    getAccountProducts(account),
+    getStoresOverview(account),
+    getTrendingProducts(account, { keyword, sort }),
+    getMlSellerState(account),
+  ]);
   return (
     <ProductsView
       products={products}
@@ -29,6 +35,9 @@ export default async function ProdutosPage({ searchParams }: { searchParams: Pro
       }}
       initialTab={sp.aba === 'alta' || keyword ? 'alta' : undefined}
       demo={!account}
+      ml={ml}
+      initialOrigin={sp.origem === 'ml' ? 'ml' : sp.origem === 'meus' ? 'meus' : undefined}
+      mlNotice={sp.ml?.slice(0, 20)}
     />
   );
 }

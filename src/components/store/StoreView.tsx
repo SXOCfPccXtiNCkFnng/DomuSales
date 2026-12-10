@@ -664,6 +664,8 @@ export function StoreFooter({ store, products, preview = false, hideCredit = fal
   const filters = buildFilters(products);
   const hasOwn = products.some(isOwn);
   const partners = [...new Set(products.filter((p) => !isOwn(p)).map((p) => CHANNEL_LABELS[p.channel]))];
+  // Anúncio da própria loja no ML (ML_LOJA) não é comissão.
+  const commission = products.some((p) => !isOwn(p) && p.channel !== 'ML_LOJA');
   const credit = hideCredit ? undefined : backgroundCredit(store.heroImage);
   return (
     <footer className="relative isolate overflow-hidden bg-domu-navy text-white">
@@ -735,7 +737,7 @@ export function StoreFooter({ store, products, preview = false, hideCredit = fal
         <div className="mt-14 flex flex-col gap-4 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
           <div className="grid gap-1">
             <p>
-              © {new Date().getFullYear()} {store.name}.{partners.length > 0 && ' Posso ganhar uma comissão pelas compras feitas nos links das lojas parceiras.'}
+              © {new Date().getFullYear()} {store.name}.{commission && ' Posso ganhar uma comissão pelas compras feitas nos links das lojas parceiras.'}
               {products.some((p) => p.channel === 'AMAZON') && ' Como Associado da Amazon, ganho com compras qualificadas.'}
             </p>
             {credit && (
