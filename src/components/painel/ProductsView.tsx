@@ -11,13 +11,14 @@ import { CHANNEL_LABELS, detectChannel } from '@/lib/channels';
 import type { PanelProduct } from '@/lib/painel/queries';
 import type { CatalogResult } from '@/lib/shopee/offers';
 import { slugify } from '@/lib/store/rules';
-import type { MlSellerState } from '@/lib/mercadolivre/queries';
-import { MlConnectCard, MlListings } from '@/components/painel/MlSellerPanel';
+import type { SellerState } from '@/lib/seller/queries';
+import { SellerConnectCard, SellerListings } from '@/components/painel/SellerPanel';
+import { SELLER_PROVIDERS } from '@/lib/seller/providers';
 import { ProductDetail } from '@/components/painel/ProductDetail';
 import { moreOffersAction } from '@/lib/shopee/actions';
 
 type StoreRef = { slug: string; name: string };
-type Origin = 'todos' | 'meus' | 'ml';
+type Origin = 'todos' | 'meus' | 'ml' | 'shopee';
 type Tab = 'meus' | 'alta' | 'afiliar';
 
 /** Ordem do Em alta, aplicada na tela sobre tudo o que já carregou (inclusive "Ver mais"). */
@@ -66,9 +67,9 @@ export default function ProductsView({
   search,
   initialTab,
   demo,
-  ml,
+  sellers,
   initialOrigin,
-  mlNotice,
+  sellerNotice,
   aiDescribe = false,
   catalog = null,
 }: {
@@ -84,11 +85,11 @@ export default function ProductsView({
   /** "Produtos para afiliar": uma página da lista completa da Shopee (só quando a aba está aberta). */
   catalog?: CatalogResult | null;
   demo: boolean;
-  /** Loja do vendedor no Mercado Livre (anúncios trazidos pelo login do ML). */
-  ml: MlSellerState;
+  /** Lojas de vendedor (ML e Shopee), com os anúncios trazidos pelo login oficial. */
+  sellers: SellerState[];
   initialOrigin?: Origin;
-  /** Resultado da volta do login do ML (?ml=ok, cancelado...). */
-  mlNotice?: string;
+  /** Resultado da volta do login (?ml=ok, ?shopee=cancelado...), por origem. */
+  sellerNotice?: Partial<Record<'ml' | 'shopee', string>>;
   /** A IA escreve a descrição dos produtos na loja (GEMINI_API_KEY). */
   aiDescribe?: boolean;
 }) {
@@ -99,8 +100,7 @@ export default function ProductsView({
   useEffect(() => {
     if (initialTab) setTab(initialTab);
   }, [initialTab, catalog]);
-  const showMl = tab === 'meus' && origin === 'ml';
-  const unplaced = ml.listings.filter((l) => l.stores.length === 0);
+  const seller = tab === 'meus' ? sellers.find((sl) => SELLER_PROVIDERS[sl.provider].origin === origin) : undefined;
   const offersTab = tab === 'alta' || tab === 'afiliar';
   const offerSource = tab === 'afiliar' ? (catalog?.source ?? 'none') : trendingSource;
   const offerAffiliate = tab === 'afiliar' ? (catalog?.affiliate ?? false) : trendingAffiliate;
@@ -111,7 +111,7 @@ export default function ProductsView({
   const [link, setLink] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [choose, setChoose] = useState(false);
-  const mine = origin === 'meus' ? products.filter((p) => p.channel !== 'ML_LOJA') : products;
+  const mine = origin === 'meus' ? products.filter((p) => !sellers.some((sl) => SELLER_PROVIDERS[sl.provider].channel === p.channel)) : products;
   // "Ver mais produtos": páginas seguintes da mesma busca (voltam ao início quando a busca muda).
   const [extra, setExtra] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
@@ -263,9 +263,9 @@ export default function ProductsView({
             {t.label}
           </button>
         ))}
-        {!shopeeLive && !showMl && categories.length > 2 && <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />}
+        {!shopeeLive && !seller && categories.length > 2 && <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />}
         {!shopeeLive &&
-          !showMl &&
+          !seller &&
           categories.length > 2 &&
           categories.map((c) => (
             <button
@@ -278,7 +278,7 @@ export default function ProductsView({
               {c}
             </button>
           ))}
-        {!shopeeLive && !showMl && source.length > 8 && (
+        {!shopeeLive && !seller && source.length > 8 && (
           <label className="ml-auto flex h-10 w-full items-center gap-2 rounded-md bg-white px-3 shadow-[0_1px_2px_rgb(15_23_42/0.06)] focus-within:ring-2 focus-within:ring-domu-blue sm:w-64">
             <Search className="h-4 w-4 text-slate-400" aria-hidden />
             <span className="sr-only">Buscar produto</span>
@@ -293,7 +293,10 @@ export default function ProductsView({
             [
               ['todos', 'Todos'],
               ['meus', 'Cadastrados por mim'],
-              ['ml', `Minha loja no ML${ml.listings.length ? ` (${ml.listings.length.toLocaleString('pt-BR')})` : ''}`],
+              ...sellers.map((sl): [Origin, string] => [
+                SELLER_PROVIDERS[sl.provider].origin,
+                `Minha loja ${SELLER_PROVIDERS[sl.provider].short === 'ML' ? 'no ML' : SELLER_PROVIDERS[sl.provider].no}${sl.listings.length ? ` (${sl.listings.length.toLocaleString('pt-BR')})` : ''}`,
+              ]),
             ] as [Origin, string][]
           ).map(([id, label]) => (
             <button
@@ -408,13 +411,13 @@ export default function ProductsView({
         </nav>
       )}
 
-      {showMl ? (
+      {seller ? (
         <>
-          <MlConnectCard ml={ml} demo={demo} notice={mlNotice} />
-          {ml.connected && ml.listings.length === 0 && (
+          <SellerConnectCard key={seller.provider} state={seller} demo={demo} notice={sellerNotice?.[SELLER_PROVIDERS[seller.provider].origin]} />
+          {seller.connected && seller.listings.length === 0 && (
             <p className="mt-4 text-sm text-slate-500">Nenhum anúncio ativo ou pausado ainda. Se você acabou de conectar, atualize em alguns segundos.</p>
           )}
-          <MlListings listings={ml.listings} stores={stores} />
+          <SellerListings provider={seller.provider} listings={seller.listings} stores={stores} />
         </>
       ) : offersTab && offerSource === 'none' ? (
         <section className="panel mt-4 max-w-2xl p-6">
@@ -583,7 +586,17 @@ export default function ProductsView({
         addHref={detail ? addFor(detail).href : '#'}
         addLabel={detail ? addFor(detail).label : ''}
       />
-      {tab === 'meus' && origin === 'todos' && <MlListings listings={unplaced} stores={stores} title="Da sua loja no Mercado Livre, ainda fora das lojas" />}
+      {tab === 'meus' &&
+        origin === 'todos' &&
+        sellers.map((sl) => (
+          <SellerListings
+            key={sl.provider}
+            provider={sl.provider}
+            listings={sl.listings.filter((l) => l.stores.length === 0)}
+            stores={stores}
+            title={`Da sua loja ${SELLER_PROVIDERS[sl.provider].no}, ainda fora das lojas`}
+          />
+        ))}
     </>
   );
 }

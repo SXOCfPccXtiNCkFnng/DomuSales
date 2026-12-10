@@ -664,8 +664,8 @@ export function StoreFooter({ store, products, preview = false, hideCredit = fal
   const filters = buildFilters(products);
   const hasOwn = products.some(isOwn);
   const partners = [...new Set(products.filter((p) => !isOwn(p)).map((p) => CHANNEL_LABELS[p.channel]))];
-  // Anúncio da própria loja no ML (ML_LOJA) não é comissão.
-  const commission = products.some((p) => !isOwn(p) && p.channel !== 'ML_LOJA');
+  // Anúncio da própria loja no ML ou na Shopee (ML_LOJA, SHOPEE_LOJA) não é comissão.
+  const commission = products.some((p) => !isOwn(p) && p.channel !== 'ML_LOJA' && p.channel !== 'SHOPEE_LOJA');
   const credit = hideCredit ? undefined : backgroundCredit(store.heroImage);
   return (
     <footer className="relative isolate overflow-hidden bg-domu-navy text-white">

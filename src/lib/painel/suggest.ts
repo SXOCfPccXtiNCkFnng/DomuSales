@@ -36,7 +36,7 @@ export function suggestSearches(products: PanelProduct[], storeNames: string[], 
   };
 
   // Produtos de parceiros com mais cliques primeiro.
-  const partner = products.filter((p) => p.channel !== 'ESTOQUE_PROPRIO' && p.channel !== 'PRESENCIAL' && p.channel !== 'ML_LOJA');
+  const partner = products.filter((p) => p.channel !== 'ESTOQUE_PROPRIO' && p.channel !== 'PRESENCIAL' && p.channel !== 'ML_LOJA' && p.channel !== 'SHOPEE_LOJA');
   [...partner]
     .sort((a, b) => b.clicks7d - a.clicks7d)
     .filter((p) => p.clicks7d > 0)

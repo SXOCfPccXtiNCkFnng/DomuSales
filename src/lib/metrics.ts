@@ -10,7 +10,7 @@ import type { Channel } from './channels';
 export const METRIC_CHANNELS: Channel[] = ['SHOPEE', 'MERCADO_LIVRE', 'AMAZON', 'MAGALU', 'SHEIN', 'TIKTOK_SHOP', 'HOTMART', 'ESTOQUE_PROPRIO', 'PRESENCIAL'];
 
 /** Venda própria: o valor inteiro é da pessoa (não é comissão). */
-export const isOwnChannel = (c: Channel) => c === 'ESTOQUE_PROPRIO' || c === 'PRESENCIAL' || c === 'ML_LOJA';
+export const isOwnChannel = (c: Channel) => c === 'ESTOQUE_PROPRIO' || c === 'PRESENCIAL' || c === 'ML_LOJA' || c === 'SHOPEE_LOJA';
 
 type Profile = { clicks: number; conv: number; ticket: number; pct: number };
 

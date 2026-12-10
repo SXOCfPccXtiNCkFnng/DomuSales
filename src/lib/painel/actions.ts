@@ -72,7 +72,7 @@ const TAG_MAX = 120;
 /** Liga ou desliga um programa de afiliados e guarda o ID de afiliado. */
 export async function saveProgramAction(input: { channel: string; on: boolean; tag?: string }): Promise<ActionResult> {
   const channel = String(input?.channel ?? '') as Channel;
-  if (!CHANNEL_IDS.includes(channel) || channel === 'ESTOQUE_PROPRIO' || channel === 'PRESENCIAL' || channel === 'ML_LOJA') return { ok: false, error: 'Programa inválido.' };
+  if (!CHANNEL_IDS.includes(channel) || channel === 'ESTOQUE_PROPRIO' || channel === 'PRESENCIAL' || channel === 'ML_LOJA' || channel === 'SHOPEE_LOJA') return { ok: false, error: 'Programa inválido.' };
   const tag = String(input?.tag ?? '').trim();
   if (tag.length > TAG_MAX) return { ok: false, error: `Use no máximo ${TAG_MAX} caracteres.` };
   const c = await ctx();

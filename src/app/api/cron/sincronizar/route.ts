@@ -7,6 +7,8 @@ import type { ShopeeCreds } from '@/lib/shopee/affiliate';
 import { purgeOldAccessLogs } from '@/lib/audit/log';
 import { syncMlSeller } from '@/lib/mercadolivre/sync';
 import { mlSellerConfigured } from '@/lib/mercadolivre/seller';
+import { shopeeSellerConfigured } from '@/lib/shopee/seller';
+import { syncShopeeSeller } from '@/lib/shopee/seller-sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -36,7 +38,7 @@ export async function GET(req: NextRequest) {
     .limit(200)
     .returns<{ account_id: string; credentials: string }[]>();
 
-  const summary = { accounts: 0, sales: 0, prices: 0, errors: 0, oldLogs: 0, mlAccounts: 0, mlListings: 0 };
+  const summary = { accounts: 0, sales: 0, prices: 0, errors: 0, oldLogs: 0, mlAccounts: 0, mlListings: 0, shopeeShops: 0, shopeeListings: 0 };
   summary.oldLogs = await purgeOldAccessLogs().catch(() => 0);
   for (const r of rows ?? []) {
     // Deixa folga antes do limite de 5 minutos da função; o resto fica para a próxima rodada.
@@ -69,6 +71,25 @@ export async function GET(req: NextRequest) {
       const res = await syncMlSeller(db, s.account_id, { days: 7 });
       summary.mlAccounts++;
       summary.mlListings += res.listings;
+      summary.sales += res.sales;
+      if (res.error) summary.errors++;
+    }
+  }
+  // Loja do vendedor na Shopee (mesma ordem: as mais antigas primeiro).
+  if (shopeeSellerConfigured()) {
+    const { data: shops } = await db
+      .from('seller_connections')
+      .select('account_id')
+      .eq('provider', 'SHOPEE')
+      .eq('status', 'CONNECTED')
+      .order('last_sync_at', { ascending: true, nullsFirst: true })
+      .limit(200)
+      .returns<{ account_id: string }[]>();
+    for (const s of shops ?? []) {
+      if (Date.now() - started > 280_000) break;
+      const res = await syncShopeeSeller(db, s.account_id, { days: 7 });
+      summary.shopeeShops++;
+      summary.shopeeListings += res.listings;
       summary.sales += res.sales;
       if (res.error) summary.errors++;
     }

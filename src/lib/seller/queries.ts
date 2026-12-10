@@ -1,10 +1,12 @@
 import 'server-only';
 import type { Account } from '@/lib/auth/session';
 import { supabaseAdmin } from '@/lib/supabase';
-import { ML_PROVIDER, mlSellerConfigured } from './seller';
+import { mlSellerConfigured } from '@/lib/mercadolivre/seller';
+import { shopeeSellerConfigured } from '@/lib/shopee/seller';
+import { SELLER_PROVIDERS, type SellerProvider } from './providers';
 
-/** Anúncio da loja do vendedor no ML, com as lojas da Domu em que ele já está. */
-export type MlListing = {
+/** Anúncio da loja do vendedor (ML ou Shopee), com as lojas da Domu em que ele já está. */
+export type SellerListing = {
   id: string;
   title: string;
   price: number;
@@ -17,28 +19,41 @@ export type MlListing = {
   stores: { slug: string; name: string }[];
 };
 
-export type MlSellerState = {
-  /** App do ML e chave de cifra configurados no servidor. */
+export type SellerState = {
+  provider: SellerProvider;
+  /** App da plataforma e chave de cifra configurados no servidor. */
   configured: boolean;
   connected: boolean;
   failed: boolean;
   nickname: string | null;
   lastSync: string | null;
   error: string | null;
-  listings: MlListing[];
+  listings: SellerListing[];
 };
 
-const EMPTY: MlSellerState = { configured: false, connected: false, failed: false, nickname: null, lastSync: null, error: null, listings: [] };
+const isConfigured = (p: SellerProvider) => (p === 'SHOPEE' ? shopeeSellerConfigured() : mlSellerConfigured());
 
-export async function getMlSellerState(account: Account | null): Promise<MlSellerState> {
+export const emptySellerState = (provider: SellerProvider): SellerState => ({
+  provider,
+  configured: false,
+  connected: false,
+  failed: false,
+  nickname: null,
+  lastSync: null,
+  error: null,
+  listings: [],
+});
+
+export async function getSellerState(account: Account | null, provider: SellerProvider): Promise<SellerState> {
   const db = supabaseAdmin();
-  if (!db || !account) return EMPTY;
-  const base = { ...EMPTY, configured: mlSellerConfigured() };
+  if (!db || !account) return emptySellerState(provider);
+  const base = { ...emptySellerState(provider), configured: isConfigured(provider) };
+  const channel = SELLER_PROVIDERS[provider].channel;
   const { data: conn } = await db
     .from('seller_connections')
     .select('nickname, status, last_sync_at, last_error')
     .eq('account_id', account.id)
-    .eq('provider', ML_PROVIDER)
+    .eq('provider', provider)
     .maybeSingle<{ nickname: string | null; status: string; last_sync_at: string | null; last_error: string | null }>();
   if (!conn) return base;
   const [{ data: rows }, { data: placed }] = await Promise.all([
@@ -46,7 +61,7 @@ export async function getMlSellerState(account: Account | null): Promise<MlSelle
       .from('seller_listings')
       .select('external_id, title, price, old_price, image_url, permalink, status, available_qty, sold_qty')
       .eq('account_id', account.id)
-      .eq('provider', ML_PROVIDER)
+      .eq('provider', provider)
       .order('sold_qty', { ascending: false, nullsFirst: false })
       .limit(5000)
       .returns<
@@ -66,7 +81,7 @@ export async function getMlSellerState(account: Account | null): Promise<MlSelle
       .from('products')
       .select('external_id, store_products(stores(slug, name))')
       .eq('account_id', account.id)
-      .eq('channel', 'ML_LOJA')
+      .eq('channel', channel)
       .returns<{ external_id: string | null; store_products: { stores: { slug: string; name: string } | null }[] }[]>(),
   ]);
   const storesOf = new Map<string, { slug: string; name: string }[]>();
