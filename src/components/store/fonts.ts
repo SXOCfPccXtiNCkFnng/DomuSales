@@ -1,4 +1,4 @@
-import { Bricolage_Grotesque, Cormorant_Garamond, Fraunces, Manrope, Montserrat, Nunito, Playfair_Display } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { CSSProperties } from 'react';
 import type { StoreFont } from '@/lib/store/look';
 
@@ -6,14 +6,15 @@ import type { StoreFont } from '@/lib/store/look';
  * Fontes das lojas: de propósito, nenhuma é a do site da Domu (Plus Jakarta + serifa itálica),
  * para cada loja ter cara própria. Só baixam quando a loja usa. O título fica numa fonte só
  * (sem a palavra em itálico, que é a marca da Domu).
+ * Os arquivos ficam em src/fonts (baixados do Google Fonts, licença OFL): o build não depende do Google.
  */
-const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', weight: ['600', '800'], display: 'swap' });
-const montserrat = Montserrat({ subsets: ['latin'], variable: '--font-montserrat', weight: ['600', '800'], display: 'swap' });
-const nunito = Nunito({ subsets: ['latin'], variable: '--font-nunito', weight: ['700', '900'], display: 'swap' });
-const bricolage = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-bricolage', weight: ['600', '800'], display: 'swap' });
-const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-fraunces', weight: ['400', '600'], display: 'swap' });
-const playfair = Playfair_Display({ subsets: ['latin'], variable: '--font-playfair', weight: ['600', '800'], display: 'swap' });
-const cormorant = Cormorant_Garamond({ subsets: ['latin'], variable: '--font-cormorant', weight: ['500', '600'], display: 'swap' });
+const manrope = localFont({ src: '../../fonts/manrope-normal.woff2', weight: '600 800', variable: '--font-manrope', display: 'swap' });
+const montserrat = localFont({ src: '../../fonts/montserrat-normal.woff2', weight: '600 800', variable: '--font-montserrat', display: 'swap' });
+const nunito = localFont({ src: '../../fonts/nunito-normal.woff2', weight: '700 900', variable: '--font-nunito', display: 'swap' });
+const bricolage = localFont({ src: '../../fonts/bricolage-normal.woff2', weight: '600 800', variable: '--font-bricolage', display: 'swap' });
+const fraunces = localFont({ src: '../../fonts/fraunces-normal.woff2', weight: '400 600', variable: '--font-fraunces', display: 'swap', fallback: ['Georgia', 'serif'], adjustFontFallback: 'Times New Roman' });
+const playfair = localFont({ src: '../../fonts/playfair-normal.woff2', weight: '600 800', variable: '--font-playfair', display: 'swap', fallback: ['Georgia', 'serif'], adjustFontFallback: 'Times New Roman' });
+const cormorant = localFont({ src: '../../fonts/cormorant-normal.woff2', weight: '500 600', variable: '--font-cormorant', display: 'swap', fallback: ['Georgia', 'serif'], adjustFontFallback: 'Times New Roman' });
 
 type FontSet = { className: string; style: CSSProperties };
 

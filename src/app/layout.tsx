@@ -1,11 +1,21 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
-const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
-const display = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-display', weight: ['600', '700', '800'], display: 'swap' });
+// Fontes guardadas em src/fonts (Google Fonts, licença OFL): o build não depende do Google.
+const sans = localFont({ src: '../fonts/inter-normal.woff2', weight: '100 900', variable: '--font-sans', display: 'swap' });
+const display = localFont({ src: '../fonts/jakarta-normal.woff2', weight: '600 800', variable: '--font-display', display: 'swap' });
 
-const serif = Instrument_Serif({ subsets: ['latin'], variable: '--font-serif', weight: '400', style: ['normal', 'italic'], display: 'swap' });
+const serif = localFont({
+  src: [
+    { path: '../fonts/instrument-normal.woff2', weight: '400', style: 'normal' },
+    { path: '../fonts/instrument-italic.woff2', weight: '400', style: 'italic' },
+  ],
+  variable: '--font-serif',
+  display: 'swap',
+  fallback: ['Georgia', 'serif'],
+  adjustFontFallback: 'Times New Roman',
+});
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://sales.domutech.digital';
 
