@@ -20,6 +20,26 @@ export type AiVideo = {
   error: string | null;
   url: string | null;
   createdAt: string;
+  /** Para "Refazer com ajustes": o produto, o lugar e os detalhes da cena (vazios sem a migração 0017). */
+  productId: string | null;
+  scene: string;
+  direction: string;
+};
+
+type Row = {
+  id: string;
+  product_id: string | null;
+  product_title: string;
+  style: VideoStyle;
+  duration: number;
+  script: string;
+  caption: string | null;
+  status: VideoStatus;
+  error: string | null;
+  video_path: string | null;
+  created_at: string;
+  scene?: string | null;
+  direction?: string | null;
 };
 
 export type VideoState = {
@@ -56,29 +76,14 @@ export async function getVideoState(account: Account | null): Promise<VideoState
     .eq('account_id', account.id)
     .eq('status', 'PROCESSING')
     .lt('created_at', new Date(Date.now() - STALE_MS).toISOString());
-  const [{ data: rows, error }, used] = await Promise.all([
-    db
-      .from('ai_videos')
-      .select('id, product_title, style, duration, script, caption, status, error, video_path, created_at')
-      .eq('account_id', account.id)
-      .order('created_at', { ascending: false })
-      .limit(30)
-      .returns<
-        {
-          id: string;
-          product_title: string;
-          style: VideoStyle;
-          duration: number;
-          script: string;
-          caption: string | null;
-          status: VideoStatus;
-          error: string | null;
-          video_path: string | null;
-          created_at: string;
-        }[]
-      >(),
-    videosUsed(db, account.id),
-  ]);
+  const COLS = 'id, product_id, product_title, style, duration, script, caption, status, error, video_path, created_at';
+  const list = (cols: string) => db.from('ai_videos').select(cols).eq('account_id', account.id).order('created_at', { ascending: false }).limit(30).returns<Row[]>();
+  // Com a 0017, também o lugar e os detalhes da cena; sem ela, lê do jeito antigo.
+  const read = async () => {
+    const full = await list(`${COLS}, scene, direction`);
+    return full.error ? list(COLS) : full;
+  };
+  const [{ data: rows, error }, used] = await Promise.all([read(), videosUsed(db, account.id)]);
   if (error) return base; // migração 0016 ainda não rodou
   const paths = (rows ?? []).map((r) => r.video_path).filter((p): p is string => Boolean(p));
   const signed = new Map<string, string>();
@@ -100,6 +105,9 @@ export async function getVideoState(account: Account | null): Promise<VideoState
       error: r.error,
       url: r.video_path ? (signed.get(r.video_path) ?? null) : null,
       createdAt: r.created_at,
+      productId: r.product_id,
+      scene: r.scene ?? 'auto',
+      direction: r.direction ?? '',
     })),
   };
 }

@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Loader2, Send, Sparkles } from 'lucide-react';
 import { TipIcon } from '@/components/painel/Dashboard';
+import { BusyStatus } from '@/components/painel/BusyStatus';
 import { PageHeader, PanelTitle } from '@/components/painel/ui';
 import { DEMO_TIPS } from '@/lib/demo';
 import type { RankedTip } from '@/lib/ai/tips';
@@ -180,7 +181,8 @@ export default function TipsView({ history: serial, demo, tips: realTips, aiOn }
             {asking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />} Perguntar
           </button>
         </form>
-        {answer && (
+        {asking && <BusyStatus className="mt-3" expected={8} messages={['Lendo a sua pergunta…', 'Olhando os números da sua loja…', 'Escrevendo a resposta…']} />}
+        {!asking && answer && (
           <p
             role="status"
             className={`mt-3 whitespace-pre-line rounded-md p-4 text-sm leading-relaxed ${answer.ok ? 'bg-domu-blue-soft text-domu-navy' : 'bg-amber-50 text-amber-800'}`}

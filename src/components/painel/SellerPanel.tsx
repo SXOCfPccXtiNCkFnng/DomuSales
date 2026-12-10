@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { ChannelIcon } from '@/components/brand';
+import { BusyStatus } from '@/components/painel/BusyStatus';
 import { brl } from '@/lib/demo';
 import { addListingToStoreAction, disconnectSellerAction, syncSellerAction } from '@/lib/seller/actions';
 import { SELLER_PROVIDERS, type SellerProvider } from '@/lib/seller/providers';
@@ -33,14 +34,18 @@ export function SellerConnectCard({ state, demo, notice }: { state: SellerState;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(notice ? (notices(state.provider)[notice] ?? null) : null);
   const [confirmOff, setConfirmOff] = useState(false);
   const [pending, start] = useTransition();
+  const [syncing, setSyncing] = useState(false);
   const fmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
-  const sync = () =>
+  const sync = () => {
+    setSyncing(true);
     start(async () => {
       const r = await syncSellerAction(state.provider);
       setMsg(r.ok ? { ok: true, text: r.message } : { ok: false, text: r.error });
+      setSyncing(false);
       router.refresh();
     });
+  };
   const off = () => {
     if (!confirmOff) return setConfirmOff(true);
     setConfirmOff(false);
@@ -74,7 +79,19 @@ export function SellerConnectCard({ state, demo, notice }: { state: SellerState;
           </Link>
           , não aqui.
         </p>
-        {msg && (
+        {pending && syncing && (
+          <BusyStatus
+            className="mt-3"
+            expected={20}
+            messages={[
+              `Falando com ${state.provider === 'SHOPEE' ? 'a Shopee' : 'o Mercado Livre'}…`,
+              'Trazendo os anúncios…',
+              'Atualizando preços e fotos…',
+              'Buscando os pedidos pagos…',
+            ]}
+          />
+        )}
+        {msg && !(pending && syncing) && (
           <p role="status" className={`mt-2 text-[13px] ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>
             {msg.text}
           </p>

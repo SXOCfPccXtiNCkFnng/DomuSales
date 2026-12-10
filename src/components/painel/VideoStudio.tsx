@@ -2,12 +2,28 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Check, Clapperboard, ClipboardPaste, Copy, Download, ImagePlus, Loader2, Sparkles, Trash2 } from 'lucide-react';
+import { Camera, Check, Clapperboard, ClipboardPaste, Copy, Download, ImagePlus, Loader2, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import { BusyStatus } from '@/components/painel/BusyStatus';
 import { PageHeader, PanelTitle, ProGate, Segmented } from '@/components/painel/ui';
 import { deleteVideoAction, writeVideoScriptAction } from '@/lib/video/actions';
 import type { AiVideo, VideoState } from '@/lib/video/queries';
-import { CAPTION_MAX, countWords, NOTES_MAX, PHOTO_MAX_BYTES, SCRIPT_MAX, VIDEO_DURATIONS, VIDEO_STYLES, wordsFor, type VideoDuration, type VideoStyle } from '@/lib/video/rules';
+import {
+  CAPTION_MAX,
+  countWords,
+  DIRECTION_MAX,
+  isVideoDuration,
+  isVideoScene,
+  NOTES_MAX,
+  PHOTO_MAX_BYTES,
+  SCRIPT_MAX,
+  VIDEO_DURATIONS,
+  VIDEO_SCENES,
+  VIDEO_STYLES,
+  wordsFor,
+  type VideoDuration,
+  type VideoScene,
+  type VideoStyle,
+} from '@/lib/video/rules';
 
 /** Etapas mostradas enquanto o vídeo é criado (a IA não informa o progresso: seguem o tempo). */
 const VIDEO_STEPS = [
@@ -144,8 +160,13 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function Creator({ state, products, demo }: { state: VideoState; products: VideoProduct[]; demo: boolean }) {
+function Creator({ state, products, demo, seed }: { state: VideoState; products: VideoProduct[]; demo: boolean; seed: AiVideo | null }) {
   const router = useRouter();
+  const top = useRef<HTMLElement>(null);
+  const consentRef = useRef<HTMLLabelElement>(null);
+  const [scene, setScene] = useState<VideoScene>('auto');
+  const [direction, setDirection] = useState('');
+  const [consentError, setConsentError] = useState(false);
   const [productId, setProductId] = useState(products[0]?.id ?? '');
   const product = products.find((p) => p.id === productId);
   const [person, setPerson] = useState<File | null>(null);
@@ -164,6 +185,24 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
   const productUrl = useMemo(() => (productFile ? URL.createObjectURL(productFile) : null), [productFile]);
   useEffect(() => () => (productUrl ? URL.revokeObjectURL(productUrl) : undefined), [productUrl]);
   const productImage = productUrl ?? product?.image ?? null;
+
+  // "Refazer com ajustes": traz o vídeo escolhido para o formulário (a foto da pessoa não fica guardada).
+  useEffect(() => {
+    if (!seed) return;
+    if (seed.productId && products.some((p) => p.id === seed.productId)) setProductId(seed.productId);
+    setStyle(seed.style);
+    if (isVideoDuration(seed.duration)) setDuration(seed.duration);
+    setScript(seed.script);
+    setCaption(seed.caption);
+    setScene(isVideoScene(seed.scene) ? seed.scene : 'auto');
+    setDirection(seed.direction);
+    setMsg({
+      ok: true,
+      text: `Refazendo o vídeo. Escreva em "Detalhes da cena" o que precisa mudar (ex.: o produto fica na mão o tempo todo).${person ? '' : ' Envie a sua foto de novo: ela não fica guardada.'} Conta como mais um vídeo do mês.`,
+    });
+    top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed]);
 
   const words = countWords(script);
   const maxWords = wordsFor(duration);
@@ -187,7 +226,12 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
     if (!product) return setMsg({ ok: false, text: 'Escolha um produto.' });
     if (!person) return setMsg({ ok: false, text: 'Envie uma foto sua.' });
     if (!product.image && !productFile) return setMsg({ ok: false, text: 'Esse produto está sem foto. Envie uma foto dele.' });
-    if (!consent) return setMsg({ ok: false, text: 'Confirme que a foto é sua (ou que você tem autorização).' });
+    if (!consent) {
+      setConsentError(true);
+      consentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return setMsg({ ok: false, text: 'Marque a confirmação sobre a foto (em vermelho, no passo 2).' });
+    }
+    if (style === 'custom' && direction.trim().length < 10) return setMsg({ ok: false, text: 'No "Do meu jeito", descreva a cena: onde você está e o que faz com o produto.' });
     if (!script.trim()) return setMsg({ ok: false, text: 'Escreva o que você vai falar (ou toque em "Escrever com IA").' });
     if (words > maxWords + 6) return setMsg({ ok: false, text: `Texto longo demais para ${duration} segundos. Use até ${maxWords} palavras.` });
     if (demo) return setMsg({ ok: false, text: 'Na demonstração o vídeo não é criado de verdade. Crie a sua conta no plano Pro para usar.' });
@@ -198,6 +242,8 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
     data.append('script', script);
     data.append('caption', caption);
     data.append('consent', '1');
+    data.append('scene', scene);
+    data.append('direction', direction.trim());
     data.append('person', person);
     if (productFile) data.append('product', productFile);
     setSending(true);
@@ -225,7 +271,7 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <section className="panel space-y-5 p-5 sm:p-6">
+      <section ref={top} className="panel scroll-mt-4 space-y-5 p-5 sm:p-6">
         <Step n={1} title="Qual produto vai aparecer?">
           <div className="flex items-center gap-3">
             <span className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-slate-50 ring-1 ring-slate-200">
@@ -261,14 +307,28 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
             onFile={setPerson}
             icon={Camera}
           />
-          <label className="mt-3 flex items-start gap-2.5 text-[13px] leading-relaxed text-slate-600">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-domu-blue" />
+          <label
+            ref={consentRef}
+            className={`mt-3 flex items-start gap-2.5 rounded-lg text-[13px] leading-relaxed transition ${
+              consentError && !consent ? 'bg-red-50 p-3 font-semibold text-red-700 ring-2 ring-red-400' : 'text-slate-600'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => {
+                setConsent(e.target.checked);
+                if (e.target.checked) setConsentError(false);
+              }}
+              aria-invalid={consentError && !consent}
+              className={`mt-0.5 h-4 w-4 shrink-0 ${consentError && !consent ? 'accent-red-600' : 'accent-domu-blue'}`}
+            />
             <span>A pessoa da foto sou eu (ou tenho autorização dela) e ela tem 18 anos ou mais. A foto só é usada para criar este vídeo e não fica guardada.</span>
           </label>
         </Step>
 
         <Step n={3} title="Como é o vídeo">
-          <div role="radiogroup" aria-label="Tipo de vídeo" className="grid gap-2 sm:grid-cols-3">
+          <div role="radiogroup" aria-label="Tipo de vídeo" className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-4">
             {VIDEO_STYLES.map((s) => (
               <button
                 key={s.id}
@@ -286,6 +346,44 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <span className="text-sm text-slate-600">Duração</span>
             <Segmented label="Duração" value={duration} onChange={setDuration} options={VIDEO_DURATIONS.map((d) => ({ value: d, label: `${d} s` }))} />
+          </div>
+          <div className="mt-4">
+            <p className="text-sm text-slate-600">Onde acontece</p>
+            <div role="radiogroup" aria-label="Lugar do vídeo" className="mt-2 flex flex-wrap gap-1.5">
+              {VIDEO_SCENES.map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={scene === sc.id}
+                  onClick={() => setScene(sc.id)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold ring-1 transition ${scene === sc.id ? 'bg-domu-navy text-white ring-domu-navy' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'}`}
+                >
+                  {sc.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-4">
+            <label htmlFor="video-direction" className="text-sm text-slate-600">
+              {style === 'custom' ? 'Descreva a cena' : 'Detalhes da cena (opcional)'}
+            </label>
+            <textarea
+              id="video-direction"
+              value={direction}
+              maxLength={DIRECTION_MAX}
+              onChange={(e) => setDirection(e.target.value)}
+              rows={style === 'custom' ? 4 : 2}
+              placeholder={
+                style === 'custom'
+                  ? 'Ex.: Estou na cozinha, pego o produto da bancada, mostro de perto girando devagar e depois olho para a câmera sorrindo. Câmera parada, na altura do rosto.'
+                  : 'Ex.: o produto fica na mão direita o tempo todo, câmera parada, sorrindo no final.'
+              }
+              className={`${field} mt-1.5 py-2.5 text-sm`}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              {direction.length}/{DIRECTION_MAX}. Quanto mais claro (onde, o que você faz com o produto, como a câmera mostra), mais o vídeo sai como você imaginou.
+            </p>
           </div>
         </Step>
 
@@ -388,7 +486,7 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
   );
 }
 
-function VideoCard({ v }: { v: AiVideo }) {
+function VideoCard({ v, onRemake }: { v: AiVideo; onRemake: (v: AiVideo) => void }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
@@ -433,6 +531,11 @@ function VideoCard({ v }: { v: AiVideo }) {
           </button>
         )}
         {v.status !== 'PROCESSING' && (
+          <button type="button" onClick={() => onRemake(v)} className="btn-ghost h-9 min-h-0 w-full text-xs">
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Refazer com ajustes
+          </button>
+        )}
+        {v.status !== 'PROCESSING' && (
           <button
             type="button"
             aria-label={confirm ? 'Confirmar: apagar vídeo' : 'Apagar vídeo'}
@@ -464,6 +567,7 @@ const HOW = [
 export function VideoStudio({ state, products, demo }: { state: VideoState; products: VideoProduct[]; demo: boolean }) {
   const router = useRouter();
   const processing = state.videos.some((v) => v.status === 'PROCESSING');
+  const [seed, setSeed] = useState<AiVideo | null>(null);
   // Enquanto um vídeo está sendo criado, a tela se atualiza sozinha.
   useEffect(() => {
     if (!processing) return;
@@ -486,7 +590,7 @@ export function VideoStudio({ state, products, demo }: { state: VideoState; prod
               A criação de vídeos ainda não está ligada. Você já pode preparar o texto; avisamos quando liberar.
             </p>
           )}
-          <Creator state={state} products={products} demo={demo} />
+          <Creator state={state} products={products} demo={demo} seed={seed} />
           {state.videos.length > 0 && (
             <section className="mt-8">
               <PanelTitle
@@ -495,7 +599,7 @@ export function VideoStudio({ state, products, demo }: { state: VideoState; prod
               />
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                 {state.videos.map((v) => (
-                  <VideoCard key={v.id} v={v} />
+                  <VideoCard key={v.id} v={v} onRemake={(x) => setSeed({ ...x })} />
                 ))}
               </div>
             </section>

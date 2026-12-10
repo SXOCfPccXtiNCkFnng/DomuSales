@@ -7,7 +7,7 @@ import { planById } from '@/lib/plans';
 import { fetchImage } from '@/lib/links/fetch-page';
 import { generateVideo, VideoAiError, videoAiEnabled, videoPrompt } from '@/lib/video/ai';
 import { VIDEO_BUCKET, videosUsed } from '@/lib/video/queries';
-import { CAPTION_MAX, countWords, isVideoDuration, isVideoStyle, PHOTO_MAX_BYTES, SCRIPT_MAX, wordsFor } from '@/lib/video/rules';
+import { CAPTION_MAX, countWords, DIRECTION_MAX, isVideoDuration, isVideoScene, isVideoStyle, PHOTO_MAX_BYTES, SCRIPT_MAX, wordsFor } from '@/lib/video/rules';
 
 export const dynamic = 'force-dynamic';
 // A IA leva de segundos a alguns minutos; o vídeo é criado depois da resposta (after).
@@ -43,7 +43,14 @@ export async function POST(req: NextRequest) {
   const caption = String(form.get('caption') ?? '')
     .trim()
     .slice(0, CAPTION_MAX);
+  const sceneRaw = String(form.get('scene') ?? 'auto');
+  const scene = isVideoScene(sceneRaw) ? sceneRaw : 'auto';
+  const direction = String(form.get('direction') ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, DIRECTION_MAX);
   if (!isVideoStyle(style) || !isVideoDuration(duration)) return fail('Escolha o tipo e a duração do vídeo.');
+  if (style === 'custom' && direction.length < 10) return fail('No "Do meu jeito", descreva a cena: onde você está e o que faz com o produto.');
   if (form.get('consent') !== '1') return fail('Confirme que a foto é sua (ou que você tem autorização) e que a pessoa tem 18 anos ou mais.');
   if (!script) return fail('Escreva o que você vai falar no vídeo (ou peça para a IA escrever).');
   if (script.length > SCRIPT_MAX || countWords(script) > wordsFor(duration) + 6)
@@ -79,11 +86,11 @@ export async function POST(req: NextRequest) {
     .gte('created_at', new Date(Date.now() - 8 * 60_000).toISOString());
   if ((running ?? 0) > 0) return fail('Já tem um vídeo sendo criado. Espere ele ficar pronto.');
 
-  const { data: row, error } = await db
-    .from('ai_videos')
-    .insert({ account_id: account.id, product_id: product.id, product_title: product.title.slice(0, 300), style, duration, script, caption: caption || null })
-    .select('id')
-    .single<{ id: string }>();
+  const base = { account_id: account.id, product_id: product.id, product_title: product.title.slice(0, 300), style, duration, script, caption: caption || null };
+  const insert = (values: Record<string, unknown>) => db.from('ai_videos').insert(values).select('id').single<{ id: string }>();
+  // Com a 0017 guarda o lugar e os detalhes da cena (para refazer); sem ela, grava do jeito antigo.
+  let { data: row, error } = await insert({ ...base, scene, direction: direction || null });
+  if (error) ({ data: row, error } = await insert(base));
   if (error || !row) return fail('Não deu para começar o vídeo. Tente de novo.', 500);
 
   const accountId = account.id;
@@ -95,7 +102,7 @@ export async function POST(req: NextRequest) {
       .eq('account_id', accountId);
   after(async () => {
     try {
-      const mp4 = await generateVideo({ prompt: videoPrompt(style, script, product.title), person, product: productPhoto, duration });
+      const mp4 = await generateVideo({ prompt: videoPrompt(style, script, product.title, scene, direction), person, product: productPhoto, duration });
       const path = `${accountId}/${row.id}.mp4`;
       const { error: upErr } = await db.storage.from(VIDEO_BUCKET).upload(path, mp4, { contentType: 'video/mp4', upsert: true });
       if (upErr) throw new VideoAiError('O vídeo ficou pronto, mas não deu para guardar. Tente de novo.');

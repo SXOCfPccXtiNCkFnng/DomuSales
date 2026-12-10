@@ -1,6 +1,6 @@
 import 'server-only';
 import { aiEnabled, gemini, TEXT_MODEL, textOf } from '@/lib/ai/store-ai';
-import { CAPTION_MAX, NOTES_MAX, SCRIPT_MAX, VIDEO_STYLES, wordsFor, type VideoDuration, type VideoStyle } from './rules';
+import { CAPTION_MAX, DIRECTION_MAX, NOTES_MAX, SCRIPT_MAX, VIDEO_SCENES, VIDEO_STYLES, wordsFor, type VideoDuration, type VideoScene, type VideoStyle } from './rules';
 
 /**
  * IA dos vídeos: roteiro e legenda (Gemini de texto) e o vídeo em si (Gemini Omni Flash, pela API
@@ -40,6 +40,7 @@ function templateScript(i: ScriptInput): { script: string; caption: string } {
     review: `Gente, olha o que eu achei: ${name}. Tô usando e gostei demais. Deixei o link na bio pra vocês!`,
     unboxing: `Chegou! Vem abrir comigo: ${name}. Olha que lindo de perto. O link tá na minha bio.`,
     demo: `Olha como esse ${name} facilita o dia a dia. Simples assim! Quer o seu? Link na bio.`,
+    custom: `Gente, olha esse ${name}! Eu amei e tô indicando pra todo mundo. O link tá na minha bio.`,
   };
   const where = i.own ? 'Peça pelo link da bio' : 'Link na bio';
   return {
@@ -93,23 +94,40 @@ ${clean(i.notes, NOTES_MAX) ? `- O que ela quer falar: ${clean(i.notes, NOTES_MA
   }
 }
 
-const SCENES: Record<VideoStyle, string> = {
-  review: 'Selfie video at home (cozy living room or bedroom), the person holds the product close to the camera at chest height and shows it while talking.',
-  unboxing: 'The person sits at a table at home, opens a delivery package, takes the product out and shows it up close to the camera, turning it slightly.',
-  demo: 'The person uses the product in a real everyday situation at home, showing how it works, then looks back at the camera.',
+const SCENES: Record<Exclude<VideoStyle, 'custom'>, string> = {
+  review:
+    'Selfie video: the person holds the product in one hand, close to the camera at chest height, and shows it while talking. The other hand holds the phone that films (the phone itself is not visible).',
+  unboxing: 'The person sits at a table, opens a delivery package with both hands, takes the product out and shows it up close to the camera, turning it slightly.',
+  demo: 'The person uses the product in a real everyday situation, showing how it works, then looks back at the camera.',
+};
+const HOME: Record<Exclude<VideoStyle, 'custom'>, string> = {
+  review: 'a cozy living room or bedroom',
+  unboxing: 'a home table',
+  demo: 'the place at home where this product is normally used',
 };
 
-/** Pedido do vídeo (em inglês, que o modelo segue melhor; a fala vai em português). */
-export function videoPrompt(style: VideoStyle, script: string, productTitle: string) {
+/**
+ * Pedido do vídeo (em inglês, que o modelo segue melhor; a fala vai em português).
+ * scene: lugar escolhido; direction: o que a pessoa escreveu (a cena inteira no "Do meu jeito", ajustes nos outros).
+ */
+export function videoPrompt(style: VideoStyle, script: string, productTitle: string, scene: VideoScene = 'auto', direction = '') {
+  const place = VIDEO_SCENES.find((s) => s.id === scene)?.prompt || (style === 'custom' ? '' : HOME[style]);
+  const note = clean(direction, DIRECTION_MAX).replace(/["“”]/g, '');
   return [
     'Vertical 9:16 smartphone video in authentic UGC style for TikTok and Instagram Reels, filmed by the person themselves.',
     'The first image is the person: keep exactly the same face, hair, skin tone and body; do not change who they are.',
     `The second image is the product (${clean(productTitle, 120)}): keep its exact shape, colors, packaging and label; do not invent text on it.`,
-    SCENES[style],
-    'Natural window daylight, slight handheld camera movement, realistic and casual, not a studio commercial.',
+    style === 'custom' ? `Scene described by the owner, in Portuguese (follow it closely): "${note}"` : SCENES[style],
+    place ? `Setting: ${place}.` : '',
+    style !== 'custom' && note ? `Extra direction from the owner, in Portuguese (follow it as long as it fits the rules here): "${note}"` : '',
+    // O que mais estraga esses vídeos: objeto que some, aparece do nada ou muda de forma.
+    'Physical continuity is essential: the product is visible and held naturally for the whole video. It never disappears, vanishes from the hand, appears out of nowhere, duplicates, floats or changes shape, size or color. Hands keep a consistent grip; nothing teleports between hands.',
+    'Natural daylight, slight handheld camera movement, realistic and casual, not a studio commercial.',
     `The person looks at the camera and says, in Brazilian Portuguese (pt-BR), with natural intonation and accurate lip sync: "${speech(script)}"`,
     'Only this one person speaks. Light room ambience, no background music, no on-screen text, no subtitles, no logos, no watermarks.',
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export class VideoAiError extends Error {}

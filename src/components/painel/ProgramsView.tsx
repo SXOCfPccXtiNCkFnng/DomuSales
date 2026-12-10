@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BookOpen, Check, ExternalLink, Link2, Loader2, RefreshCw } from 'lucide-react';
 import { guideFor } from '@/lib/guides';
+import { BusyStatus } from '@/components/painel/BusyStatus';
 import { ChannelIcon } from '@/components/brand';
 import { PageHeader } from '@/components/painel/ui';
 import { DIRECT_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels';
@@ -437,10 +438,12 @@ function ShopeeConnect({
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [doing, setDoing] = useState<'connect' | 'sync' | null>(null);
 
   const connect = () => {
     setErr(null);
     setMsg(null);
+    setDoing('connect');
     start(async () => {
       const r = await connectShopeeAction({ appId, secret });
       if (!r.ok) return setErr(r.error);
@@ -455,6 +458,7 @@ function ShopeeConnect({
   const syncNow = () => {
     setErr(null);
     setMsg(null);
+    setDoing('sync');
     start(async () => {
       const r = await syncShopeeNowAction();
       if (!r.ok) return setErr(r.error);
@@ -466,6 +470,7 @@ function ShopeeConnect({
   const disconnect = () => {
     setErr(null);
     setMsg(null);
+    setDoing(null);
     start(async () => {
       const r = await disconnectShopeeAction();
       if (!r.ok) return setErr(r.error);
@@ -506,6 +511,13 @@ function ShopeeConnect({
               {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
               Atualizar vendas agora
             </button>
+            {pending && doing === 'sync' && (
+              <BusyStatus
+                className="w-full"
+                expected={15}
+                messages={['Falando com a Shopee…', 'Buscando as vendas…', 'Atualizando os preços dos produtos…', 'Trocando os links pelos seus…']}
+              />
+            )}
           </div>
         </div>
       ) : (
@@ -529,6 +541,12 @@ function ShopeeConnect({
             {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
             {pending ? 'Conectando…' : 'Conectar minha conta Shopee'}
           </button>
+          {pending && doing === 'connect' && (
+            <BusyStatus
+              expected={20}
+              messages={['Conferindo as chaves com a Shopee…', 'Buscando as vendas dos últimos 90 dias…', 'Trocando os links dos produtos pelos seus…', 'Atualizando os preços…']}
+            />
+          )}
           {demo && <p className="text-[12px] text-slate-500">Modo demonstração: dá para testar o formulário; a API de verdade precisa do banco e da CREDENTIALS_KEY.</p>}
         </div>
       )}
