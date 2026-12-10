@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, Copy, ExternalLink, Eye, MousePointerClick, Palette, Plus, Send, ShoppingBag, Trash2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, Eye, MousePointerClick, Package, Palette, Plus, Send, ShoppingBag, Trash2 } from 'lucide-react';
 import { ChannelIcon, ProductThumb } from '@/components/brand';
 import { PageHeader } from '@/components/painel/ui';
 import { DEMO_STORAGE_KEY, StorePreview } from '@/components/painel/StoreWizard';
@@ -13,7 +13,18 @@ import type { StoreOverview } from '@/lib/painel/queries';
 import type { DraftProduct } from '@/lib/store/rules';
 import type { HeroStyle, StoreFont } from '@/lib/store/look';
 
-type LocalStore = { slug: string; name: string; tagline: string; color: string; published: boolean; products: DraftProduct[]; headline?: string; heroImage?: string; heroStyle?: HeroStyle; font?: StoreFont };
+type LocalStore = {
+  slug: string;
+  name: string;
+  tagline: string;
+  color: string;
+  published: boolean;
+  products: DraftProduct[];
+  headline?: string;
+  heroImage?: string;
+  heroStyle?: HeroStyle;
+  font?: StoreFont;
+};
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://sales.domutech.digital').replace(/\/$/, '');
 const HOST = APP_URL.replace(/^https?:\/\//, '');
@@ -63,7 +74,17 @@ export default function StoresView({ stores, demo, maxStores, planName }: { stor
         {local.map((s) => (
           <article key={s.slug} className="panel grid overflow-hidden lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
             <div className="bg-slate-50 p-4">
-              <StorePreview name={s.name} slug={s.slug} tagline={s.tagline} color={s.color} products={s.products} headline={s.headline} heroImage={s.heroImage} heroStyle={s.heroStyle} font={s.font} />
+              <StorePreview
+                name={s.name}
+                slug={s.slug}
+                tagline={s.tagline}
+                color={s.color}
+                products={s.products}
+                headline={s.headline}
+                heroImage={s.heroImage}
+                heroStyle={s.heroStyle}
+                font={s.font}
+              />
             </div>
             <div className="flex flex-col p-6">
               <span className={`w-fit rounded-md px-2 py-1 text-[11px] font-semibold ${s.published ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
@@ -75,10 +96,17 @@ export default function StoresView({ stores, demo, maxStores, planName }: { stor
               </p>
               <p className="mt-4 text-sm text-slate-500">Criada no modo demonstração: fica guardada só neste navegador até o banco ser ligado.</p>
               <div className="mt-auto flex flex-wrap gap-2 pt-5">
-                <Link href={`/painel/lojas/${s.slug}/editar`} className="btn-dark">
+                <Link href={`/painel/lojas/${s.slug}/editar?passo=produtos`} className="btn-dark">
+                  <Package className="h-4 w-4" aria-hidden /> Produtos
+                </Link>
+                <Link href={`/painel/lojas/${s.slug}/editar`} className="btn-ghost">
                   <Palette className="h-4 w-4" aria-hidden /> Editar loja
                 </Link>
-                <button type="button" onClick={() => setShare({ name: s.name, slug: s.slug, hasOwn: s.products.some((p) => p.source === 'own'), published: s.published })} className="btn-ghost">
+                <button
+                  type="button"
+                  onClick={() => setShare({ name: s.name, slug: s.slug, hasOwn: s.products.some((p) => p.source === 'own'), published: s.published })}
+                  className="btn-ghost"
+                >
                   <Send className="h-4 w-4" aria-hidden /> Divulgar
                 </button>
                 <button type="button" onClick={() => removeLocal(s.slug)} className="btn-ghost">
@@ -89,7 +117,12 @@ export default function StoresView({ stores, demo, maxStores, planName }: { stor
           </article>
         ))}
         {stores.map((s) => (
-          <StoreRow key={s.slug} store={s} demo={demo} onShare={() => setShare({ name: s.name, slug: s.slug, hasOwn: s.channels.includes('ESTOQUE_PROPRIO'), published: s.published })} />
+          <StoreRow
+            key={s.slug}
+            store={s}
+            demo={demo}
+            onShare={() => setShare({ name: s.name, slug: s.slug, hasOwn: s.channels.includes('ESTOQUE_PROPRIO'), published: s.published })}
+          />
         ))}
         {atLimit ? (
           <div className="rounded-lg border-2 border-dashed border-slate-300 p-6 text-sm text-slate-500">
@@ -163,7 +196,9 @@ function StoreRow({ store, demo, onShare }: { store: StoreOverview; demo: boolea
       {/* Prévia da loja */}
       <div className="relative p-6 text-white" style={{ background: store.color }}>
         <div className="flex items-center justify-between">
-          <span className={`rounded-md px-2 py-1 text-[11px] font-semibold ${published ? 'bg-white text-emerald-700' : 'bg-black/25 text-white'}`}>{published ? '● No ar' : 'Fora do ar'}</span>
+          <span className={`rounded-md px-2 py-1 text-[11px] font-semibold ${published ? 'bg-white text-emerald-700' : 'bg-black/25 text-white'}`}>
+            {published ? '● No ar' : 'Fora do ar'}
+          </span>
           <span className="text-xs text-white/80">{store.productCount} produtos</span>
         </div>
         <p className="mt-6 font-display text-2xl font-extrabold tracking-tight">{store.name}</p>
@@ -205,7 +240,10 @@ function StoreRow({ store, demo, onShare }: { store: StoreOverview; demo: boolea
         </div>
 
         <div className="mt-auto flex flex-wrap gap-2 pt-5">
-          <Link href={`/painel/lojas/${store.slug}/editar`} className="btn-dark">
+          <Link href={`/painel/lojas/${store.slug}/editar?passo=produtos`} className="btn-dark">
+            <Package className="h-4 w-4" aria-hidden /> Produtos
+          </Link>
+          <Link href={`/painel/lojas/${store.slug}/editar`} className="btn-ghost">
             <Palette className="h-4 w-4" aria-hidden /> Editar loja
           </Link>
           <button type="button" onClick={onShare} className="btn-ghost">

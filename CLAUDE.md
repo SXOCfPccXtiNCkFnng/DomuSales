@@ -130,7 +130,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
   nicho só, por faixa de preço; produto próprio junto com parceiro, "Pronta entrega". Cada produto
   tem categoria opcional na criação, com sugestões do nicho (`subcats` em themes.ts).
 - Editar loja em `/painel/lojas/<slug>/editar` (mesma tela da criação, `StoreWizard` com `initial`;
-  `updateStoreAction` mantém o id dos produtos que ficam, para não perder cliques e vendas). Na
+  `updateStoreAction` mantém o id dos produtos que ficam, para não perder cliques e vendas). Na edição, todo passo tem "Salvar" (grava na hora, mantém no ar ou rascunho como estava), e Minhas lojas tem o atalho "Produtos" (`?passo=produtos`), pedido do Alan para mexer só nos produtos sem passar pelos 4 passos. Na
   demonstração edita a loja de teste do localStorage. Produto colado ou próprio aceita foto (toque na
   miniatura; `lib/store/image-client.ts` reduz no navegador e envia).
 - Google sem configurar nada (`src/lib/seo.ts`): cada produto tem página própria

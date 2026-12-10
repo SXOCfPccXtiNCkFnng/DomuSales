@@ -331,9 +331,15 @@ export default function StoreWizard({
                 <button type="button" onClick={() => setStep((s) => s - 1)} className="btn h-9 min-h-0 px-3 text-[13px] text-slate-600 hover:bg-slate-100">
                   <ArrowLeft className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Voltar</span>
                 </button>
-                <button type="button" onClick={next} className="btn-primary h-9 min-h-0 px-3.5 text-[13px]">
-                  Continuar <ArrowRight className="h-4 w-4" aria-hidden />
-                </button>
+                {editing ? (
+                  <button type="button" disabled={saving} onClick={() => submit(initial!.published)} className="btn-primary h-9 min-h-0 px-3.5 text-[13px] disabled:opacity-70">
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />} {saving ? 'Salvando…' : 'Salvar'}
+                  </button>
+                ) : (
+                  <button type="button" onClick={next} className="btn-primary h-9 min-h-0 px-3.5 text-[13px]">
+                    Continuar <ArrowRight className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -487,9 +493,23 @@ export default function StoreWizard({
               <span />
             )}
             {step < STEPS.length - 1 ? (
-              <button type="button" onClick={next} className="btn-primary h-11 min-h-0">
-                Continuar <ArrowRight className="h-4 w-4" aria-hidden />
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {/* Loja que já existe: salva daqui mesmo, sem passar pelos outros passos. */}
+                {editing && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => submit(initial!.published)}
+                    className="btn h-11 min-h-0 bg-slate-100 text-domu-navy hover:bg-slate-200 disabled:opacity-60"
+                  >
+                    {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
+                    {saving ? 'Salvando…' : initial!.published ? 'Salvar (continua no ar)' : 'Salvar'}
+                  </button>
+                )}
+                <button type="button" onClick={next} className="btn-primary h-11 min-h-0">
+                  Continuar <ArrowRight className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
             ) : (
               <div className="flex flex-wrap gap-2">
                 <button
