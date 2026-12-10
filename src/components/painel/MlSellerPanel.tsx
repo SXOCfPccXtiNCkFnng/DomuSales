@@ -51,14 +51,21 @@ export function MlConnectCard({ ml, demo, notice }: { ml: MlSellerState; demo: b
       <ChannelIcon channel="MERCADO_LIVRE" size={48} className="!rounded-lg" />
       <div className="min-w-0 flex-1">
         <p className="font-display text-lg font-bold leading-tight text-domu-navy">
-          {ml.connected ? `Sua loja no Mercado Livre${ml.nickname ? `: ${ml.nickname}` : ''}` : 'Vende no Mercado Livre? Traga os seus anúncios'}
+          {ml.connected ? `Sua loja no Mercado Livre${ml.nickname ? `: ${ml.nickname}` : ''}` : 'Sua loja de vendedor no Mercado Livre'}
         </p>
         <p className="mt-1 text-sm leading-relaxed text-slate-500">
           {ml.connected
             ? `${ml.listings.length.toLocaleString('pt-BR')} anúncios ativos e pausados. Preço, foto e vendas se atualizam sozinhos a cada 6 horas${ml.lastSync ? ` (última vez: ${fmt.format(new Date(ml.lastSync))})` : ''}.`
             : ml.failed
               ? (ml.error ?? 'O Mercado Livre pediu para conectar de novo.')
-              : 'Entre com a sua conta de vendedor do Mercado Livre. Todos os anúncios aparecem aqui, você escolhe quais vão para a loja, e as vendas do ML entram no seu painel.'}
+              : 'Para quem vende no Mercado Livre com anúncios próprios. Entre com a sua conta de vendedor: todos os anúncios aparecem aqui, você escolhe quais vão para a loja, e as vendas do ML entram no seu painel.'}
+        </p>
+        <p className="mt-1.5 text-[12px] text-slate-500">
+          É afiliado do ML (ganha comissão divulgando produtos de outros)? Isso fica em{' '}
+          <Link href="/painel/programas" className="font-semibold text-domu-blue hover:underline">
+            Programas
+          </Link>
+          , não aqui.
         </p>
         {msg && (
           <p role="status" className={`mt-2 text-[13px] ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>
@@ -74,12 +81,12 @@ export function MlConnectCard({ ml, demo, notice }: { ml: MlSellerState; demo: b
         )}
         {!ml.connected &&
           (demo ? (
-            <span className="btn-dark h-10 min-h-0 cursor-not-allowed text-[13px] opacity-60">Conectar Mercado Livre</span>
+            <span className="btn-dark h-10 min-h-0 cursor-not-allowed text-[13px] opacity-60">Conectar minha loja do ML</span>
           ) : (
             // Navegação completa: a rota manda para o login do Mercado Livre.
             // eslint-disable-next-line @next/next/no-html-link-for-pages
             <a href="/api/mercadolivre/conectar" className="btn-dark h-10 min-h-0 text-[13px]">
-              {ml.failed ? 'Conectar de novo' : 'Conectar Mercado Livre'}
+              {ml.failed ? 'Conectar de novo' : 'Conectar minha loja do ML'}
             </a>
           ))}
         {linked && (

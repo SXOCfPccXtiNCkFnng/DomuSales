@@ -178,7 +178,7 @@ export default function ProductsView({
             [
               ['todos', 'Todos'],
               ['meus', 'Cadastrados por mim'],
-              ['ml', `Do Mercado Livre${ml.listings.length ? ` (${ml.listings.length.toLocaleString('pt-BR')})` : ''}`],
+              ['ml', `Minha loja no ML${ml.listings.length ? ` (${ml.listings.length.toLocaleString('pt-BR')})` : ''}`],
             ] as [Origin, string][]
           ).map(([id, label]) => (
             <button

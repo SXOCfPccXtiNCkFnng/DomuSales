@@ -297,7 +297,17 @@ function ProgramCard({
               </span>
             </label>
           ) : id === 'MERCADO_LIVRE' ? (
-            <MlLinkField saved={mlTag?.word ?? null} onSaved={onTagSaved} />
+            <>
+              <MlLinkField saved={mlTag?.word ?? null} onSaved={onTagSaved} />
+              <p className="mx-5 mb-4 rounded-md bg-slate-50 p-3 text-[12px] leading-relaxed text-slate-600">
+                Aqui é a sua conta de <strong className="font-semibold text-domu-navy">afiliado</strong>: comissão nos produtos de outros vendedores. Vende no Mercado Livre com
+                anúncios seus?{' '}
+                <Link href="/painel/produtos?origem=ml" className="font-semibold text-domu-blue hover:underline">
+                  Conecte a sua loja de vendedor em Produtos
+                </Link>
+                .
+              </p>
+            </>
           ) : (
             <span className="mt-auto" />
           )}
