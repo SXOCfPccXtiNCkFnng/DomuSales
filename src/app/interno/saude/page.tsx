@@ -112,10 +112,11 @@ export default async function InternoSaude() {
     },
     {
       label: 'Loja no Google: buscas (Search Console)',
-      status: has('GOOGLE_SERVICE_ACCOUNT_JSON') ? 'ok' : 'warn',
-      detail: has('GOOGLE_SERVICE_ACCOUNT_JSON')
-        ? `Ligado na propriedade ${process.env.GSC_SITE_URL || 'sc-domain:domutech.digital'}: cada loja vê as buscas das páginas dela.`
-        : 'Sem GOOGLE_SERVICE_ACCOUNT_JSON: a tela "Loja no Google" não mostra as buscas.',
+      status: has('GOOGLE_SERVICE_ACCOUNT_JSON') || has('GOOGLE_OAUTH_REFRESH_TOKEN') ? 'ok' : 'warn',
+      detail:
+        has('GOOGLE_SERVICE_ACCOUNT_JSON') || has('GOOGLE_OAUTH_REFRESH_TOKEN')
+          ? `Ligado na propriedade ${process.env.GSC_SITE_URL || 'sc-domain:domutech.digital'}: cada loja vê as buscas das páginas dela.`
+          : 'Sem GOOGLE_SERVICE_ACCOUNT_JSON (nem GOOGLE_OAUTH_*): a tela "Loja no Google" não mostra as buscas.',
     },
     {
       label: 'Sincronização automática (Vercel Cron)',

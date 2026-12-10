@@ -6,8 +6,10 @@ import type { SearchData, SearchRow, SearchTotals } from './types';
 
 /**
  * Como a loja aparece nas buscas do Google, pela API oficial do Search Console.
- * Uma conta de serviço do Google Cloud (GOOGLE_SERVICE_ACCOUNT_JSON, o arquivo JSON inteiro) com
- * acesso de leitura à propriedade do domínio no Search Console (GSC_SITE_URL, padrão sc-domain:domutech.digital).
+ * Dois jeitos de entrar (GSC_SITE_URL, padrão sc-domain:domutech.digital):
+ * - conta de serviço do Google Cloud (GOOGLE_SERVICE_ACCOUNT_JSON, o arquivo JSON inteiro) adicionada como usuária no Search Console;
+ * - ou a conta Google do dono da propriedade, autorizada uma vez (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET e
+ *   GOOGLE_OAUTH_REFRESH_TOKEN), para quando o Search Console não aceita a conta de serviço.
  * Cada loja só vê as páginas dela (filtro pelo endereço /<loja>). Os dados do Google chegam com 2 a 3 dias de atraso.
  */
 
@@ -27,7 +29,14 @@ function serviceAccount(): ServiceAccount | null {
   }
 }
 
-export const searchConsoleEnabled = () => Boolean(serviceAccount());
+function oauthUser(): { id: string; secret: string; refresh: string } | null {
+  const id = process.env.GOOGLE_OAUTH_CLIENT_ID;
+  const secret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+  const refresh = process.env.GOOGLE_OAUTH_REFRESH_TOKEN;
+  return id && secret && refresh ? { id, secret, refresh } : null;
+}
+
+export const searchConsoleEnabled = () => Boolean(oauthUser() || serviceAccount());
 
 let token: { value: string; exp: number } | null = null;
 
@@ -35,6 +44,20 @@ const b64url = (v: string | Buffer) => Buffer.from(v).toString('base64').replace
 
 async function accessToken(): Promise<string> {
   if (token && token.exp > Date.now() + 60_000) return token.value;
+  const user = oauthUser();
+  if (user) {
+    // Conta do dono: troca o refresh token (não vence enquanto o app estiver "Em produção") por um token de 1 hora.
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', client_id: user.id, client_secret: user.secret, refresh_token: user.refresh }),
+      cache: 'no-store',
+    });
+    const data = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error_description?: string; error?: string };
+    if (!res.ok || !data.access_token) throw new Error(`token: ${data.error_description ?? data.error ?? res.status}`);
+    token = { value: data.access_token, exp: Date.now() + (data.expires_in ?? 3600) * 1000 };
+    return token.value;
+  }
   const sa = serviceAccount();
   if (!sa) throw new Error('sem conta de serviço');
   const now = Math.floor(Date.now() / 1000);
