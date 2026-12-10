@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Flame, LayoutDashboard, LogOut, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plug, Settings, ShieldCheck, Sparkles, Store, X } from 'lucide-react';
+import { BarChart3, Flame, LayoutDashboard, LogOut, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plug, Settings, ShieldCheck, Sparkles, Store, X, Send } from 'lucide-react';
 import { logoutAction } from '@/lib/auth/actions';
 import { Logo } from '@/components/brand';
 import { SIDEBAR_COOKIE } from '@/lib/painel-ui';
@@ -16,6 +16,7 @@ const NAV = [
   { href: '/painel/vendas', label: 'Vendas', icon: BarChart3 },
   { href: '/painel/dicas', label: 'Dicas da IA', icon: Sparkles, badge: 'Pro' },
   { href: '/painel/atendente', label: 'Atendente IA', icon: MessageCircle, badge: 'Pro' },
+  { href: '/painel/disparos', label: 'Disparos', icon: Send, badge: 'Pro' },
   { href: '/painel/configuracoes', label: 'Configurações', icon: Settings },
 ];
 

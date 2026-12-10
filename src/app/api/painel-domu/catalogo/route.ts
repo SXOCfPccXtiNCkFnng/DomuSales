@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { isPanelRequest } from '@/lib/painel-domu/client';
 import { productPath, SITE_URL } from '@/lib/seo';
 import { clickHref } from '@/lib/track';
+import { whatsappAllowed } from '@/lib/painel-domu/access';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,7 +66,9 @@ export async function GET(req: NextRequest) {
     ];
   });
 
+  const access = await whatsappAllowed(account);
   return NextResponse.json({
+    allowed: access.allowed,
     owner: owner.name,
     stores: (stores ?? []).map((s) => ({ name: s.name, slug: s.slug, url: `${SITE_URL}/${s.slug}`, about: s.about })),
     products,

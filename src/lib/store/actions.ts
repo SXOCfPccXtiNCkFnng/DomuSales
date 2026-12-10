@@ -11,6 +11,7 @@ import { checkSlug, checkStoreDraft, cleanHighlights, normalizeWhatsapp, parsePr
 import { DEFAULT_FONT, DEFAULT_HERO } from './look';
 import { LIBRARY_BACKGROUNDS } from './themes';
 import { withAmazonTag } from '@/lib/links/amazon-tag';
+import { withMlTag } from '@/lib/links/ml-tag';
 
 /** Depois de criar ou editar: a lista de lojas e o painel atualizam sem precisar dar F5. */
 function refreshStorePaths(slug: string, previousSlug?: string, accountId?: string) {
@@ -103,13 +104,28 @@ function sanitize(input: StoreDraft): StoreDraft {
   };
 }
 
-/** Tag de afiliado da Amazon salva em Programas (null se não tiver). */
-async function amazonTagOf(db: NonNullable<ReturnType<typeof supabaseAdmin>>, accountId: string): Promise<string | null> {
-  const { data } = await db.from('affiliate_accounts').select('affiliate_tag').eq('account_id', accountId).eq('channel', 'AMAZON').maybeSingle<{ affiliate_tag: string | null }>();
-  return data?.affiliate_tag ?? null;
+type AffiliateTags = { amazon: string | null; ml: string | null };
+
+/** IDs de afiliado salvos em Programas: tag da Amazon e etiqueta do Mercado Livre. */
+async function affiliateTagsOf(db: NonNullable<ReturnType<typeof supabaseAdmin>>, accountId: string): Promise<AffiliateTags> {
+  const { data } = await db
+    .from('affiliate_accounts')
+    .select('channel, affiliate_tag')
+    .eq('account_id', accountId)
+    .in('channel', ['AMAZON', 'MERCADO_LIVRE'])
+    .returns<{ channel: string; affiliate_tag: string | null }[]>();
+  const of = (c: string) => data?.find((r) => r.channel === c)?.affiliate_tag ?? null;
+  return { amazon: of('AMAZON'), ml: of('MERCADO_LIVRE') };
 }
 
-function productRow(p: StoreDraft['products'][number], amazonTag: string | null = null) {
+/** Link do produto com o ID de afiliado da pessoa (Amazon: tag; Mercado Livre: etiqueta). */
+function affiliateUrl(url: string | null, channel: string, tags: AffiliateTags): string | null {
+  if (channel === 'AMAZON') return withAmazonTag(url, tags.amazon);
+  if (channel === 'MERCADO_LIVRE') return withMlTag(url, tags.ml);
+  return url;
+}
+
+function productRow(p: StoreDraft['products'][number], tags: AffiliateTags = { amazon: null, ml: null }) {
   const catalog = p.catalogId ? DEMO_PRODUCTS.find((x) => x.id === p.catalogId) : undefined;
   const price = parsePrice(p.price);
   const old = typeof p.oldPrice === 'number' && Number.isFinite(p.oldPrice) && price !== null && p.oldPrice > price ? Math.round(p.oldPrice * 100) / 100 : null;
@@ -121,7 +137,7 @@ function productRow(p: StoreDraft['products'][number], amazonTag: string | null 
     price,
     old_price: catalog?.oldPrice ?? old,
     image_url: catalog?.image ?? (p.image || null),
-    affiliate_url: p.source === 'own' ? null : withAmazonTag(p.url ?? catalog?.url ?? null, p.channel === 'AMAZON' ? amazonTag : null),
+    affiliate_url: p.source === 'own' ? null : affiliateUrl(p.url ?? catalog?.url ?? null, p.channel, tags),
     category: p.category?.trim() || catalog?.category || null,
     commission_pct: catalog?.commissionPct ?? commission,
     external_id: externalId,
@@ -185,8 +201,8 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
   }
 
   if (draft.products.length) {
-    const amazonTag = await amazonTagOf(db, account.id);
-    const rows = draft.products.map((p) => ({ account_id: account.id, ...productRow(p, amazonTag) }));
+    const tags = await affiliateTagsOf(db, account.id);
+    const rows = draft.products.map((p) => ({ account_id: account.id, ...productRow(p, tags) }));
     const { data: products, error: pErr } = await db.from('products').insert(rows).select('id');
     if (pErr || !products) {
       await db.from('stores').delete().eq('id', store.id);
@@ -268,16 +284,16 @@ export async function updateStoreAction(originalSlug: string, input: StoreDraft)
 
   // Produtos: atualiza os que ficaram, cria os novos, na ordem da lista.
   const ids: string[] = [];
-  const amazonTag = await amazonTagOf(db, account.id);
+  const tags = await affiliateTagsOf(db, account.id);
   for (const p of draft.products) {
     if (p.dbId && current.has(p.dbId)) {
-      const { error: uErr } = await db.from('products').update(productRow(p, amazonTag)).eq('id', p.dbId).eq('account_id', account.id);
+      const { error: uErr } = await db.from('products').update(productRow(p, tags)).eq('id', p.dbId).eq('account_id', account.id);
       if (uErr) return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
       ids.push(p.dbId);
     } else {
       const { data: created, error: iErr } = await db
         .from('products')
-        .insert({ account_id: account.id, ...productRow(p, amazonTag) })
+        .insert({ account_id: account.id, ...productRow(p, tags) })
         .select('id')
         .single<{ id: string }>();
       if (iErr || !created) return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };

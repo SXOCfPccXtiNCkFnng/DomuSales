@@ -6,6 +6,7 @@ import { currentAccount } from '@/lib/auth/session';
 import { CHANNEL_IDS, type Channel } from '@/lib/channels';
 import { parsePrice } from '@/lib/store/rules';
 import { isAmazonTag } from '@/lib/links/amazon-tag';
+import { isMlHost, isMlShortHost, mlTagFromUrl, retagMl } from '@/lib/links/ml-tag';
 
 /**
  * Ações do painel que gravam no banco. Sem banco (demonstração), conferem os dados e
@@ -144,4 +145,85 @@ export async function deleteStoreAction(slug: string, confirm: string): Promise<
   if (ids.length) await c.db.from('products').delete().in('id', ids).eq('account_id', c.account.id);
   revalidatePath('/painel', 'layout');
   return { ok: true };
+}
+
+/** Segue o link curto do ML (meli.la) até o endereço com a etiqueta, sem sair dos domínios do ML. */
+async function expandMlLink(link: string): Promise<string> {
+  let url = link;
+  for (let i = 0; i < 4; i++) {
+    const host = new URL(url).hostname;
+    if (!isMlShortHost(host) && !(isMlHost(host) && !mlTagFromUrl(url))) return url;
+    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; DomuSales/1.0)' } });
+    const next = res.headers.get('location');
+    if (!next) return url;
+    const resolved = new URL(next, url);
+    if (resolved.protocol !== 'https:' || !(isMlHost(resolved.hostname) || isMlShortHost(resolved.hostname))) return url;
+    url = resolved.toString();
+  }
+  return url;
+}
+
+/**
+ * Mercado Livre: a pessoa cola UM link gerado no ML (meli.la ou o endereço com matt_word).
+ * Tiramos a etiqueta e o número da conta e colocamos em todos os links de produto do ML.
+ */
+export async function saveMlLinkAction(input: { link: string }): Promise<{ ok: true; tag: string; demo?: boolean; updated?: number } | { ok: false; error: string }> {
+  const link = String(input?.link ?? '').trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(link);
+  } catch {
+    return { ok: false, error: 'Cole o link inteiro, começando com https://.' };
+  }
+  if (parsed.protocol !== 'https:' || !(isMlHost(parsed.hostname) || isMlShortHost(parsed.hostname))) {
+    return { ok: false, error: 'Esse não é um link do Mercado Livre. Gere o link no botão Compartilhar do produto, no app ou site do ML.' };
+  }
+  let tag: string | null = null;
+  try {
+    tag = mlTagFromUrl(await expandMlLink(link));
+  } catch {
+    return { ok: false, error: 'Não conseguimos abrir esse link agora. Tente de novo.' };
+  }
+  if (!tag) return { ok: false, error: 'Esse link não tem a sua etiqueta de afiliado. Use um link gerado pelo Mercado Livre logado na sua conta de afiliado.' };
+
+  const c = await ctx();
+  if (c.demo) return { ok: true, tag, demo: true };
+  if ('error' in c) return { ok: false, error: c.error! };
+  const { data: existing } = await c.db
+    .from('affiliate_accounts')
+    .select('affiliate_tag, credentials, sync_status, last_sync_at')
+    .eq('account_id', c.account.id)
+    .eq('channel', 'MERCADO_LIVRE')
+    .maybeSingle<{ affiliate_tag: string | null; credentials: string | null; sync_status: string; last_sync_at: string | null }>();
+  const { error } = await c.db.from('affiliate_accounts').upsert(
+    {
+      account_id: c.account.id,
+      channel: 'MERCADO_LIVRE',
+      affiliate_tag: tag,
+      credentials: existing?.credentials ?? null,
+      sync_status: existing?.sync_status ?? 'LINK',
+      last_sync_at: existing?.last_sync_at ?? null,
+    },
+    { onConflict: 'account_id,channel' },
+  );
+  if (error) return { ok: false, error: 'Não deu para salvar. Tente de novo.' };
+
+  // Produtos do ML que já estão nas lojas passam a levar a etiqueta (os gerados pelo ML ficam como estão).
+  const { data: products } = await c.db
+    .from('products')
+    .select('id, affiliate_url')
+    .eq('account_id', c.account.id)
+    .eq('channel', 'MERCADO_LIVRE')
+    .returns<{ id: string; affiliate_url: string | null }[]>();
+  let updated = 0;
+  for (const p of products ?? []) {
+    const next = retagMl(p.affiliate_url, existing?.affiliate_tag, tag);
+    if (next && next !== p.affiliate_url) {
+      const { error: uErr } = await c.db.from('products').update({ affiliate_url: next }).eq('id', p.id).eq('account_id', c.account.id);
+      if (!uErr) updated++;
+    }
+  }
+  revalidatePath('/painel/programas');
+  revalidatePath('/painel/produtos');
+  return { ok: true, tag, updated };
 }

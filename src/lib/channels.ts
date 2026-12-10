@@ -73,7 +73,7 @@ export const CHANNELS = [
     affiliateSteps: [
       'Abra Afiliados e Criadores no Mercado Livre',
       'Aceite o programa com a sua conta',
-      'Por enquanto, gere o link do produto no Mercado Livre (botão Compartilhar) e cole em Produtos',
+      'Gere um link de qualquer produto (botão Compartilhar) e cole aqui: a sua etiqueta vai para todos os produtos do ML da loja',
     ],
   },
   {

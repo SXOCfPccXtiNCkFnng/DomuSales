@@ -179,9 +179,9 @@ export const GUIDES: Guide[] = [
     channel: 'MERCADO_LIVRE',
     slug: 'mercado-livre',
     title: 'Como usar o Mercado Livre',
-    intro: 'No Mercado Livre, a comissão vem do link que você gera na sua conta de afiliado. Você cria o link de cada produto lá e cola na Domu Sales, e a venda fica com você.',
-    time: 'Uns 10 minutos para entrar no programa. Depois, alguns segundos por produto.',
-    updated: '9 de dezembro de 2026',
+    intro: 'No Mercado Livre, a comissão vai pela sua etiqueta de afiliado. Você cola um link gerado na sua conta uma vez só, e a Domu Sales coloca a sua etiqueta em todos os produtos do Mercado Livre da sua loja.',
+    time: 'Uns 10 minutos para entrar no programa. Depois, 1 minuto para conectar.',
+    updated: '10 de dezembro de 2026',
     steps: [
       {
         title: 'Entre no Programa de Afiliados do Mercado Livre',
@@ -192,23 +192,26 @@ export const GUIDES: Guide[] = [
         tip: 'A comissão muda de categoria para categoria. Olhe o GANHOS na barra antes de escolher o produto.',
       },
       {
-        title: 'Gere o link do produto',
+        title: 'Gere um link, de qualquer produto',
         body: [
-          'Abra o produto no Mercado Livre, logado na sua conta.',
-          'Na barra de afiliado, clique em Gerar link (ou Compartilhar) e copie o link. Ele começa com meli.la.',
-          'Use sempre esse link. O endereço comum do produto, copiado da barra do navegador, não leva a sua comissão.',
+          'Abra qualquer produto no Mercado Livre, logado na sua conta de afiliado.',
+          'Na barra de afiliado, clique em Compartilhar (ou Gerar link) e copie o link. Ele começa com meli.la.',
+        ],
+        tip: 'É um link só, uma vez. Ele carrega a sua etiqueta de afiliado, que vale para todos os produtos.',
+      },
+      {
+        title: 'Cole em Programas',
+        body: [
+          'Na Domu Sales, abra Programas, ligue o Mercado Livre e cole o link no campo do cartão. Clique em Salvar.',
+          'Pronto: os produtos do Mercado Livre que você já tem e os que colocar depois vão com a sua etiqueta.',
         ],
       },
       {
-        title: 'Cole na Domu Sales',
+        title: 'Coloque os produtos na loja',
         body: [
-          'No painel da Domu Sales, cole o link em Produtos. Para muitos de uma vez, use a aba Vários links na loja: um link por linha.',
+          'Em Produtos, cole o endereço do produto do Mercado Livre (pode ser o da barra do navegador). Para muitos de uma vez, use a aba Vários links na loja: um link por linha.',
           'Se o nome ou o preço não vierem sozinhos, é só digitar (na aba Vários links, pelo botão Completar).',
         ],
-      },
-      {
-        title: 'Ligue o Mercado Livre em Programas',
-        body: ['Em Programas, ligue o Mercado Livre. Não precisa colar nada: a comissão já está no link que você gerou.'],
       },
       {
         title: 'Cadastre como você quer receber',

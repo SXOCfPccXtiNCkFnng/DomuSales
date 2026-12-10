@@ -15,6 +15,8 @@ export const PLANS: {
   stores: number;
   /** Quantos produtos a conta pode ter somando todas as lojas (null: sem limite). */
   products: number | null;
+  /** Mensagens de disparo no WhatsApp por mês (0: sem disparos). Provisório. */
+  whatsappMessages: number;
   features: string[];
 }[] = [
   {
@@ -25,6 +27,7 @@ export const PLANS: {
     cta: 'Começar no Essencial',
     stores: 1,
     products: 100,
+    whatsappMessages: 0,
     features: ['1 loja com endereço próprio', 'Até 100 produtos, com ou sem estoque', 'Produtos em alta das grandes lojas', 'Pedidos dos seus produtos pelo WhatsApp', 'Cliques por produto e por dia'],
   },
   {
@@ -36,6 +39,7 @@ export const PLANS: {
     highlight: true,
     stores: 3,
     products: null,
+    whatsappMessages: 1000,
     features: ['Até 3 lojas', 'Produtos sem limite', 'Atendente de IA no seu WhatsApp', 'Dicas da IA toda semana', 'Vendas presenciais no mesmo painel', 'Seu próprio domínio'],
   },
 ];

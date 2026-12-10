@@ -89,7 +89,12 @@ mercado: seellfy.com (construtor de loja de afiliado).
   passou a exigir token); os outros lendo a página (`fetch-page.ts` com proteção contra endereço
   interno, `metadata.ts` lê JSON-LD e OpenGraph). Amazon tem leitura própria (`links/amazon.ts`: título, preço do bloco corePrice e foto; segue `link.amazon`/`amzn.to`; com captcha, o nome sai do endereço do produto). Magalu, Shein, AliExpress e TikTok
   bloqueiam robôs: o bloqueio é detectado e a pessoa digita à mão.
-- ID de afiliado em Programas: só a Amazon tem o campo (tag `sualoja-20`, `lib/links/amazon-tag.ts`); ao salvar a loja, links da Amazon sem `tag=` ganham a tag da pessoa (`amzn.to` e `link.amazon` ficam como estão). Na Shopee não precisa: a API já gera o link com a conta conectada.
+- Mercado Livre (dez/2026, teste do Alan confirmou que o link montado conta clique): em Programas a pessoa cola UM
+  link gerado no ML (meli.la, seguido só dentro dos domínios do ML); `saveMlLinkAction` tira `matt_word`
+  (etiqueta) e `matt_tool` (número fixo da conta), guarda `etiqueta:número` em `affiliate_tag` e reescreve os
+  produtos do ML; ao salvar a loja, `withMlTag` (`lib/links/ml-tag.ts`) põe a etiqueta nos links do ML sem ela
+  (`/social/` e meli.la ficam como estão).
+- ID de afiliado em Programas: a Amazon tem o campo (tag `sualoja-20`, `lib/links/amazon-tag.ts`); ao salvar a loja, links da Amazon sem `tag=` ganham a tag da pessoa (`amzn.to` e `link.amazon` ficam como estão). Na Shopee não precisa: a API já gera o link com a conta conectada.
 - **Decisão do Alan (dez/2026): nada manual e nada na conta dele.** A comissão é sempre do cliente, pela API Shopee **dele** (a Open API é liberada a pedido, no suporte da Shopee, uns 5 dias úteis; o Alan pediu a dele em 9/dez). Enquanto o cliente não conecta: a chave da Domu (`SHOPEE_AFFILIATE_APP_ID`/`SECRET`, `platformShopeeCreds` em `shopee/creds.ts`) é usada **só para ler** nome, preço, foto e "Em alta", e os produtos ficam com link comum; **nunca** gera link com a chave da Domu. Ao conectar (e a cada sincronização), `shopee/relink.ts` troca os links comuns `shopee.com.br` pelos links de afiliado dele.
 - Guias "Como conectar" por programa: `lib/guides.ts` (dados) e `/guias/<programa>` (página, botão "Baixar em PDF" pela impressão do navegador). Link no cartão em Programas e em Produtos. Shopee, Amazon e Mercado Livre (dez/2026); a loja com produto da Amazon mostra no rodapé o aviso exigido pela Amazon; `guias` está reservado em rules.ts. Na tela, os campos usam os nomes da Shopee: AppID e Senha (Secret).
 - Em alta (Produtos): sempre aparece, mesmo sem a API do cliente (chave da Domu, só leitura), com busca, ordem e atalhos "Para a sua loja" (`lib/painel/suggest.ts`: produtos mais clicados, categorias dele e nicho da loja; produto próprio não entra). "Colocar na loja" leva o produto para a loja; sem a conta conectada vai com link comum e troca sozinho ao conectar.
@@ -188,7 +193,13 @@ mercado: seellfy.com (construtor de loja de afiliado).
   sem assinatura de lá), vertical `loja` (`lojaPrompt.ts`, `lojaTools.ts`: buscar_produto, chamar_dono,
   passar_pedido; avisos por e-mail para o dono). A IA lê o catálogo daqui na hora:
   `/api/painel-domu/catalogo?account=` (só lojas no ar; link de parceira com `/r/...&o=whatsapp`).
-  Falta: desligar a atendente quando a conta sai do Pro ou para de pagar; disparos.
+  Liga e desliga sozinho: o PainelDomu pergunta a `/api/painel-domu/acesso?account=` (`lib/painel-domu/access.ts`:
+  plano Pro e `billingAccess` ok) antes de responder, disparar ou criar modelos (`domuSalesGate` lá); sem
+  resposta, bloqueia. Disparos (`/painel/disparos`, `DispatchView`, `campaigns-server.ts`, `sendCampaignAction`):
+  3 mensagens da loja aprovadas pela Meta (novidade_loja, oferta_loja_imagem, retomar_contato_loja, criadas
+  sozinhas ao conectar), "preencher com um produto", agendar, para todos os contatos que conversaram com a loja
+  (opt-out fica de fora); limite `whatsappMessages` em plans.ts (Pro 1000/mês, provisório). No PainelDomu:
+  `/api/internal/sales/campaigns` e `lib/campaignCreate.ts` (criação de campanha separada da rota).
 - No ar em `sales.domutech.digital` (Vercel), repositório no git.
 
 ## Próximos passos

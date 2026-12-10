@@ -9,7 +9,8 @@ import { ChannelIcon } from '@/components/brand';
 import { PageHeader } from '@/components/painel/ui';
 import { DIRECT_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels';
 import { formatMetric, hydrate, metricOf, periodDays, sumDays, type Day, type SerialDay } from '@/lib/metrics';
-import { saveProgramAction } from '@/lib/painel/actions';
+import { saveMlLinkAction, saveProgramAction } from '@/lib/painel/actions';
+import { parseMlTag } from '@/lib/links/ml-tag';
 import type { ProgramConnection } from '@/lib/painel/queries';
 import { connectShopeeAction, disconnectShopeeAction, syncShopeeNowAction } from '@/lib/shopee/actions';
 
@@ -129,6 +130,7 @@ export default function ProgramsView({
             onToggle={() => toggle(p.id)}
             tag={tags[p.id] ?? ''}
             onTag={(v) => onTag(p.id, v)}
+            onTagSaved={(v) => setTags((t) => ({ ...t, [p.id]: v }))}
             history={history}
             connection={connections[p.id]}
             onConnection={(conn) => setConnections((c) => ({ ...c, [p.id]: conn }))}
@@ -187,6 +189,7 @@ function ProgramCard({
   onToggle,
   tag,
   onTag,
+  onTagSaved,
   history,
   connection,
   onConnection,
@@ -197,6 +200,7 @@ function ProgramCard({
   onToggle: () => void;
   tag: string;
   onTag: (v: string) => void;
+  onTagSaved: (v: string) => void;
   history: Day[];
   connection?: ProgramConnection;
   onConnection: (c: ProgramConnection) => void;
@@ -208,6 +212,7 @@ function ProgramCard({
   const steps = program.affiliateSteps?.length ? program.affiliateSteps : DEFAULT_STEPS;
   const connected = connection?.status === 'CONNECTED';
   const guide = guideFor(id);
+  const mlTag = id === 'MERCADO_LIVRE' ? parseMlTag(tag) : null;
   const statusLabel =
     id === 'SHOPEE'
       ? connected
@@ -222,7 +227,11 @@ function ProgramCard({
             ? 'Falta colar a sua tag de afiliado'
             : 'Comissão automática com a sua tag'
         : id === 'MERCADO_LIVRE'
-          ? 'Cole o link gerado no Mercado Livre: a comissão vai nele'
+          ? mlTag
+            ? `Etiqueta ${mlTag.word} salva · links do ML com a sua comissão`
+            : on
+              ? 'Falta colar um link gerado no Mercado Livre'
+              : 'Comissão automática com a sua etiqueta'
           : 'Por enquanto: cole o link · conexão direta em breve';
 
   return (
@@ -232,7 +241,7 @@ function ProgramCard({
         <ChannelIcon channel={id} size={48} className="!rounded-lg" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-bold leading-tight text-domu-navy">{program.label}</p>
-          <p className={`mt-0.5 text-xs ${connected || (id === 'AMAZON' && on && tag.trim()) ? 'text-emerald-700' : 'text-slate-500'}`}>{statusLabel}</p>
+          <p className={`mt-0.5 text-xs ${connected || (id === 'AMAZON' && on && tag.trim()) || (on && mlTag) ? 'text-emerald-700' : 'text-slate-500'}`}>{statusLabel}</p>
           {guide && (
             <Link href={`/guias/${guide.slug}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-domu-blue hover:underline">
               <BookOpen className="h-3.5 w-3.5" aria-hidden /> Como conectar (guia)
@@ -287,6 +296,8 @@ function ProgramCard({
                 Fica no Portal de Associados, no canto de cima. Colocamos a tag nos links da Amazon que você colar sem ela, para a comissão ser sua.
               </span>
             </label>
+          ) : id === 'MERCADO_LIVRE' ? (
+            <MlLinkField saved={mlTag?.word ?? null} onSaved={onTagSaved} />
           ) : (
             <span className="mt-auto" />
           )}
@@ -324,6 +335,36 @@ function ProgramCard({
         </div>
       )}
     </article>
+  );
+}
+
+/** Mercado Livre: cola um link gerado no ML e a etiqueta vai para todos os links de produto do ML. */
+function MlLinkField({ saved, onSaved }: { saved: string | null; onSaved: (tag: string) => void }) {
+  const [link, setLink] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const save = () =>
+    start(async () => {
+      const res = await saveMlLinkAction({ link });
+      if (!res.ok) return setMsg({ ok: false, text: res.error });
+      onSaved(res.tag);
+      setLink('');
+      setMsg({ ok: true, text: res.updated ? `Pronto: ${res.updated} produto(s) do ML já estão com a sua etiqueta.` : 'Pronto: os links do ML vão com a sua etiqueta.' });
+    });
+  return (
+    <div className="mt-auto grid gap-1.5 p-5 pt-4 text-xs font-medium text-slate-600">
+      <label htmlFor="ml-link">{saved ? 'Trocar a etiqueta (cole outro link gerado no ML)' : 'Cole um link gerado no Mercado Livre'}</label>
+      <div className="flex gap-2">
+        <input id="ml-link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meli.la/..." autoComplete="off" className={inputClass} />
+        <button type="button" onClick={save} disabled={pending || !link.trim()} className="btn-primary h-10 min-h-0 shrink-0 px-4 text-[13px] disabled:opacity-60">
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : 'Salvar'}
+        </button>
+      </div>
+      <span className="font-normal leading-relaxed text-slate-500">
+        Basta um link: no ML, abra qualquer produto, toque em Compartilhar e copie o link. Tiramos dele a sua etiqueta e colocamos em todos os produtos do ML da sua loja.
+      </span>
+      {msg && <span className={`font-normal ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</span>}
+    </div>
   );
 }
 
