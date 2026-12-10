@@ -9,6 +9,7 @@ import { ChannelBadge, ProductThumb } from '@/components/brand';
 import { brl, isOwn, type Product } from '@/lib/demo';
 import { CHANNEL_LABELS, detectChannel } from '@/lib/channels';
 import type { PanelProduct } from '@/lib/painel/queries';
+import type { CatalogResult } from '@/lib/shopee/offers';
 import { slugify } from '@/lib/store/rules';
 import type { MlSellerState } from '@/lib/mercadolivre/queries';
 import { MlConnectCard, MlListings } from '@/components/painel/MlSellerPanel';
@@ -17,6 +18,7 @@ import { moreOffersAction } from '@/lib/shopee/actions';
 
 type StoreRef = { slug: string; name: string };
 type Origin = 'todos' | 'meus' | 'ml';
+type Tab = 'meus' | 'alta' | 'afiliar';
 
 /** Ordem do Em alta, aplicada na tela sobre tudo o que já carregou (inclusive "Ver mais"). */
 const ALTA_SORTS = [
@@ -30,7 +32,7 @@ const ALTA_SORTS = [
 ] as const;
 type AltaSort = (typeof ALTA_SORTS)[number]['id'];
 /** Ordens que a Shopee também entende: trocar para uma delas busca de novo, para o "Ver mais" seguir a mesma ordem. */
-const SERVER_SORTS: AltaSort[] = ['vendidos', 'comissao', 'menor-preco', 'relevancia'];
+const SERVER_SORTS: AltaSort[] = ['vendidos', 'comissao', 'menor-preco', 'maior-preco', 'relevancia'];
 const PRICE_RANGES = [
   { id: 'todos', label: 'Qualquer preço', min: 0, max: Infinity },
   { id: 'ate50', label: 'Até R$ 50', min: 0, max: 50 },
@@ -68,6 +70,7 @@ export default function ProductsView({
   initialOrigin,
   mlNotice,
   aiDescribe = false,
+  catalog = null,
 }: {
   products: PanelProduct[];
   stores: StoreRef[];
@@ -77,7 +80,9 @@ export default function ProductsView({
   /** false: ofertas com link comum (a conta Shopee ainda não foi conectada). */
   trendingAffiliate?: boolean;
   search?: { keyword: string; sort: string; sorts: { id: string; label: string }[]; suggestions?: string[] };
-  initialTab?: 'meus' | 'alta';
+  initialTab?: Tab;
+  /** "Produtos para afiliar": uma página da lista completa da Shopee (só quando a aba está aberta). */
+  catalog?: CatalogResult | null;
   demo: boolean;
   /** Loja do vendedor no Mercado Livre (anúncios trazidos pelo login do ML). */
   ml: MlSellerState;
@@ -88,11 +93,19 @@ export default function ProductsView({
   aiDescribe?: boolean;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'meus' | 'alta'>(initialTab ?? (initialOrigin ? 'meus' : demo || trendingSource === 'shopee' ? 'alta' : 'meus'));
+  const [tab, setTab] = useState<Tab>(initialTab ?? (initialOrigin ? 'meus' : demo || trendingSource === 'shopee' ? 'alta' : 'meus'));
   const [origin, setOrigin] = useState<Origin>(initialOrigin ?? 'todos');
+  // Trocar de página ou de aba pelo endereço (links da paginação, busca) leva a aba junto.
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab, catalog]);
   const showMl = tab === 'meus' && origin === 'ml';
   const unplaced = ml.listings.filter((l) => l.stores.length === 0);
-  const shopeeLive = tab === 'alta' && trendingSource === 'shopee';
+  const offersTab = tab === 'alta' || tab === 'afiliar';
+  const offerSource = tab === 'afiliar' ? (catalog?.source ?? 'none') : trendingSource;
+  const offerAffiliate = tab === 'afiliar' ? (catalog?.affiliate ?? false) : trendingAffiliate;
+  const offerError = tab === 'afiliar' ? catalog?.error : trendingError;
+  const shopeeLive = offersTab && offerSource === 'shopee';
   const [category, setCategory] = useState('Todas');
   const [q, setQ] = useState('');
   const [link, setLink] = useState('');
@@ -138,12 +151,13 @@ export default function ProductsView({
   const changeSort = (v: AltaSort) => {
     setAltaSort(v);
     if (SERVER_SORTS.includes(v) && v !== search?.sort) {
-      const q = new URLSearchParams({ aba: 'alta', ordem: v });
+      const q = new URLSearchParams({ aba: tab === 'afiliar' ? 'afiliar' : 'alta', ordem: v });
       if (search?.keyword) q.set('busca', search.keyword);
       router.push(`/painel/produtos?${q}`, { scroll: false });
     }
   };
-  const source: Product[] = tab === 'alta' ? allTrending : mine;
+  const offerList: Product[] = tab === 'afiliar' ? (catalog?.products ?? []) : allTrending;
+  const source: Product[] = offersTab ? offerList : mine;
   const categories = useMemo(() => ['Todas', ...Array.from(new Set(source.map((p) => p.category).filter(Boolean)))], [source]);
   const term = slugify(q.trim());
   const range = PRICE_RANGES.find((r) => r.id === priceRange) ?? PRICE_RANGES[0];
@@ -151,9 +165,9 @@ export default function ProductsView({
     (p) =>
       (shopeeLive || category === 'Todas' || p.category === category) &&
       (shopeeLive || !term || slugify(p.title).includes(term)) &&
-      (tab !== 'alta' || (p.price >= range.min && p.price <= range.max && p.commissionPct >= minPct)),
+      (!offersTab || (p.price >= range.min && p.price <= range.max && p.commissionPct >= minPct)),
   );
-  const list = tab === 'alta' ? sortAlta(filtered, altaSort) : filtered;
+  const list = offersTab ? sortAlta(filtered, altaSort) : filtered;
   const detected = link.trim() ? detectChannel(link) : null;
 
   const addLink = (e: React.FormEvent) => {
@@ -166,10 +180,19 @@ export default function ProductsView({
     setChoose(true);
   };
 
-  const tabs: { id: 'meus' | 'alta'; label: string }[] = [
+  const tabs: { id: Tab; label: string }[] = [
     { id: 'meus', label: `Meus produtos${products.length ? ` (${products.length})` : ''}` },
     { id: 'alta', label: 'Em alta' },
+    ...(demo ? [] : [{ id: 'afiliar' as const, label: 'Produtos para afiliar' }]),
   ];
+  /** Endereço de uma página da aba "Produtos para afiliar" (mantém busca e ordem). */
+  const catalogHref = (n: number) => {
+    const q = new URLSearchParams({ aba: 'afiliar' });
+    if (search?.keyword) q.set('busca', search.keyword);
+    if (search?.sort) q.set('ordem', search.sort);
+    if (n > 1) q.set('pagina', String(n));
+    return `/painel/produtos?${q}`;
+  };
 
   return (
     <>
@@ -229,6 +252,8 @@ export default function ProductsView({
             key={t.id}
             type="button"
             onClick={() => {
+              // A lista completa vem do servidor, página a página: abrir a aba busca a primeira.
+              if (t.id === 'afiliar' && !catalog) return router.push(catalogHref(1));
               setTab(t.id);
               setCategory('Todas');
             }}
@@ -289,7 +314,7 @@ export default function ProductsView({
 
       {shopeeLive && search && (
         <form action="/painel/produtos" className="panel mt-4 flex flex-col gap-2 p-3 sm:flex-row sm:items-center" role="search">
-          <input type="hidden" name="aba" value="alta" />
+          <input type="hidden" name="aba" value={tab === 'afiliar' ? 'afiliar' : 'alta'} />
           <label className="flex h-10 flex-1 items-center gap-2 rounded-md bg-slate-50 px-3 ring-1 ring-transparent focus-within:bg-white focus-within:ring-domu-blue">
             <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
             <span className="sr-only">Buscar na Shopee</span>
@@ -349,7 +374,11 @@ export default function ProductsView({
               <option value={15}>15% ou mais</option>
             </select>
           </label>
-          <span className="ml-auto text-xs text-slate-400">{list.length < source.length ? `${list.length.toLocaleString('pt-BR')} de ${source.length.toLocaleString('pt-BR')} produtos` : `${source.length.toLocaleString('pt-BR')} produtos`}</span>
+          <span className="ml-auto text-xs text-slate-400">
+            {list.length < source.length
+              ? `${list.length.toLocaleString('pt-BR')} de ${source.length.toLocaleString('pt-BR')} produtos`
+              : `${source.length.toLocaleString('pt-BR')} produtos`}
+          </span>
         </div>
       )}
 
@@ -387,7 +416,7 @@ export default function ProductsView({
           )}
           <MlListings listings={ml.listings} stores={stores} />
         </>
-      ) : tab === 'alta' && trendingSource === 'none' ? (
+      ) : offersTab && offerSource === 'none' ? (
         <section className="panel mt-4 max-w-2xl p-6">
           <p className="font-display text-lg font-bold text-domu-navy">Conecte a Shopee para ver os produtos em alta</p>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">
@@ -403,7 +432,7 @@ export default function ProductsView({
             </Link>
           </div>
         </section>
-      ) : tab === 'alta' && trendingSource === 'shopee' && trending.length === 0 ? (
+      ) : offersTab && offerSource === 'shopee' && offerList.length === 0 ? (
         <section className="panel mt-4 max-w-2xl p-6">
           <p className="font-display text-lg font-bold text-domu-navy">
             {trendingError
@@ -433,13 +462,13 @@ export default function ProductsView({
         <p className="mt-6 text-sm text-slate-500">Nenhum produto com esse filtro.</p>
       ) : (
         <>
-          {tab === 'alta' && trendingSource === 'shopee' && trendingAffiliate && (
+          {offersTab && offerSource === 'shopee' && offerAffiliate && (
             <p className="mt-4 text-sm text-slate-500">
               {search?.keyword ? <>Resultados para &quot;{search.keyword}&quot; na Shopee, </> : <>Ofertas da Shopee </>}com o{' '}
               <span className="font-semibold text-domu-navy">seu link de afiliado</span>. Nome, preço e foto vão juntos para a loja.
             </p>
           )}
-          {tab === 'alta' && trendingSource === 'shopee' && !trendingAffiliate && (
+          {offersTab && offerSource === 'shopee' && !offerAffiliate && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <p>
                 Pode escolher à vontade: por enquanto os produtos vão com o link comum da Shopee, ainda sem comissão. Quando você conectar a sua conta, a Domu troca todos sozinha
@@ -453,11 +482,11 @@ export default function ProductsView({
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
             {list.map((p) => {
               const mine = 'stores' in p ? (p as PanelProduct).stores : [];
-              const target = tab === 'alta' ? stores[0]?.slug : mine[0]?.slug;
-              const altaLink = tab === 'alta' && p.url && p.url !== '#' ? p.url : undefined;
+              const target = offersTab ? stores[0]?.slug : mine[0]?.slug;
+              const altaLink = offersTab && p.url && p.url !== '#' ? p.url : undefined;
               return (
                 <div key={p.id} className="group panel-link flex flex-col p-3">
-                  {tab === 'alta' ? (
+                  {offersTab ? (
                     <button type="button" onClick={() => setDetail(p)} className="text-left" aria-label={`Ver detalhes: ${p.title}`}>
                       <ProductThumb product={p} className="aspect-square !rounded-md text-base" />
                       <span className="mt-3 block">
@@ -490,11 +519,11 @@ export default function ProductsView({
                   )}
                   {target ? (
                     <Link href={editHref(target, altaLink)} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
-                      {tab === 'alta' ? 'Colocar na loja' : 'Editar na loja'}
+                      {offersTab ? 'Colocar na loja' : 'Editar na loja'}
                     </Link>
                   ) : (
                     <Link href={altaLink ? `/painel/lojas/nova?link=${encodeURIComponent(altaLink)}` : '/painel/lojas/nova'} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
-                      {tab === 'alta' ? 'Criar loja com este' : 'Criar loja'}
+                      {offersTab ? 'Criar loja com este' : 'Criar loja'}
                     </Link>
                   )}
                 </div>
@@ -509,8 +538,43 @@ export default function ProductsView({
               {moreError && <p className="text-[13px] text-red-600">{moreError}</p>}
             </div>
           )}
-          {tab === 'alta' && noMore && <p className="mt-6 text-center text-[13px] text-slate-500">Esses são todos os produtos dessa busca. Tente outra palavra.</p>}
+          {tab === 'alta' && noMore && (
+            <p className="mt-6 text-center text-[13px] text-slate-500">
+              Esses são todos os mais vendidos agora.{' '}
+              <Link href={catalogHref(1)} className="font-semibold text-domu-blue hover:underline">
+                Ver todos os produtos da Shopee
+              </Link>
+            </p>
+          )}
         </>
+      )}
+      {tab === 'afiliar' && catalog && catalog.source === 'shopee' && (catalog.page > 1 || catalog.hasNext) && (
+        <nav aria-label="Páginas" className="mt-8 flex flex-wrap items-center justify-center gap-1.5">
+          {catalog.page > 1 && (
+            <Link href={catalogHref(catalog.page - 1)} className="btn-ghost h-10 min-h-0 bg-white px-4 text-sm">
+              Anterior
+            </Link>
+          )}
+          {Array.from({ length: catalog.page + (catalog.hasNext ? 1 : 0) }, (_, i) => i + 1)
+            .filter((n) => n === 1 || Math.abs(n - catalog.page) <= 2)
+            .map((n, i, arr) => (
+              <span key={n} className="flex items-center gap-1.5">
+                {i > 0 && n - arr[i - 1] > 1 && <span className="px-1 text-slate-400">…</span>}
+                <Link
+                  href={catalogHref(n)}
+                  aria-current={n === catalog.page ? 'page' : undefined}
+                  className={`flex h-10 min-w-10 items-center justify-center rounded-md px-3 text-sm font-semibold ring-1 transition ${n === catalog.page ? 'bg-domu-navy text-white ring-domu-navy' : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-300'}`}
+                >
+                  {n}
+                </Link>
+              </span>
+            ))}
+          {catalog.hasNext && (
+            <Link href={catalogHref(catalog.page + 1)} className="btn-dark h-10 min-h-0 px-4 text-sm">
+              Próxima
+            </Link>
+          )}
+        </nav>
       )}
       <ProductDetail
         product={detail}

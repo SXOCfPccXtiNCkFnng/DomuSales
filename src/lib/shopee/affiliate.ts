@@ -147,8 +147,8 @@ function toOffer(n: OfferNode): ShopeeOffer | null {
   return offer;
 }
 
-export type OfferSort = 'vendidos' | 'comissao' | 'menor-preco' | 'relevancia';
-const SORT_TYPE: Record<OfferSort, number> = { relevancia: 1, vendidos: 2, 'menor-preco': 4, comissao: 5 };
+export type OfferSort = 'vendidos' | 'comissao' | 'menor-preco' | 'maior-preco' | 'relevancia';
+const SORT_TYPE: Record<OfferSort, number> = { relevancia: 1, vendidos: 2, 'maior-preco': 3, 'menor-preco': 4, comissao: 5 };
 
 /**
  * Produtos para a vitrine "Em alta". Sem palavra: os de melhor desempenho (listType 2).
@@ -162,6 +162,43 @@ export async function fetchOffers(creds: ShopeeCreds, opts: { keyword?: string; 
   const args = keyword ? `keyword: ${gqlString(keyword)}, sortType: ${sortType}` : `listType: 2, sortType: ${sortType}`;
   const data = await graphql<{ productOfferV2: { nodes: OfferNode[] } }>(creds, `{ productOfferV2(${args}, page: ${page}, limit: ${limit}) { nodes { ${OFFER_FIELDS} } } }`);
   return (data.productOfferV2?.nodes ?? []).map(toOffer).filter((o): o is ShopeeOffer => o !== null);
+}
+
+/**
+ * Uma página da lista. list 'top': os de melhor desempenho (listType 2, lista curta, o "Em alta").
+ * list 'all': todos os produtos com oferta (listType 0, igual ao "Todos" do portal), página a página.
+ * Com palavra, busca na Shopee inteira nos dois casos. hasNext vem do pageInfo; se a Shopee não
+ * aceitar o campo, a consulta é refeita sem ele e hasNext = página cheia.
+ */
+export async function fetchOfferPage(
+  creds: ShopeeCreds,
+  opts: { keyword?: string; sort?: OfferSort; page?: number; limit?: number; list?: 'top' | 'all' } = {},
+): Promise<{ offers: ShopeeOffer[]; hasNext: boolean }> {
+  const limit = Math.min(Math.max(opts.limit ?? 30, 1), 50);
+  const page = Math.min(Math.max(opts.page ?? 1, 1), 500);
+  const keyword = (opts.keyword ?? '').trim().slice(0, 80);
+  const sortType = SORT_TYPE[opts.sort ?? (keyword ? 'relevancia' : 'vendidos')];
+  const list = keyword ? `keyword: ${gqlString(keyword)}, ` : opts.list === 'all' ? 'listType: 0, ' : 'listType: 2, ';
+  const run = async (args: string, withInfo: boolean) => {
+    const info = withInfo ? ' pageInfo { page limit hasNextPage }' : '';
+    const data = await graphql<{ productOfferV2: { nodes: OfferNode[]; pageInfo?: { hasNextPage?: boolean } } }>(
+      creds,
+      `{ productOfferV2(${args}sortType: ${sortType}, page: ${page}, limit: ${limit}) { nodes { ${OFFER_FIELDS} }${info} } }`,
+    );
+    const nodes = data.productOfferV2?.nodes ?? [];
+    const hasNext = typeof data.productOfferV2?.pageInfo?.hasNextPage === 'boolean' ? data.productOfferV2.pageInfo.hasNextPage : nodes.length >= limit;
+    return { offers: nodes.map(toOffer).filter((o): o is ShopeeOffer => o !== null), hasNext };
+  };
+  let r: { offers: ShopeeOffer[]; hasNext: boolean };
+  try {
+    r = await run(list, true);
+  } catch (e) {
+    if (e instanceof ShopeeApiError && e.code === 10030) throw e; // limite de consultas
+    r = await run(list, false);
+  }
+  // "Todos" sem palavra vazio: tenta sem listType (a Shopee usa o padrão dela).
+  if (opts.list === 'all' && !keyword && page === 1 && !r.offers.length) r = await run('', false);
+  return r;
 }
 
 /** @deprecated use fetchOffers */

@@ -5,7 +5,7 @@ import type { Account } from '@/lib/auth/session';
 import { TRENDING } from '@/lib/demo';
 import { loadShopeeCreds, loadShopeeId, platformShopeeCreds } from './creds';
 import { withShopeeId } from '@/lib/links/shopee-tag';
-import { fetchOffers, type OfferSort, type ShopeeOffer } from './affiliate';
+import { fetchOfferPage, fetchOffers, type OfferSort, type ShopeeOffer } from './affiliate';
 
 /**
  * Converte ofertas da API no formato da vitrine "Em alta".
@@ -37,6 +37,7 @@ export const OFFER_SORTS: { id: OfferSort; label: string }[] = [
   { id: 'vendidos', label: 'Mais vendidos' },
   { id: 'comissao', label: 'Maior comissão' },
   { id: 'menor-preco', label: 'Menor preço' },
+  { id: 'maior-preco', label: 'Maior preço' },
   { id: 'relevancia', label: 'Mais relevantes' },
 ];
 export const isOfferSort = (v: unknown): v is OfferSort => OFFER_SORTS.some((s) => s.id === v);
@@ -104,5 +105,55 @@ export async function getTrendingProducts(account: Account | null, opts: { keywo
     return { products, source: 'shopee', affiliate: false };
   } catch (e) {
     return { products: [], source: 'shopee', affiliate: false, error: e instanceof Error ? e.message : 'A Shopee não respondeu agora.' };
+  }
+}
+
+/** "Produtos para afiliar": todos os produtos com oferta da Shopee, uma página por vez (lista longa). */
+export const CATALOG_PAGE_SIZE = 30;
+
+type CatalogPage = { products: Product[]; hasNext: boolean };
+
+const cachedCatalog = unstable_cache(
+  async (accountId: string, keyword: string, sort: OfferSort, page: number): Promise<CatalogPage & { connected: boolean }> => {
+    const creds = await loadShopeeCreds(accountId);
+    if (!creds) return { products: [], hasNext: false, connected: false };
+    const r = await fetchOfferPage(creds, { keyword, sort, page, limit: CATALOG_PAGE_SIZE, list: 'all' });
+    return { products: toProducts(r.offers, true), hasNext: r.hasNext, connected: true };
+  },
+  ['shopee-catalog-v1'],
+  { revalidate: 1800, tags: ['shopee-offers'] },
+);
+
+const cachedPlatformCatalog = unstable_cache(
+  async (keyword: string, sort: OfferSort, page: number): Promise<CatalogPage> => {
+    const creds = platformShopeeCreds();
+    if (!creds) return { products: [], hasNext: false };
+    const r = await fetchOfferPage(creds, { keyword, sort, page, limit: CATALOG_PAGE_SIZE, list: 'all' });
+    return { products: toProducts(r.offers, false), hasNext: r.hasNext };
+  },
+  ['shopee-platform-catalog-v1'],
+  { revalidate: 1800, tags: ['shopee-offers'] },
+);
+
+export type CatalogResult = TrendingResult & { page: number; hasNext: boolean };
+
+export async function getCatalogProducts(account: Account | null, opts: { keyword?: string; sort?: OfferSort; page?: number } = {}): Promise<CatalogResult> {
+  const page = Math.min(Math.max(1, Math.floor(opts.page ?? 1)), 500);
+  if (!account) return { products: TRENDING, source: 'demo', affiliate: true, page: 1, hasNext: false };
+  const keyword = (opts.keyword ?? '').trim().slice(0, 80).toLowerCase();
+  const sort = opts.sort ?? (keyword ? 'relevancia' : 'vendidos');
+  try {
+    const r = await cachedCatalog(account.id, keyword, sort, page);
+    if (r.connected) return { products: r.products, hasNext: r.hasNext, source: 'shopee', affiliate: true, page };
+  } catch (e) {
+    return { products: [], hasNext: false, source: 'shopee', affiliate: true, page, error: e instanceof Error ? e.message : 'A Shopee não respondeu agora.' };
+  }
+  if (!platformShopeeCreds()) return { products: [], hasNext: false, source: 'none', affiliate: false, page };
+  try {
+    const [r, id] = await Promise.all([cachedPlatformCatalog(keyword, sort, page), loadShopeeId(account.id)]);
+    if (id) return { products: r.products.map((p) => ({ ...p, url: withShopeeId(p.url, id) ?? p.url })), hasNext: r.hasNext, source: 'shopee', affiliate: true, page };
+    return { products: r.products, hasNext: r.hasNext, source: 'shopee', affiliate: false, page };
+  } catch (e) {
+    return { products: [], hasNext: false, source: 'shopee', affiliate: false, page, error: e instanceof Error ? e.message : 'A Shopee não respondeu agora.' };
   }
 }
