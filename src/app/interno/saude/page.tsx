@@ -53,6 +53,7 @@ export default async function InternoSaude() {
     ['0014 (loja do vendedor no Mercado Livre)', db.from('seller_listings').select('external_id', { head: true, count: 'exact' })],
     ['0016 (vídeos com IA)', db.from('ai_videos').select('id', { head: true, count: 'exact' })],
     ['0017 (lugar e detalhes da cena dos vídeos)', db.from('ai_videos').select('scene', { head: true, count: 'exact' })],
+    ['0019 (nota do Google das lojas)', db.from('store_pagespeed').select('store_id', { head: true, count: 'exact' })],
   ];
   const results = await Promise.all(probes.map(([, p]) => p));
   const migrations: Check[] = probes.map(([label], i) => ({
@@ -101,6 +102,20 @@ export default async function InternoSaude() {
       detail: emailProvider()
         ? `Ligado pelo ${emailProvider() === 'smtp' ? `SMTP (${process.env.SMTP_HOST})` : 'Resend'}. Boas-vindas, senha nova e aviso de senha trocada saem de ${EMAIL_FROM}.`
         : 'Sem SMTP_HOST/SMTP_USER/SMTP_PASS (nem RESEND_API_KEY): os e-mails de boas-vindas e de senha nova não são enviados (o resto funciona).',
+    },
+    {
+      label: 'Loja no Google: nota (PageSpeed)',
+      status: has('PAGESPEED_API_KEY') ? 'ok' : 'warn',
+      detail: has('PAGESPEED_API_KEY')
+        ? 'Ligada: cada loja vê a nota do Google dela, no celular e no computador.'
+        : 'Sem PAGESPEED_API_KEY: a tela "Loja no Google" mostra só as dicas, sem a nota.',
+    },
+    {
+      label: 'Loja no Google: buscas (Search Console)',
+      status: has('GOOGLE_SERVICE_ACCOUNT_JSON') ? 'ok' : 'warn',
+      detail: has('GOOGLE_SERVICE_ACCOUNT_JSON')
+        ? `Ligado na propriedade ${process.env.GSC_SITE_URL || 'sc-domain:domutech.digital'}: cada loja vê as buscas das páginas dela.`
+        : 'Sem GOOGLE_SERVICE_ACCOUNT_JSON: a tela "Loja no Google" não mostra as buscas.',
     },
     {
       label: 'Sincronização automática (Vercel Cron)',

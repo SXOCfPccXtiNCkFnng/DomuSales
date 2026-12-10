@@ -13,7 +13,8 @@ export default async function EditarLojaPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const sp = await searchParams;
   // ?passo=produtos&link=...: vem da tela Produtos, com o link já colado.
-  const startStep = sp.passo === 'produtos' ? 1 : 0;
+  // ?passo=visual: vem das dicas da tela "Loja no Google".
+  const startStep = sp.passo === 'produtos' ? 1 : sp.passo === 'visual' ? 2 : 0;
   const prefillLink = /^https?:\/\//i.test(sp.link ?? '') ? String(sp.link).slice(0, 2000) : '';
   // Demonstração: a loja de teste está só no navegador.
   if (!authEnabled()) return <DemoStoreEditor slug={slug} startStep={startStep} prefillLink={prefillLink} />;

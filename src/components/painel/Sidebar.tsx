@@ -20,6 +20,7 @@ import {
   X,
   Send,
   Clapperboard,
+  Search,
 } from 'lucide-react';
 import { logoutAction } from '@/lib/auth/actions';
 import { Logo } from '@/components/brand';
@@ -31,6 +32,7 @@ const NAV = [
   { href: '/painel/produtos', label: 'Produtos', icon: Flame },
   { href: '/painel/programas', label: 'Programas', icon: Plug },
   { href: '/painel/vendas', label: 'Vendas', icon: BarChart3 },
+  { href: '/painel/google', label: 'Loja no Google', icon: Search },
   { href: '/painel/dicas', label: 'Dicas da IA', icon: Sparkles, badge: 'Pro' },
   { href: '/painel/atendente', label: 'Atendente IA', icon: MessageCircle, badge: 'Pro' },
   { href: '/painel/disparos', label: 'Disparos', icon: Send, badge: 'Pro' },
