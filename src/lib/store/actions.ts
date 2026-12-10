@@ -259,9 +259,9 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
     const createdIds = created.map((p) => p.id);
     let n = 0;
     const ids = draft.products.map((p) => (p.dbId && saved.has(p.dbId) ? p.dbId : createdIds[n++]));
-    for (const p of draft.products) {
-      if (p.dbId && saved.has(p.dbId)) await db.from('products').update(productRow(p, tags)).eq('id', p.dbId).eq('account_id', account.id);
-    }
+    await Promise.all(
+      draft.products.filter((p) => p.dbId && saved.has(p.dbId)).map((p) => db.from('products').update(productRow(p, tags)).eq('id', p.dbId!).eq('account_id', account.id)),
+    );
     const { error: lErr } = await db.from('store_products').insert(ids.map((id, i) => ({ store_id: store.id, product_id: id, position: i })));
     if (lErr) {
       if (createdIds.length) await db.from('products').delete().in('id', createdIds);
@@ -335,24 +335,29 @@ export async function updateStoreAction(originalSlug: string, input: StoreDraft)
     return { ok: false, errors: { form: 'Não foi possível salvar. Tente de novo.' } };
   }
 
-  // Produtos: atualiza os que ficaram, cria os novos, na ordem da lista.
-  const ids: string[] = [];
+  // Produtos: atualiza os que ficaram e cria os novos, tudo de uma vez (um por um, 18 produtos
+  // deixavam o "Salvando…" parado por muito tempo), e monta a vitrine na ordem da lista.
   const tags = await affiliateTagsOf(db, account.id);
-  for (const p of draft.products) {
-    if (p.dbId && (current.has(p.dbId) || saved.has(p.dbId))) {
-      const { error: uErr } = await db.from('products').update(productRow(p, tags)).eq('id', p.dbId).eq('account_id', account.id);
-      if (uErr) return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
-      ids.push(p.dbId);
-    } else {
-      const { data: created, error: iErr } = await db
-        .from('products')
-        .insert({ account_id: account.id, ...productRow(p, tags) })
-        .select('id')
-        .single<{ id: string }>();
-      if (iErr || !created) return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
-      ids.push(created.id);
-    }
+  const keep = (p: (typeof draft.products)[number]) => Boolean(p.dbId && (current.has(p.dbId) || saved.has(p.dbId)));
+  const fresh = draft.products.filter((p) => !keep(p));
+  const [updates, inserted] = await Promise.all([
+    Promise.all(draft.products.filter(keep).map((p) => db.from('products').update(productRow(p, tags)).eq('id', p.dbId!).eq('account_id', account.id))),
+    fresh.length
+      ? db
+          .from('products')
+          .insert(fresh.map((p) => ({ account_id: account.id, ...productRow(p, tags) })))
+          .select('id')
+          .returns<{ id: string }[]>()
+      : Promise.resolve({ data: [] as { id: string }[], error: null }),
+  ]);
+  if (updates.some((u) => u.error) || inserted.error || (inserted.data ?? []).length !== fresh.length) {
+    const orphan = (inserted.data ?? []).map((x) => x.id);
+    if (orphan.length) await db.from('products').delete().in('id', orphan).eq('account_id', account.id);
+    return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
   }
+  let n = 0;
+  const newIds = (inserted.data ?? []).map((x) => x.id);
+  const ids = draft.products.map((p) => (keep(p) ? p.dbId! : newIds[n++]));
   await db.from('store_products').delete().eq('store_id', store.id);
   if (ids.length) {
     const { error: lErr } = await db.from('store_products').insert(ids.map((id, i) => ({ store_id: store.id, product_id: id, position: i })));

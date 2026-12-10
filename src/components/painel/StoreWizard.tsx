@@ -109,7 +109,9 @@ export default function StoreWizard({
   const [errors, setErrors] = useState<StoreErrors>({});
   const [slugState, setSlugState] = useState<SlugState>({ state: 'idle' });
   const [done, setDone] = useState<Done | null>(null);
-  const [saving, startSaving] = useTransition();
+  // Estado próprio (não useTransition): a transição só terminava depois de o painel inteiro recarregar
+  // por trás, e o botão ficava em "Salvando…" mesmo com a loja já salva.
+  const [saving, setSaving] = useState(false);
   const { color, tagline, headline, about, heroImage, heroStyle, font } = look;
   const highlights = cleanHighlights(look.highlights);
 
@@ -228,9 +230,28 @@ export default function StoreWizard({
     if (publish && products.length === 0) e.products = 'Para colocar no ar, adicione pelo menos 1 produto.';
     setErrors(e);
     if (Object.keys(e).length) return setStep(stepOf(e));
-    startSaving(async () => {
+    if (saving) return;
+    setSaving(true);
+    void (async () => {
       const draft = { name, slug, tagline, color, whatsapp, products, publish, headline, about, highlights, heroImage, heroStyle, font };
-      const r = initial ? await updateStoreAction(initial.slug, draft) : await createStoreAction(draft);
+      // Nunca fica preso: sem resposta em 90 s, libera o botão e avisa.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 90_000);
+      });
+      let r: Awaited<ReturnType<typeof createStoreAction>> | null;
+      try {
+        r = await Promise.race([initial ? updateStoreAction(initial.slug, draft) : createStoreAction(draft), timeout]);
+      } catch {
+        r = { ok: false, errors: { form: 'A conexão caiu enquanto salvava. Confira a internet e tente de novo.' } };
+      } finally {
+        clearTimeout(timer);
+        setSaving(false);
+      }
+      if (!r) {
+        setErrors({ form: 'Salvar está demorando mais que o normal. Confira em Minhas lojas se as mudanças entraram e, se não, tente de novo.' });
+        return;
+      }
       if (!r.ok) {
         setErrors(r.errors);
         setStep(stepOf(r.errors));
@@ -279,7 +300,7 @@ export default function StoreWizard({
         }
       }
       setDone(r);
-    });
+    })();
   };
 
   if (done) return <Success done={done} name={name} color={color} editing={editing} />;
