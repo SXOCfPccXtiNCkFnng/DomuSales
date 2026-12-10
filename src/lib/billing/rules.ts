@@ -52,6 +52,7 @@ export const STATUS_LABEL: Record<string, string> = {
   ACTIVE: 'Em dia',
   OVERDUE: 'Pagamento atrasado',
   CANCELED: 'Cancelada',
+  FREE: 'Grátis pelo cupom',
 };
 
 /* ---------- Cupons ---------- */
@@ -59,7 +60,8 @@ export const STATUS_LABEL: Record<string, string> = {
 /** O Asaas não emite cobrança abaixo deste valor. */
 export const MIN_CHARGE = 5;
 
-export type CouponKind = 'PERCENT' | 'FIXED';
+/** PERCENT e FIXED dão desconto; FREE libera o painel sem cobrar (meses grátis). */
+export type CouponKind = 'PERCENT' | 'FIXED' | 'FREE';
 export type CouponTerms = { code: string; kind: CouponKind; amount: number; months: number | null; plan: string | null };
 
 export const COUPON_CODE_RE = /^[A-Z0-9][A-Z0-9_-]{2,29}$/;
@@ -74,14 +76,16 @@ export const normalizeCode = (v: string) =>
 
 /** Valor da mensalidade com o desconto (arredondado em centavos, nunca negativo). */
 export function discounted(price: number, c: Pick<CouponTerms, 'kind' | 'amount'>): number {
+  if (c.kind === 'FREE') return 0;
   const off = c.kind === 'PERCENT' ? (price * Math.min(100, c.amount)) / 100 : c.amount;
   return Math.max(0, Math.round((price - off) * 100) / 100);
 }
 
 const money = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-/** "20% de desconto nos 3 primeiros meses", "R$ 10,00 de desconto todo mês". */
+/** "20% de desconto nos 3 primeiros meses", "R$ 10,00 de desconto todo mês", "3 meses grátis". */
 export function couponLabel(c: Pick<CouponTerms, 'kind' | 'amount' | 'months'>): string {
+  if (c.kind === 'FREE') return c.months === null ? 'Grátis para sempre' : c.months === 1 ? '1 mês grátis' : `${c.months} meses grátis`;
   const what = c.kind === 'PERCENT' ? `${String(c.amount).replace('.', ',')}% de desconto` : `${money(c.amount)} de desconto`;
   if (c.months === null) return `${what} todo mês`;
   return c.months === 1 ? `${what} no primeiro mês` : `${what} nos ${c.months} primeiros meses`;

@@ -219,6 +219,11 @@ export async function changePlanAction(input: { plan: string }): Promise<Result>
     if (sub && sub.asaas_subscription_id && sub.status !== 'CANCELED') {
       const err = await changeSubscriptionPlan(sub, plan);
       if (err) return { ok: false, errors: { form: err } };
+    } else if (access.ok && sub?.status === 'FREE') {
+      // Meses grátis: troca o plano se o cupom aceitar o plano novo.
+      const { data: coupon } = sub.coupon_code ? await c.db.from('coupons').select('plan').eq('code', sub.coupon_code).maybeSingle<{ plan: string | null }>() : { data: null };
+      if (coupon?.plan && coupon.plan !== plan) return { ok: false, errors: { form: `Seu cupom grátis vale só para o plano ${planById(coupon.plan as Plan).name}.` } };
+      await c.db.from('subscriptions').update({ plan, updated_at: new Date().toISOString() }).eq('account_id', c.account.id);
     } else if (access.ok && access.sub === null) {
       // Conta liberada sem cobrança (admin ou parceiro): só troca o plano.
     } else {

@@ -73,7 +73,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
   Cupons (`/interno/cupons`, tabela `coupons` na 0010, `lib/billing/coupons.ts`): % ou R$, só no 1º mês,
   N meses ou para sempre, por plano, limite de usos e validade. O desconto vai no valor da assinatura
   no Asaas e volta ao preço cheio quando acabam os meses (`consumeCouponMonth` em `markPaid`). Mínimo
-  de R$ 5 por cobrança (Asaas); para dar de graça, usar "Isentar". Link `/cadastro?cupom=CODIGO`
+  de R$ 5 por cobrança (Asaas). Cupom **Meses grátis** (`FREE`, 10/dez/2026, pedido do Alan; migração 0018): na tela de pagamento esconde CPF e forma de pagamento e mostra "Ativar N meses grátis" (`redeemFreeCouponAction`, sem Asaas); a assinatura fica em status `FREE` com `paid_until` = fim do período (NULL = para sempre); aviso no painel nos últimos 7 dias; "Deixar a assinatura pronta" cria a assinatura no Asaas com a 1ª cobrança vencendo no fim dos meses grátis; acabou sem assinar, o painel vai para `/assinatura` com o preço cheio. Um cupom grátis por conta. "Isentar" continua para liberar sem prazo nem cupom. Link `/cadastro?cupom=CODIGO`
   guarda o cupom no cookie `ds_cupom` (middleware) e a tela de pagamento já abre com ele.
 - Shopee (completa, falta testar com chaves reais): a pessoa cola App ID e Secret em Programas
   (cifrados com `CREDENTIALS_KEY`). `lib/shopee/affiliate.ts` fala com a API GraphQL (ofertas com
@@ -179,8 +179,8 @@ mercado: seellfy.com (construtor de loja de afiliado).
 - Limites do plano (`plans.ts`, travados no servidor por `planLimitError` em store/actions.ts):
   Essencial 1 loja e 100 produtos, Pro 3 lojas e sem limite de produtos; `MAX_PRODUCTS` é 100 por
   loja. Provisório até o Alan confirmar.
-- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql`, `0010_billing.sql`, `0011_store_fonts.sql` , `0012_product_description.sql`, `0013_access_logs.sql`, `0014_ml_seller.sql`, `0015_shopee_seller.sql` `0016_ai_videos.sql` e `0017_video_scene.sql`. O Alan rodou
-  de 0001 a 0011 (dez/2026); **0012 a 0017 ainda faltam rodar** (a 0016 ele já rodou, porque criou um vídeo) (0012: descrição dos produtos, sem ela a loja lê do jeito antigo; 0013: registros de acesso, sem ela o registro só é pulado; 0014: loja do vendedor no ML; 0015: loja do vendedor na Shopee, depois da 0014; 0016: vídeos com IA). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
+- Banco: `supabase/migrations/0001_init.sql`, `0002_auth.sql`, `0003_store_setup.sql`, `0004_store_page.sql`, `0005_account_settings.sql`, `0006_metrics.sql`, `0007_interno.sql`, `0008_plan_chosen.sql`, `0009_email_sync.sql`, `0010_billing.sql`, `0011_store_fonts.sql` , `0012_product_description.sql`, `0013_access_logs.sql`, `0014_ml_seller.sql`, `0015_shopee_seller.sql` `0016_ai_videos.sql`, `0017_video_scene.sql` e `0018_free_coupon.sql`. O Alan rodou
+  de 0001 a 0011 (dez/2026); **0012 a 0018 ainda faltam rodar** (a 0016 ele já rodou, porque criou um vídeo) (0012: descrição dos produtos, sem ela a loja lê do jeito antigo; 0013: registros de acesso, sem ela o registro só é pulado; 0014: loja do vendedor no ML; 0015: loja do vendedor na Shopee, depois da 0014; 0016: vídeos com IA). Tudo com RLS negando acesso; só o servidor acessa, com a service role.
 - Painel interno `/interno` (como o do PainelDomu, voltado para cá): só abre para quem está logado
   com um e-mail de `PLATFORM_ADMIN_EMAILS` no `.env`; os outros recebem 404 (`lib/interno/guard.ts`).
   Abas: Cupons (desconto na assinatura), Visão geral (contas, lojas, produtos, receita prevista, gráficos de 30 dias, funil de

@@ -26,6 +26,9 @@ export default async function AssinaturaPage({ searchParams }: { searchParams: P
   const sub = access.sub;
   // Em dia e sem nada para pagar: o lugar de mexer na assinatura é Configurações.
   if (access.ok && !access.warn && (!sub || sub.status === 'ACTIVE')) redirect('/painel/configuracoes#plano');
+  // Grátis sem prazo: não há o que pagar.
+  if (sub?.status === 'FREE' && !sub.paid_until) redirect('/painel/configuracoes#plano');
+  const freeUntil = access.ok && sub?.status === 'FREE' ? sub.paid_until : null;
 
   const db = supabaseAdmin();
   const { data: acc } = db ? await db.from('accounts').select('cpf_cnpj').eq('id', account.id).maybeSingle<{ cpf_cnpj: string | null }>() : { data: null };
@@ -41,7 +44,8 @@ export default async function AssinaturaPage({ searchParams }: { searchParams: P
       initialMethod={sub?.billing_type === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX'}
       initialDoc={acc?.cpf_cnpj ? formatCpfCnpj(acc.cpf_cnpj) : ''}
       initialCoupon={normalizeCode(sp.cupom || jar.get('ds_cupom')?.value || '')}
-      mode={hasOpenInvoice && sub?.status === 'OVERDUE' ? 'overdue' : sub?.status === 'CANCELED' ? 'again' : 'new'}
+      mode={hasOpenInvoice && sub?.status === 'OVERDUE' ? 'overdue' : freeUntil ? 'free' : sub?.status === 'CANCELED' ? 'again' : 'new'}
+      freeUntil={freeUntil}
     />
   );
 }

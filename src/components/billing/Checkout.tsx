@@ -8,7 +8,7 @@ import { Logo } from '@/components/brand';
 import type { Plan } from '@/lib/auth/rules';
 import { PLANS, planById } from '@/lib/plans';
 import { brl } from '@/lib/demo';
-import { checkPaymentAction, openInvoiceAction, previewCouponAction, startCheckoutAction, type CheckoutResult } from '@/lib/billing/actions';
+import { checkPaymentAction, openInvoiceAction, previewCouponAction, redeemFreeCouponAction, startCheckoutAction, type CheckoutResult } from '@/lib/billing/actions';
 import { discounted, formatCpfCnpj, normalizeCode, validCpfCnpj, type CouponTerms } from '@/lib/billing/rules';
 
 type Method = 'PIX' | 'CREDIT_CARD';
@@ -25,13 +25,16 @@ export default function Checkout({
   initialDoc,
   initialCoupon = '',
   mode,
+  freeUntil = null,
 }: {
   firstName: string;
   initialPlan: Plan;
   initialMethod: Method;
   initialDoc: string;
   initialCoupon?: string;
-  mode: 'new' | 'overdue' | 'again';
+  mode: 'new' | 'overdue' | 'again' | 'free';
+  /** Nos meses grátis: data em que acabam (a 1ª cobrança vence nela). */
+  freeUntil?: string | null;
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState<Plan>(initialPlan);
@@ -40,6 +43,7 @@ export default function Checkout({
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState<Ready | null>(null);
   const [paid, setPaid] = useState(false);
+  const [freed, setFreed] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
   const [couponOpen, setCouponOpen] = useState(Boolean(initialCoupon));
@@ -100,6 +104,18 @@ export default function Checkout({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Cupom de meses grátis: libera sem CPF nem pagamento.
+  const activateFree = () => {
+    if (!coupon) return;
+    setError(null);
+    start(async () => {
+      const r = await redeemFreeCouponAction({ code: coupon.terms.code, plan });
+      if (!r.ok) return setError(r.error);
+      setFreed(r.message);
+      setTimeout(() => router.push('/painel'), 1800);
+    });
+  };
+
   const payOpen = () => {
     setError(null);
     start(async () => show(await openInvoiceAction()));
@@ -118,10 +134,16 @@ export default function Checkout({
   const chosen = planById(plan);
   const couponFits = Boolean(coupon && (!coupon.terms.plan || coupon.terms.plan === plan));
   const price = coupon && couponFits ? discounted(chosen.price, coupon.terms) : chosen.price;
+  const isFree = Boolean(coupon && couponFits && coupon.terms.kind === 'FREE');
+  const freeDate = freeUntil ? new Date(`${freeUntil}T12:00:00`).toLocaleDateString('pt-BR') : null;
   const title =
     mode === 'overdue' ? (
       <>
         Seu pagamento <span className="font-serif font-normal italic text-domu-blue">está em aberto.</span>
+      </>
+    ) : mode === 'free' ? (
+      <>
+        Deixe a assinatura <span className="font-serif font-normal italic text-domu-blue">pronta.</span>
       </>
     ) : mode === 'again' ? (
       <>
@@ -138,7 +160,15 @@ export default function Checkout({
       <div className="mx-auto flex min-h-screen w-full max-w-xl flex-col px-5 py-6 sm:px-8">
         <Logo href="/" />
         <div className="flex flex-1 flex-col justify-center py-10">
-          {paid ? (
+          {freed ? (
+            <div className="panel p-8 text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                <Check className="h-6 w-6" aria-hidden />
+              </span>
+              <h1 className="mt-4 font-display text-2xl font-extrabold text-domu-navy">Cupom ativado</h1>
+              <p className="mt-2 text-slate-600">{freed} Abrindo o seu painel…</p>
+            </div>
+          ) : paid ? (
             <div className="panel p-8 text-center">
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
                 <Check className="h-6 w-6" aria-hidden />
@@ -195,7 +225,9 @@ export default function Checkout({
               <p className="mt-3 text-[15px] leading-relaxed text-slate-600">
                 {mode === 'overdue'
                   ? 'Pague a cobrança em aberto para continuar usando o painel. Suas lojas e produtos estão guardados.'
-                  : 'Assinatura mensal, sem fidelidade. Cancele quando quiser, em Configurações.'}
+                  : mode === 'free' && freeDate
+                    ? `Você está nos meses grátis até ${freeDate}. A primeira cobrança só vence nesse dia, e o painel segue sem parar.`
+                    : 'Assinatura mensal, sem fidelidade. Cancele quando quiser, em Configurações.'}
               </p>
 
               {mode === 'overdue' ? (
@@ -228,44 +260,48 @@ export default function Checkout({
                     </div>
                   </fieldset>
 
-                  <label className="grid gap-1.5 text-sm font-semibold text-domu-navy">
-                    CPF (ou CNPJ)
-                    <input
-                      value={doc}
-                      onChange={(e) => setDoc(formatCpfCnpj(e.target.value))}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder="000.000.000-00"
-                      className="h-11 rounded-md border border-slate-200 bg-white px-3 text-[15px] font-normal text-domu-ink outline-none focus:border-domu-blue focus:ring-2 focus:ring-domu-blue/20"
-                    />
-                    <span className="text-xs font-normal text-slate-500">Exigido para emitir a cobrança. Fica guardado com segurança.</span>
-                  </label>
+                  {!isFree && (
+                    <label className="grid gap-1.5 text-sm font-semibold text-domu-navy">
+                      CPF (ou CNPJ)
+                      <input
+                        value={doc}
+                        onChange={(e) => setDoc(formatCpfCnpj(e.target.value))}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        placeholder="000.000.000-00"
+                        className="h-11 rounded-md border border-slate-200 bg-white px-3 text-[15px] font-normal text-domu-ink outline-none focus:border-domu-blue focus:ring-2 focus:ring-domu-blue/20"
+                      />
+                      <span className="text-xs font-normal text-slate-500">Exigido para emitir a cobrança. Fica guardado com segurança.</span>
+                    </label>
+                  )}
 
-                  <fieldset>
-                    <legend className="text-sm font-semibold text-domu-navy">Forma de pagamento</legend>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      {(
-                        [
-                          { id: 'PIX', label: 'Pix', hint: 'Na hora', Icon: QrCode },
-                          { id: 'CREDIT_CARD', label: 'Cartão', hint: 'Renova sozinho', Icon: CreditCard },
-                        ] as const
-                      ).map(({ id, label, hint, Icon }) => (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => setMethod(id)}
-                          aria-pressed={method === id}
-                          className={`flex items-center gap-3 rounded-lg p-3.5 text-left transition ${method === id ? 'bg-white ring-2 ring-domu-blue' : 'bg-white/70 ring-1 ring-slate-200 hover:ring-slate-300'}`}
-                        >
-                          <Icon className="h-5 w-5 text-domu-blue" aria-hidden />
-                          <span>
-                            <span className="block text-sm font-semibold text-domu-navy">{label}</span>
-                            <span className="block text-xs text-slate-500">{hint}</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
+                  {!isFree && (
+                    <fieldset>
+                      <legend className="text-sm font-semibold text-domu-navy">Forma de pagamento</legend>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        {(
+                          [
+                            { id: 'PIX', label: 'Pix', hint: 'Na hora', Icon: QrCode },
+                            { id: 'CREDIT_CARD', label: 'Cartão', hint: 'Renova sozinho', Icon: CreditCard },
+                          ] as const
+                        ).map(({ id, label, hint, Icon }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setMethod(id)}
+                            aria-pressed={method === id}
+                            className={`flex items-center gap-3 rounded-lg p-3.5 text-left transition ${method === id ? 'bg-white ring-2 ring-domu-blue' : 'bg-white/70 ring-1 ring-slate-200 hover:ring-slate-300'}`}
+                          >
+                            <Icon className="h-5 w-5 text-domu-blue" aria-hidden />
+                            <span>
+                              <span className="block text-sm font-semibold text-domu-navy">{label}</span>
+                              <span className="block text-xs text-slate-500">{hint}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
 
                   <div>
                     {coupon ? (
@@ -274,7 +310,12 @@ export default function Checkout({
                           <p className="font-semibold text-emerald-800">
                             Cupom <span className="font-mono">{coupon.terms.code}</span>
                           </p>
-                          {couponFits ? (
+                          {isFree ? (
+                            <p className="mt-0.5 text-emerald-700">
+                              {coupon.label} no plano {chosen.name}
+                              {coupon.terms.months !== null && <>, depois {brl(chosen.price)}/mês</>}. Não precisa de CPF nem cartão agora.
+                            </p>
+                          ) : couponFits ? (
                             <p className="mt-0.5 text-emerald-700">
                               {coupon.label}: {brl(price)}/mês{coupon.terms.months !== null && <>, depois {brl(chosen.price)}</>}.
                             </p>
@@ -297,7 +338,7 @@ export default function Checkout({
                     ) : couponOpen ? (
                       <div>
                         <label htmlFor="cupom" className="text-sm font-semibold text-domu-navy">
-                          Cupom de desconto
+                          Cupom
                         </label>
                         <div className="mt-1.5 flex gap-2">
                           <input
@@ -327,15 +368,22 @@ export default function Checkout({
                       </div>
                     ) : (
                       <button type="button" onClick={() => setCouponOpen(true)} className="text-[13px] font-semibold text-domu-blue hover:underline">
-                        Tenho um cupom de desconto
+                        Tenho um cupom
                       </button>
                     )}
                   </div>
 
-                  <button type="button" onClick={pay} disabled={pending} className="btn-primary h-12 w-full text-[15px] disabled:opacity-70">
-                    {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                    {pending ? 'Gerando a cobrança…' : method === 'PIX' ? `Gerar Pix de ${brl(price)}` : `Pagar ${brl(price)} no cartão`}
-                  </button>
+                  {isFree ? (
+                    <button type="button" onClick={activateFree} disabled={pending} className="btn-primary h-12 w-full text-[15px] disabled:opacity-70">
+                      {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                      {pending ? 'Ativando…' : `Ativar ${coupon!.label.toLowerCase()}`}
+                    </button>
+                  ) : (
+                    <button type="button" onClick={pay} disabled={pending} className="btn-primary h-12 w-full text-[15px] disabled:opacity-70">
+                      {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                      {pending ? 'Gerando a cobrança…' : method === 'PIX' ? `Gerar Pix de ${brl(price)}` : `Pagar ${brl(price)} no cartão`}
+                    </button>
+                  )}
                 </div>
               )}
 

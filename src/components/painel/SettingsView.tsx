@@ -523,8 +523,39 @@ function BillingBox({ billing }: { billing: NonNullable<SettingsData['billing']>
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const until = billing.paidUntil ? new Date(`${billing.paidUntil}T12:00:00`).toLocaleDateString('pt-BR') : null;
-  const late = billing.status === 'OVERDUE' || (billing.status === 'PENDING' && billing.openInvoice);
+  const today = new Date().toISOString().slice(0, 10);
+  const covered = Boolean(billing.paidUntil && billing.paidUntil >= today);
+  const late = billing.status === 'OVERDUE' || (billing.status === 'PENDING' && billing.openInvoice && !covered);
   const canceled = billing.status === 'CANCELED';
+  const free = billing.status === 'FREE';
+
+  if (free)
+    return (
+      <div className="mt-5 rounded-lg bg-slate-50 p-4">
+        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-slate-500">Situação</dt>
+            <dd className="mt-0.5 font-semibold text-emerald-700">{STATUS_LABEL.FREE}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">Cupom</dt>
+            <dd className="mt-0.5 font-mono font-semibold text-domu-navy">{billing.coupon ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">Grátis até</dt>
+            <dd className="mt-0.5 font-semibold text-domu-navy">{until ?? 'Sem prazo'}</dd>
+          </div>
+        </dl>
+        {until && (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Link href="/assinatura" className="btn-primary h-10 min-h-0 text-[13px]">
+              Deixar a assinatura pronta
+            </Link>
+            <p className="text-[13px] text-slate-500">A primeira cobrança só vence em {until}, quando acabam os meses grátis.</p>
+          </div>
+        )}
+      </div>
+    );
 
   const cancel = () => {
     setError(null);

@@ -14,7 +14,7 @@ export type SettingsData = {
   sessions: { key: string; device: string; since: string; current: boolean }[];
   counts: { stores: number; products: number };
   /** Assinatura no Asaas (null: cobrança desligada ou conta liberada sem cobrança). */
-  billing: { status: string; method: string; paidUntil: string | null; value: number; openInvoice: boolean } | null;
+  billing: { status: string; method: string; paidUntil: string | null; value: number; openInvoice: boolean; coupon: string | null } | null;
   demo: boolean;
 };
 
@@ -60,7 +60,16 @@ export async function getSettingsData(account: Account | null): Promise<Settings
     // O hash da sessão nunca vai para a tela: só um índice e se é este aparelho.
     sessions: (sessions ?? []).map((s, i) => ({ key: String(i), device: describeDevice(s.user_agent), since: s.created_at, current: s.token_hash === mine })),
     counts: { stores: stores ?? 0, products: products ?? 0 },
-    billing: sub ? { status: sub.status, method: sub.billing_type, paidUntil: sub.paid_until, value: Number(sub.value), openInvoice: Boolean(sub.current_payment_id) } : null,
+    billing: sub
+      ? {
+          status: sub.status,
+          method: sub.billing_type,
+          paidUntil: sub.paid_until,
+          value: Number(sub.value),
+          openInvoice: Boolean(sub.current_payment_id),
+          coupon: sub.coupon_code ?? null,
+        }
+      : null,
     demo: false,
   };
 }

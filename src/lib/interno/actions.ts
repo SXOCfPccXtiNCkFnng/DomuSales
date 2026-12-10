@@ -102,12 +102,14 @@ export async function createCouponAction(input: CouponInput): Promise<InternoRes
   if (!gate) return NO_ACCESS;
   const code = normalizeCode(String(input?.code ?? ''));
   if (!COUPON_CODE_RE.test(code)) return { ok: false, error: 'O código precisa ter de 3 a 30 letras ou números (pode usar - e _).' };
-  const kind = input?.kind === 'FIXED' ? 'FIXED' : 'PERCENT';
-  const amount = Number(String(input?.amount ?? '').replace(',', '.'));
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Informe o desconto.' };
+  const kind = input?.kind === 'FIXED' ? 'FIXED' : input?.kind === 'FREE' ? 'FREE' : 'PERCENT';
+  // Meses grátis não têm valor: a conta entra sem cobrança até o fim do período.
+  const amount = kind === 'FREE' ? 0 : Number(String(input?.amount ?? '').replace(',', '.'));
+  if (kind !== 'FREE' && (!Number.isFinite(amount) || amount <= 0)) return { ok: false, error: 'Informe o desconto.' };
   if (kind === 'PERCENT' && amount > 100) return { ok: false, error: 'O desconto em % vai até 100.' };
   const months = input?.months ? Math.trunc(Number(input.months)) : null;
-  if (months !== null && (!Number.isFinite(months) || months < 1 || months > 36)) return { ok: false, error: 'Meses com desconto: de 1 a 36 (ou "todo mês").' };
+  if (months !== null && (!Number.isFinite(months) || months < 1 || months > 36))
+    return { ok: false, error: kind === 'FREE' ? 'Meses grátis: de 1 a 36 (ou "para sempre").' : 'Meses com desconto: de 1 a 36 (ou "todo mês").' };
   const plan = input?.plan === 'ESSENCIAL' || input?.plan === 'PRO' ? input.plan : null;
   const maxUses = input?.maxUses ? Math.trunc(Number(input.maxUses)) : null;
   if (maxUses !== null && (!Number.isFinite(maxUses) || maxUses < 1)) return { ok: false, error: 'Limite de usos: um número a partir de 1 (ou deixe vazio).' };
@@ -117,11 +119,11 @@ export async function createCouponAction(input: CouponInput): Promise<InternoRes
 
   // O Asaas não cobra abaixo do mínimo: confere o valor final em cada plano que o cupom aceita.
   const plans = PLANS.filter((p) => !plan || p.id === plan);
-  const tooLow = plans.find((p) => discounted(p.price, { kind, amount }) < MIN_CHARGE);
+  const tooLow = kind === 'FREE' ? undefined : plans.find((p) => discounted(p.price, { kind, amount }) < MIN_CHARGE);
   if (tooLow)
     return {
       ok: false,
-      error: `No plano ${tooLow.name} a mensalidade ficaria abaixo de ${MIN_CHARGE.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}, o mínimo do Asaas. Para liberar de graça, use "Isentar" em Contas.`,
+      error: `No plano ${tooLow.name} a mensalidade ficaria abaixo de ${MIN_CHARGE.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}, o mínimo do Asaas. Para liberar de graça, escolha o tipo "Meses grátis".`,
     };
 
   const { error } = await gate.db.from('coupons').insert({
@@ -137,7 +139,16 @@ export async function createCouponAction(input: CouponInput): Promise<InternoRes
         .trim()
         .slice(0, 120) || null,
   });
-  if (error) return { ok: false, error: error.code === '23505' ? 'Já existe um cupom com esse código.' : 'Não foi possível criar. A migração 0010 já rodou?' };
+  if (error)
+    return {
+      ok: false,
+      error:
+        error.code === '23505'
+          ? 'Já existe um cupom com esse código.'
+          : error.code === '23514' && kind === 'FREE'
+            ? 'Falta rodar a migração 0018_free_coupon.sql no Supabase para criar cupom de meses grátis.'
+            : 'Não foi possível criar. A migração 0010 já rodou?',
+    };
   return done(`Cupom ${code} criado: ${couponLabel({ kind, amount, months })}.`);
 }
 

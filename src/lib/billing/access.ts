@@ -12,13 +12,18 @@ import { consumeCouponMonth } from './coupons';
  * - assinatura ACTIVE, ou paga até hoje (paid_until);
  * - atrasada (OVERDUE): ainda entra por GRACE_DAYS depois do vencimento, com aviso;
  * - cancelada: entra até o fim do mês já pago;
+ * - meses grátis por cupom (FREE): entra até paid_until (ou sempre, se for para sempre);
  * - conta liberada (billing_exempt) ou admin da plataforma: sempre entra.
  * Sem ASAAS_API_KEY, nada disso vale (a escolha do plano é grátis, como antes).
  */
 
 export const GRACE_DAYS = 5;
 
-export type SubStatus = 'PENDING' | 'ACTIVE' | 'OVERDUE' | 'CANCELED';
+/** FREE: meses grátis por cupom (paid_until = fim do período grátis; NULL = para sempre). */
+export type SubStatus = 'PENDING' | 'ACTIVE' | 'OVERDUE' | 'CANCELED' | 'FREE';
+
+/** Aviso no painel quando faltam estes dias para acabar o período grátis. */
+export const FREE_WARN_DAYS = 7;
 export type SubscriptionRow = {
   account_id: string;
   plan: string;
@@ -44,6 +49,12 @@ export function addDays(isoDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+export function addMonths(isoDate: string, months: number): string {
+  let d = isoDate;
+  for (let i = 0; i < months; i++) d = addMonth(d);
+  return d;
+}
+
 export function addMonth(isoDate: string): string {
   const d = new Date(`${isoDate}T12:00:00Z`);
   const day = d.getUTCDate();
@@ -58,7 +69,8 @@ export async function getSubscription(db: SupabaseClient, accountId: string): Pr
   return data ?? null;
 }
 
-export type Access = { ok: true; warn?: 'overdue' | 'canceled'; sub: SubscriptionRow | null } | { ok: false; reason: 'none' | 'pending' | 'expired'; sub: SubscriptionRow | null };
+export type Access =
+  { ok: true; warn?: 'overdue' | 'canceled' | 'free_ending'; sub: SubscriptionRow | null } | { ok: false; reason: 'none' | 'pending' | 'expired'; sub: SubscriptionRow | null };
 
 export const billingAccess = cache(async (account: Account | null): Promise<Access> => {
   const db = supabaseAdmin();
@@ -71,6 +83,11 @@ export const billingAccess = cache(async (account: Account | null): Promise<Acce
   if (acc?.billing_exempt) return { ok: true, sub };
   if (!sub) return { ok: false, reason: 'none', sub };
   const paidOk = Boolean(sub.paid_until && sub.paid_until >= today());
+  if (sub.status === 'FREE') {
+    if (!sub.paid_until) return { ok: true, sub };
+    if (!paidOk) return { ok: false, reason: 'expired', sub };
+    return sub.paid_until <= addDays(today(), FREE_WARN_DAYS) ? { ok: true, warn: 'free_ending', sub } : { ok: true, sub };
+  }
   if (sub.status === 'ACTIVE') return paidOk || !sub.paid_until ? { ok: true, sub } : { ok: true, warn: 'overdue', sub };
   if (sub.status === 'OVERDUE') {
     const grace = sub.paid_until && addDays(sub.paid_until, GRACE_DAYS) >= today();

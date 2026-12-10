@@ -24,15 +24,16 @@ export default async function InternoCupons() {
   const used = new Map<string, { paid: number; active: number }>();
   for (const s of subs ?? []) {
     const u = used.get(s.coupon_code) ?? { paid: 0, active: 0 };
-    if (s.paid_until) u.paid++;
-    if (s.status === 'ACTIVE') u.active++;
+    // Meses grátis contam como uso desde a ativação (mesmo sem data, quando é para sempre).
+    if (s.paid_until || s.status === 'FREE') u.paid++;
+    if (s.status === 'ACTIVE' || (s.status === 'FREE' && (!s.paid_until || s.paid_until >= today))) u.active++;
     used.set(s.coupon_code, u);
   }
   const coupons = data ?? [];
 
   return (
     <>
-      <PageHeader title="Cupons" subtitle="Desconto na assinatura. A pessoa digita o cupom na tela de pagamento ou entra pelo link do cupom." />
+      <PageHeader title="Cupons" subtitle="Desconto ou meses grátis na assinatura. A pessoa digita o cupom na tela de pagamento ou entra pelo link do cupom." />
       {!billingEnabled() && (
         <div role="note" className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           A cobrança ainda está desligada (sem ASAAS_API_KEY). Dá para criar os cupons agora; eles passam a valer quando o Asaas for ligado.

@@ -18,7 +18,7 @@ import {
   updateSubscription,
   type BillingType,
 } from './asaas';
-import { getSubscription, markPaid } from './access';
+import { addMonths, getSubscription, markPaid } from './access';
 import { checkCoupon, priceFor } from './coupons';
 import { couponLabel, onlyDigits, validCpfCnpj, type CouponTerms } from './rules';
 
@@ -69,6 +69,72 @@ export async function previewCouponAction(input: {
   return r.ok ? { ok: true, coupon: r.coupon, label: couponLabel(r.coupon), value: r.value } : r;
 }
 
+/**
+ * Cupom de meses grátis: libera o plano sem cobrança, sem CPF e sem passar pelo Asaas.
+ * Quando o período acaba, o painel pede a assinatura com o preço cheio.
+ */
+export async function redeemFreeCouponAction(input: { code: string; plan: string }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const plan = parsePlan(input?.plan) as Plan;
+  const c = await ctx();
+  if ('error' in c) return { ok: false, error: c.error! };
+  const { db, account } = c;
+  const check = await checkCoupon(db, String(input?.code ?? ''), plan, account.id);
+  if (!check.ok) return check;
+  if (check.coupon.kind !== 'FREE') return { ok: false, error: 'Este cupom dá desconto na mensalidade: siga com o pagamento.' };
+
+  const next = planById(plan);
+  const { count } = await db.from('stores').select('id', { count: 'exact', head: true }).eq('account_id', account.id);
+  if ((count ?? 0) > next.stores) return { ok: false, error: `Você tem ${storesLabel(count ?? 0)}. O plano ${next.name} libera ${storesLabel(next.stores)}.` };
+
+  const sub = await getSubscription(db, account.id);
+  if (sub?.status === 'FREE') return { ok: false, error: 'Você já usou um cupom de meses grátis.' };
+  if (sub?.asaas_subscription_id && (sub.status === 'ACTIVE' || sub.status === 'OVERDUE'))
+    return { ok: false, error: 'Sua assinatura já está ativa. Para usar este cupom, fale com o suporte.' };
+  // Assinatura criada e nunca paga: para de cobrar antes de liberar de graça.
+  if (sub?.asaas_subscription_id && sub.status === 'PENDING') {
+    try {
+      await cancelSubscription(sub.asaas_subscription_id);
+    } catch (e) {
+      if (!(e instanceof AsaasError && e.status === 404)) return { ok: false, error: 'Não deu para falar com o sistema de pagamento. Tente de novo.' };
+    }
+  }
+
+  // Mês já pago (assinatura cancelada que ainda vale): os meses grátis começam depois dele.
+  const today = new Date().toISOString().slice(0, 10);
+  const start = sub?.paid_until && sub.paid_until > today ? sub.paid_until : today;
+  const until = check.coupon.months === null ? null : addMonths(start, check.coupon.months);
+  const { error } = await db.from('subscriptions').upsert(
+    {
+      account_id: account.id,
+      plan,
+      status: 'FREE',
+      billing_type: sub?.billing_type ?? 'PIX',
+      value: 0,
+      coupon_code: check.coupon.code,
+      coupon_months_left: 0,
+      coupon_last_payment_id: null,
+      asaas_customer_id: sub?.asaas_customer_id ?? null,
+      asaas_subscription_id: null,
+      current_payment_id: null,
+      invoice_url: null,
+      paid_until: until,
+      canceled_at: null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'account_id' },
+  );
+  if (error) return { ok: false, error: 'Não deu para ativar o cupom. Tente de novo.' };
+
+  const { data: acc } = await db.from('accounts').select('plan_chosen_at').eq('id', account.id).maybeSingle<{ plan_chosen_at: string | null }>();
+  await db
+    .from('accounts')
+    .update({ plan, plan_chosen_at: acc?.plan_chosen_at ?? new Date().toISOString() })
+    .eq('id', account.id);
+  revalidatePath('/painel', 'layout');
+  const when = until ? ` até ${new Date(`${until}T12:00:00`).toLocaleDateString('pt-BR')}` : '';
+  return { ok: true, message: `Pronto: plano ${next.name} liberado de graça${when}.` };
+}
+
 export async function startCheckoutAction(input: { plan: string; cpfCnpj: string; method: string; coupon?: string }): Promise<CheckoutResult> {
   const plan = parsePlan(input?.plan) as Plan;
   const method: BillingType = input?.method === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX';
@@ -86,6 +152,10 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
   try {
     const sub = await getSubscription(db, account.id);
     if (sub?.status === 'ACTIVE') return { ok: false, error: 'Sua assinatura já está em dia. Para mudar de plano, vá em Configurações.' };
+    if (sub?.status === 'FREE' && !sub.paid_until) return { ok: false, error: 'Sua conta está liberada de graça, sem prazo. Não precisa pagar.' };
+    // Ainda nos meses grátis: a 1ª cobrança vence no dia em que eles acabam.
+    const today = new Date().toISOString().slice(0, 10);
+    const firstDueDate = sub?.status === 'FREE' && sub.paid_until && sub.paid_until > today ? sub.paid_until : undefined;
 
     // Cupom novo digitado agora; sem ele, a assinatura retomada mantém o cupom que já tinha.
     let couponPatch: Record<string, unknown> = {};
@@ -93,6 +163,7 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
     if (input?.coupon?.trim()) {
       const check = await checkCoupon(db, input.coupon, plan, account.id);
       if (!check.ok) return { ok: false, error: check.error };
+      if (check.coupon.kind === 'FREE') return { ok: false, error: 'Este cupom libera meses grátis: use o botão de ativar, sem pagar.' };
       value = check.value;
       couponPatch = { coupon_code: check.coupon.code, coupon_months_left: check.coupon.months, coupon_last_payment_id: null };
     } else if (sub && sub.status !== 'CANCELED') {
@@ -110,7 +181,7 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
       // Retomando: ajusta plano e forma de pagamento da assinatura que já existe.
       await updateSubscription(subscriptionId, { value, description: description(plan), billingType: method });
     } else {
-      const created = await createSubscription({ customer: customer.id, billingType: method, value, description: description(plan), accountId: account.id });
+      const created = await createSubscription({ customer: customer.id, billingType: method, value, description: description(plan), accountId: account.id, firstDueDate });
       subscriptionId = created.id;
     }
 

@@ -40,6 +40,14 @@ export default async function PainelLayout({ children }: { children: React.React
             </Link>
           </div>
         )}
+        {access.warn === 'free_ending' && paidUntil && (
+          <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-sm text-amber-900">
+            Seus meses grátis acabam em {fmt(paidUntil)}. Deixe a assinatura pronta para continuar sem parar.{' '}
+            <Link href="/assinatura" className="font-semibold underline">
+              Assinar
+            </Link>
+          </div>
+        )}
         {access.warn === 'canceled' && paidUntil && (
           <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-sm text-amber-900">
             Assinatura cancelada: você usa até {fmt(paidUntil)}.{' '}

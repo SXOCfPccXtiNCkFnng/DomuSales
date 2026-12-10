@@ -77,14 +77,15 @@ export async function findOrCreateCustomer(input: { accountId: string; name: str
 
 export type AsaasSubscription = { id: string; status: string; value: number; nextDueDate?: string };
 
-export function createSubscription(input: { customer: string; billingType: BillingType; value: number; description: string; accountId: string }) {
+/** `firstDueDate`: vencimento da 1ª cobrança (padrão: hoje; no fim dos meses grátis, a data em que acabam). */
+export function createSubscription(input: { customer: string; billingType: BillingType; value: number; description: string; accountId: string; firstDueDate?: string }) {
   return call<AsaasSubscription>('/subscriptions', {
     method: 'POST',
     body: JSON.stringify({
       customer: input.customer,
       billingType: input.billingType,
       value: Number(input.value.toFixed(2)),
-      nextDueDate: new Date().toISOString().slice(0, 10),
+      nextDueDate: input.firstDueDate ?? new Date().toISOString().slice(0, 10),
       cycle: 'MONTHLY',
       description: input.description,
       externalReference: `ds:${input.accountId}`,

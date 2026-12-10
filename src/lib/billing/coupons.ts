@@ -28,9 +28,9 @@ export type CouponRow = {
 const today = () => new Date().toISOString().slice(0, 10);
 const terms = (c: CouponRow): CouponTerms => ({ code: c.code, kind: c.kind, amount: Number(c.amount), months: c.months, plan: c.plan });
 
-/** Quantas contas (fora `exceptAccount`) já pagaram com o cupom. */
+/** Quantas contas (fora `exceptAccount`) já pagaram com o cupom (ou estão nos meses grátis dele). */
 export async function couponUses(db: SupabaseClient, code: string, exceptAccount?: string): Promise<number> {
-  let q = db.from('subscriptions').select('account_id', { count: 'exact', head: true }).eq('coupon_code', code).not('paid_until', 'is', null);
+  let q = db.from('subscriptions').select('account_id', { count: 'exact', head: true }).eq('coupon_code', code).or('paid_until.not.is.null,status.eq.FREE');
   if (exceptAccount) q = q.neq('account_id', exceptAccount);
   const { count } = await q;
   return count ?? 0;
@@ -47,6 +47,8 @@ export async function checkCoupon(db: SupabaseClient, rawCode: string, plan: Pla
   if (c.expires_on && c.expires_on < today()) return { ok: false, error: 'Este cupom já venceu.' };
   if (c.plan && c.plan !== plan) return { ok: false, error: `Este cupom vale só para o plano ${planById(c.plan as Plan).name}.` };
   if (c.max_uses !== null && (await couponUses(db, code, accountId)) >= c.max_uses) return { ok: false, error: 'Este cupom já foi usado o número máximo de vezes.' };
+  // Meses grátis: não passa pelo Asaas, então não tem valor mínimo.
+  if (c.kind === 'FREE') return { ok: true, coupon: terms(c), value: 0 };
   const value = discounted(planById(plan).price, terms(c));
   if (value < MIN_CHARGE) return { ok: false, error: 'Este cupom deixa a mensalidade abaixo do mínimo de cobrança. Fale com o suporte.' };
   return { ok: true, coupon: terms(c), value };
@@ -57,7 +59,7 @@ export async function priceFor(db: SupabaseClient, plan: Plan, sub: Pick<Subscri
   const full = planById(plan).price;
   if (!sub?.coupon_code || (sub.coupon_months_left !== null && sub.coupon_months_left !== undefined && sub.coupon_months_left <= 0)) return full;
   const { data: c } = await db.from('coupons').select('*').eq('code', sub.coupon_code).maybeSingle<CouponRow>();
-  if (!c || (c.plan && c.plan !== plan)) return full;
+  if (!c || c.kind === 'FREE' || (c.plan && c.plan !== plan)) return full;
   const value = discounted(full, terms(c));
   return value >= MIN_CHARGE ? value : full;
 }

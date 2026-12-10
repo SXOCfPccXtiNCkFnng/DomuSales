@@ -21,9 +21,10 @@ export default function CouponForm() {
   const set = (k: keyof CouponInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   const amount = Number(f.amount.replace(',', '.'));
-  const kind = f.kind === 'FIXED' ? 'FIXED' : 'PERCENT';
+  const kind = f.kind === 'FIXED' ? 'FIXED' : f.kind === 'FREE' ? 'FREE' : 'PERCENT';
+  const free = kind === 'FREE';
   const months = f.months ? Number(f.months) : null;
-  const valid = Number.isFinite(amount) && amount > 0;
+  const valid = free || (Number.isFinite(amount) && amount > 0);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,33 +50,40 @@ export default function CouponForm() {
             required
           />
         </label>
-        <div className={LABEL}>
-          Desconto
-          <div className="flex gap-2">
-            <input
-              value={f.amount}
-              onChange={set('amount')}
-              inputMode="decimal"
-              placeholder={kind === 'PERCENT' ? '20' : '10,00'}
-              className={`${FIELD} min-w-0 flex-1`}
-              required
-              aria-label="Valor do desconto"
-            />
-            <select value={f.kind} onChange={set('kind')} className={`${FIELD} w-20 shrink-0`} aria-label="Tipo de desconto">
-              <option value="PERCENT">%</option>
-              <option value="FIXED">R$</option>
-            </select>
-          </div>
-        </div>
         <label className={LABEL}>
-          Por quanto tempo
+          Tipo
+          <select value={f.kind} onChange={set('kind')} className={FULL}>
+            <option value="PERCENT">Desconto em %</option>
+            <option value="FIXED">Desconto em R$</option>
+            <option value="FREE">Meses grátis</option>
+          </select>
+        </label>
+        {!free && (
+          <div className={LABEL}>
+            Desconto
+            <div className="flex gap-2">
+              <input
+                value={f.amount}
+                onChange={set('amount')}
+                inputMode="decimal"
+                placeholder={kind === 'PERCENT' ? '20' : '10,00'}
+                className={`${FIELD} min-w-0 flex-1`}
+                required
+                aria-label="Valor do desconto"
+              />
+              <span className={`${FIELD} flex w-12 shrink-0 items-center justify-center text-slate-500`}>{kind === 'PERCENT' ? '%' : 'R$'}</span>
+            </div>
+          </div>
+        )}
+        <label className={LABEL}>
+          {free ? 'Quantos meses grátis' : 'Por quanto tempo'}
           <select value={f.months} onChange={set('months')} className={FULL}>
-            <option value="1">Só o primeiro mês</option>
-            <option value="2">2 primeiros meses</option>
-            <option value="3">3 primeiros meses</option>
-            <option value="6">6 primeiros meses</option>
-            <option value="12">12 primeiros meses</option>
-            <option value="">Todo mês (para sempre)</option>
+            <option value="1">{free ? '1 mês' : 'Só o primeiro mês'}</option>
+            <option value="2">{free ? '2 meses' : '2 primeiros meses'}</option>
+            <option value="3">{free ? '3 meses' : '3 primeiros meses'}</option>
+            <option value="6">{free ? '6 meses' : '6 primeiros meses'}</option>
+            <option value="12">{free ? '12 meses' : '12 primeiros meses'}</option>
+            <option value="">{free ? 'Para sempre' : 'Todo mês (para sempre)'}</option>
           </select>
         </label>
         <label className={LABEL}>
@@ -111,7 +119,21 @@ export default function CouponForm() {
 
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-slate-600">
-          {valid ? (
+          {free ? (
+            <>
+              {couponLabel({ kind, amount: 0, months })}: a pessoa entra sem CPF e sem pagar
+              {months !== null && (
+                <>
+                  ; depois paga o preço cheio (
+                  {PLANS.filter((p) => !f.plan || p.id === f.plan)
+                    .map((p) => `${p.name} ${brl(p.price)}`)
+                    .join(' · ')}
+                  )
+                </>
+              )}
+              .
+            </>
+          ) : valid ? (
             <>
               {couponLabel({ kind, amount, months })}:{' '}
               {PLANS.filter((p) => !f.plan || p.id === f.plan)
