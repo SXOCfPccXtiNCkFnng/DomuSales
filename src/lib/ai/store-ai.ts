@@ -7,7 +7,13 @@ import { ABOUT_MAX, HEADLINE_MAX, HIGHLIGHT_TEXT_MAX, HIGHLIGHT_TITLE_MAX, TAGLI
  */
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
-export const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || 'gemini-2.5-flash';
+/**
+ * Modelo de texto: o do .env e, se o Google tiver desligado (404), os atuais em ordem.
+ * O gemini-2.5-flash, padrão antigo, saiu do ar em out/2026 (substituto: gemini-3.5-flash).
+ */
+export const TEXT_MODEL = 'texto';
+const TEXT_MODELS = [...new Set([process.env.GEMINI_TEXT_MODEL, 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'].filter((m): m is string => Boolean(m)))];
+let workingText: string | null = null;
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image';
 const key = () => process.env.GEMINI_API_KEY || '';
 export const aiEnabled = () => Boolean(key());
@@ -26,14 +32,20 @@ export type StoreBrief = {
 export type StoreTexts = { headline: string; tagline: string; about: string; highlights: Highlight[] };
 
 const cut = (s: unknown, max: number) => {
-  const t = String(s ?? '').replace(/\s+/g, ' ').trim();
+  const t = String(s ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (t.length <= max) return t;
   const slice = t.slice(0, max);
   return slice.slice(0, Math.max(slice.lastIndexOf(' '), max - 12)).replace(/[,;:\s]+$/, '') + (/[.!?]$/.test(slice) ? '' : '.');
 };
 
 /** Limpa o que a pessoa escreveu antes de mandar para a IA (tamanho e quebras de linha). */
-const clean = (s: string, max: number) => String(s ?? '').replace(/[\r\n]+/g, ' ').slice(0, max).trim();
+const clean = (s: string, max: number) =>
+  String(s ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .slice(0, max)
+    .trim();
 
 function briefText(b: StoreBrief) {
   const own = b.products.filter((p) => p.own).length;
@@ -45,10 +57,11 @@ function briefText(b: StoreBrief) {
   const hint = clean(b.hint, HINT_MAX);
   return [
     `Nome da loja: ${clean(b.name, 60)}`,
-    hint
-      ? `ASSUNTO E TOM (prioridade máxima — escreva sobre ISSO, não invente outro nicho):\n"${hint}"`
-      : 'A dona não descreveu a loja: use só o nome e os produtos abaixo.',
-    `Tema detectado (só apoio): ${detectThemes(b).slice(0, 2).map((t) => themeById(t).label).join(', ')}`,
+    hint ? `ASSUNTO E TOM (prioridade máxima — escreva sobre ISSO, não invente outro nicho):\n"${hint}"` : 'A dona não descreveu a loja: use só o nome e os produtos abaixo.',
+    `Tema detectado (só apoio): ${detectThemes(b)
+      .slice(0, 2)
+      .map((t) => themeById(t).label)
+      .join(', ')}`,
     `Produtos na vitrine (${other} selecionados + ${own} de pronta entrega):`,
     list || '- (ainda sem produtos)',
   ]
@@ -56,16 +69,49 @@ function briefText(b: StoreBrief) {
     .join('\n');
 }
 
-export async function gemini(model: string, body: unknown, timeoutMs = 60_000) {
+type GeminiResponse = { candidates?: { content?: { parts?: { text?: string; thought?: boolean; inlineData?: { mimeType: string; data: string } }[] } }[] };
+
+async function call(model: string, body: unknown, timeoutMs: number): Promise<GeminiResponse> {
   const res = await fetch(`${API}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key() },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!res.ok) throw new Error(`Gemini ${res.status}`);
-  return res.json() as Promise<{ candidates?: { content?: { parts?: { text?: string; inlineData?: { mimeType: string; data: string } }[] } }[] }>;
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 300);
+    console.error(`[gemini] ${model} respondeu ${res.status}: ${detail}`);
+    throw Object.assign(new Error(`Gemini ${res.status}`), { status: res.status });
+  }
+  return res.json() as Promise<GeminiResponse>;
 }
+
+/** Chama o Gemini. Com TEXT_MODEL, passa para o próximo modelo da lista se o atual não existir mais. */
+export async function gemini(model: string, body: unknown, timeoutMs = 60_000): Promise<GeminiResponse> {
+  if (model !== TEXT_MODEL) return call(model, body, timeoutMs);
+  const order = workingText ? [workingText, ...TEXT_MODELS.filter((m) => m !== workingText)] : TEXT_MODELS;
+  let last: unknown;
+  for (const m of order) {
+    try {
+      const data = await call(m, body, timeoutMs);
+      workingText = m;
+      return data;
+    } catch (e) {
+      last = e;
+      // 404: modelo desligado ou com outro nome; 400 com modelo inválido também cai aqui. Outros erros param.
+      const status = (e as { status?: number }).status;
+      if (status !== 404 && status !== 400) throw e;
+    }
+  }
+  throw last;
+}
+
+/** Texto da resposta (junta as partes, sem as de raciocínio). */
+export const textOf = (data: GeminiResponse) =>
+  (data.candidates?.[0]?.content?.parts ?? [])
+    .filter((p) => p.text && !p.thought)
+    .map((p) => p.text)
+    .join('');
 
 /* ---------- Textos ---------- */
 
@@ -117,7 +163,7 @@ ${briefText(b)}`;
         },
       },
     });
-    const raw = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}');
+    const raw = JSON.parse(textOf(data) || '{}');
     const texts: StoreTexts = {
       headline: cut(raw.headline, HEADLINE_MAX),
       tagline: cut(raw.tagline, TAGLINE_MAX),
@@ -129,13 +175,14 @@ ${briefText(b)}`;
     };
     if (!texts.headline || !texts.tagline) throw new Error('resposta vazia');
     return { texts, source: 'ia' };
-  } catch {
+  } catch (e) {
     // IA fora do ar ou resposta estranha: não trava a criação da loja.
+    console.error('[store-ai] textos pela IA falharam:', e instanceof Error ? e.message : e);
     return { texts: templateTexts(b), source: 'modelo' };
   }
 }
 
-const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 /** Textos sem IA: modelos escritos à mão para cada tema, com variações. Sem citar marketplaces. */
 export function templateTexts(b: StoreBrief): StoreTexts {
@@ -153,33 +200,49 @@ export function templateTexts(b: StoreBrief): StoreTexts {
     achados: ['Os achados que eu uso e indico', 'Achadinhos bons, com preço justo', 'Uma seleção do que vale a pena comprar'],
   };
   const label = themeById(theme).label;
-  const tagline = hint
-    ? cut(hint.replace(/[.!?]+$/, ''), TAGLINE_MAX)
-    : hasOwn
-      ? `Produtos de ${label} a pronta entrega. É só pedir pelo WhatsApp.`
-      : `Uma seleção cuidadosa de ${label}, pensada para o dia a dia.`;
-  const about = hint
-    ? cut(
-        `Eu criei a ${b.name.trim()} pensando nisso: ${hint.replace(/[.!?]+$/, '')}. Cada produto aqui combina com esse jeito de vender — sem enrolação, do jeito que eu gosto de indicar.`,
-        ABOUT_MAX,
-      ) + (hasOwn ? ' Os de pronta entrega você pede comigo pelo WhatsApp.' : '')
-    : pick([
-        `Eu criei a ${b.name.trim()} para reunir num lugar só o que eu realmente uso e recomendo. Cada produto aqui foi escolhido com calma, pensando em quem quer comprar bem.`,
-        `A ${b.name.trim()} nasceu da vontade de indicar o que vale a pena. Separei produtos de ${label} que eu confio, para você não perder tempo procurando.`,
-      ]) + (hasOwn ? ' Os produtos de pronta entrega você pede direto comigo pelo WhatsApp.' : '');
+  const name = b.name.trim();
+  // O assunto que a pessoa escreveu vira só o "do que" a loja é ("Uma loja de artigos esportivos" → "artigos esportivos").
+  // Os textos são escritos em volta dele, sem repetir a frase inteira.
+  const subject = subjectOf(hint) || label;
+  const cap = subject.charAt(0).toUpperCase() + subject.slice(1);
+  const headlines = hint
+    ? [`Achados de ${subject} que valem a pena`, `${cap} para o seu dia a dia`, `${cap}, do jeito que eu indicaria para um amigo`, `O que eu indico em ${subject}`]
+    : H[theme];
+  const tagline = hasOwn
+    ? `${cap} a pronta entrega e indicações que valem o preço. Pedido fácil pelo WhatsApp.`
+    : pick([`Uma seleção de ${subject} que eu indico, com link direto para comprar.`, `Minhas indicações de ${subject}, para você comprar sem perder tempo.`]);
+  const about =
+    pick([
+      `Eu criei a ${name} para juntar num lugar só o que vale a pena em ${subject}. Escolho cada produto com calma, pensando em quem quer comprar bem e sem perder tempo procurando.`,
+      `A ${name} nasceu da vontade de indicar ${subject} que eu confio. Aqui você encontra o que eu compraria, sem enrolação e com o link certo para comprar.`,
+    ]) + (hasOwn ? ' Os produtos de pronta entrega você pede direto comigo pelo WhatsApp.' : '');
   const highlights: Highlight[] = [
-    { title: 'Escolhidos a dedo', text: 'Só entra aqui o que eu usaria ou daria de presente.' },
+    { title: 'Escolhidos a dedo', text: `Só entra aqui o que eu usaria ou indicaria em ${subject}.` },
     hasOwn
       ? { title: 'Pronta entrega', text: 'Os produtos da casa estão comigo e saem rapidinho pelo WhatsApp.' }
-      : { title: 'Seleção atual', text: 'Eu revejo a vitrine e coloco novidades com frequência.' },
-    { title: 'Do meu jeito', text: hint ? cut(`Foco em ${hint.slice(0, 70).replace(/[.!?]+$/, '')}.`, HIGHLIGHT_TEXT_MAX) : `Uma loja de ${label}, sem complicação.` },
+      : { title: 'Sempre com novidade', text: 'Eu revejo a vitrine e coloco produtos novos com frequência.' },
+    { title: 'Compra fácil', text: 'Toque no produto e vá direto para a página de compra.' },
   ];
   return {
-    headline: hint ? cut(hint.split(/[.!?]/)[0] || pick(H[theme]), HEADLINE_MAX) : pick(H[theme]),
+    headline: cut(pick(headlines), HEADLINE_MAX),
     tagline: cut(tagline, TAGLINE_MAX),
     about: cut(about, ABOUT_MAX),
-    highlights,
+    highlights: highlights.map((h) => ({ title: cut(h.title, HIGHLIGHT_TITLE_MAX), text: cut(h.text, HIGHLIGHT_TEXT_MAX) })),
   };
+}
+
+/** "Uma loja de artigos esportivos." → "artigos esportivos" (vazio se não der para tirar um assunto curto). */
+function subjectOf(hint: string): string {
+  let t = hint
+    .split(/[.!?\n]/)[0]
+    .trim()
+    .toLowerCase();
+  t = t
+    .replace(/^(eu\s+)?(vendo|vou vender|vendemos|trabalho com|trabalhamos com)\s+/, '')
+    .replace(/^(uma?\s+|a\s+|minha\s+)?(loja|lojinha|vitrine|página|site)(\s+(online|virtual))?(\s+(de|da|do|das|dos|com|para|que vende|focada em|voltada para))?\s+/, '')
+    .replace(/[,;:]+$/, '')
+    .trim();
+  return t.length >= 3 && t.length <= 50 ? t : '';
 }
 
 /* ---------- Imagem ---------- */

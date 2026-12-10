@@ -420,7 +420,7 @@ export async function saveProductAction(input: DraftProduct): Promise<SaveProduc
     .single<{ id: string }>();
   if (error || !data) return { ok: false, error: 'Não deu para salvar agora. Tente de novo.' };
   after(() => describeMissing(account.id).catch(() => 0));
-  revalidatePath('/painel/produtos');
+  // Sem revalidatePath: recarregar a página trocaria a lista do Em alta. A tela se atualiza sozinha.
   return { ok: true, demo: false, id: data.id };
 }
 
@@ -433,6 +433,6 @@ export async function deleteSavedProductAction(id: string): Promise<{ ok: boolea
   const free = await savedIds(db, account.id, [String(id ?? '')]);
   if (!free.has(id)) return { ok: false, error: 'Esse produto está numa loja. Tire pela edição da loja.' };
   await db.from('products').delete().eq('id', id).eq('account_id', account.id);
-  revalidatePath('/painel/produtos');
+  // Sem revalidatePath: recarregar a página trocaria a lista do Em alta. A tela se atualiza sozinha.
   return { ok: true };
 }

@@ -2,7 +2,7 @@ import { CHANNEL_LABELS } from '@/lib/channels';
 import { isOwn, type Tip } from '@/lib/demo';
 import { hydrate, periodDays, sumDays, type SerialDay } from '@/lib/metrics';
 import type { PanelProduct } from '@/lib/painel/queries';
-import { aiEnabled, gemini, TEXT_MODEL } from './store-ai';
+import { aiEnabled, gemini, TEXT_MODEL, textOf } from './store-ai';
 
 /**
  * Dicas da semana (página Dicas da IA). Só no servidor.
@@ -189,7 +189,7 @@ ${JSON.stringify(tips.map((t) => ({ title: t.title, body: t.body })))}`;
       },
       20_000,
     );
-    const raw = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]') as { title?: string; body?: string }[];
+    const raw = JSON.parse(textOf(data) || '[]') as { title?: string; body?: string }[];
     if (!Array.isArray(raw) || raw.length !== tips.length) throw new Error('resposta fora do formato');
     const out = tips.map((t, i) => ({ ...t, title: String(raw[i]?.title || t.title).slice(0, 90), body: String(raw[i]?.body || t.body).slice(0, 260) }));
     cache.set(accountId, { day, key, tips: out });
@@ -212,7 +212,7 @@ ${JSON.stringify(f)}
 Pergunta: ${question.slice(0, 300)}`;
   try {
     const data = await gemini(TEXT_MODEL, { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4 } }, 20_000);
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    const text = textOf(data).trim();
     return text ? text.slice(0, 900) : null;
   } catch {
     return null;

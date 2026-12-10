@@ -1,5 +1,5 @@
 import 'server-only';
-import { aiEnabled, gemini, TEXT_MODEL } from '@/lib/ai/store-ai';
+import { aiEnabled, gemini, TEXT_MODEL, textOf } from '@/lib/ai/store-ai';
 import { CAPTION_MAX, NOTES_MAX, SCRIPT_MAX, VIDEO_STYLES, wordsFor, type VideoDuration, type VideoStyle } from './rules';
 
 /**
@@ -78,7 +78,7 @@ ${clean(i.notes, NOTES_MAX) ? `- O que ela quer falar: ${clean(i.notes, NOTES_MA
         responseSchema: { type: 'OBJECT', properties: { script: { type: 'STRING' }, caption: { type: 'STRING' } }, required: ['script', 'caption'] },
       },
     });
-    const raw = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}');
+    const raw = JSON.parse(textOf(data) || '{}');
     const script = speech(raw.script);
     if (!script) throw new Error('vazio');
     return {

@@ -59,7 +59,7 @@ function sortAlta(list: Product[], sort: AltaSort): Product[] {
 const editHref = (slug: string, link?: string) => `/painel/lojas/${slug}/editar?passo=produtos${link ? `&link=${encodeURIComponent(link)}` : ''}`;
 
 export default function ProductsView({
-  products,
+  products: serverProducts,
   stores,
   trending,
   trendingSource = 'none',
@@ -112,6 +112,9 @@ export default function ProductsView({
   const [link, setLink] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [choose, setChoose] = useState(false);
+  // Salvos agora nesta tela: entram na lista sem recarregar a página (recarregar trocaria o Em alta).
+  const [added, setAdded] = useState<PanelProduct[]>([]);
+  const products = useMemo(() => [...added.filter((a) => !serverProducts.some((p) => p.id === a.id)), ...serverProducts], [added, serverProducts]);
   // Salvos que a pessoa tirou de "Meus produtos" nesta tela (somem antes do servidor responder).
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const mine = (origin === 'meus' ? products.filter((p) => !sellers.some((sl) => SELLER_PROVIDERS[sl.provider].channel === p.channel)) : products).filter(
@@ -166,7 +169,7 @@ export default function ProductsView({
         commissionPct: p.commissionPct || undefined,
       });
       setSaving((x) => ({ ...x, [p.id]: r.ok ? 'ok' : r.error }));
-      if (r.ok && !r.demo) router.refresh();
+      if (r.ok && !r.already) setAdded((x) => [{ ...p, id: r.id ?? `salvo-${p.id}`, clicks7d: 0, sales7d: 0, stores: [] }, ...x]);
     });
   };
   const saveState = (p: Product) => ({
@@ -179,7 +182,6 @@ export default function ProductsView({
       const r = await deleteSavedProductAction(id);
       if (r.ok) {
         setRemoved((x) => new Set(x).add(id));
-        router.refresh();
       } else setNotice(r.error ?? 'Não deu para tirar agora.');
     });
   /** Salvos em "Meus produtos" que ainda não estão em nenhuma loja (nem vêm da loja de vendedor). */
@@ -227,7 +229,7 @@ export default function ProductsView({
   };
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: 'meus', label: `Meus produtos${products.length ? ` (${products.length})` : ''}` },
+    { id: 'meus', label: `Meus produtos${products.length - removed.size > 0 ? ` (${products.length - removed.size})` : ''}` },
     { id: 'alta', label: 'Em alta' },
     ...(demo ? [] : [{ id: 'afiliar' as const, label: 'Produtos para afiliar' }]),
   ];

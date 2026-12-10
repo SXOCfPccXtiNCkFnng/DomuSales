@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabase';
 import { CHANNEL_LABELS, type Channel } from '@/lib/channels';
-import { aiEnabled, gemini, TEXT_MODEL } from './store-ai';
+import { aiEnabled, gemini, TEXT_MODEL, textOf } from './store-ai';
 
 /**
  * Descrição de cada produto escrita pela IA (só no servidor). Roda depois de salvar a loja, para os
@@ -70,7 +70,7 @@ ${JSON.stringify(items)}`;
       },
       45_000,
     );
-    const raw = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? '[]') as { n?: number; texto?: string }[];
+    const raw = JSON.parse(textOf(data) || '[]') as { n?: number; texto?: string }[];
     const out = new Map<string, string>();
     for (const r of Array.isArray(raw) ? raw : []) {
       const p = batch[(r.n ?? 0) - 1];
