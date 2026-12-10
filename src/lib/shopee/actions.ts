@@ -8,6 +8,8 @@ import { credentialsKeyConfigured, seal } from '@/lib/crypto/secret-box';
 import { ShopeeApiError, testShopeeConnection, type ShopeeCreds } from './affiliate';
 import { loadShopeeCreds } from './creds';
 import { syncShopeeAccount } from './sync';
+import { getTrendingProducts, isOfferSort } from './offers';
+import type { Product } from '@/lib/demo';
 
 export type ConnectResult = { ok: true; demo?: boolean } | { ok: false; error: string };
 
@@ -131,4 +133,19 @@ export async function syncShopeeNowAction(): Promise<SyncNowResult> {
   const parts = [r.sales === 1 ? '1 venda' : `${r.sales} vendas`, r.prices === 1 ? '1 preço atualizado' : `${r.prices} preços atualizados`];
   if (r.relinked) parts.push(r.relinked === 1 ? '1 link trocado pelo seu de afiliado' : `${r.relinked} links trocados pelos seus de afiliado`);
   return { ok: true, message: `Pronto: ${parts.join(', ')}.` };
+}
+
+/** "Ver mais produtos" no Em alta: a próxima página da mesma busca e ordem. */
+export async function moreOffersAction(input: { keyword?: string; sort?: string; page: number }): Promise<{ ok: true; products: Product[] } | { ok: false; error: string }> {
+  const page = Math.floor(Number(input?.page));
+  if (!Number.isFinite(page) || page < 2 || page > 50) return { ok: false, error: 'Página inválida.' };
+  const account = await currentAccount();
+  if (!account) return { ok: true, products: [] };
+  const keyword = String(input?.keyword ?? '')
+    .trim()
+    .slice(0, 80);
+  const sort = isOfferSort(input?.sort) ? input.sort : undefined;
+  const r = await getTrendingProducts(account, { keyword, sort, page });
+  if (r.error) return { ok: false, error: r.error };
+  return { ok: true, products: r.products };
 }

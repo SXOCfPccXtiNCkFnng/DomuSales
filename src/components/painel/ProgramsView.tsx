@@ -9,8 +9,9 @@ import { ChannelIcon } from '@/components/brand';
 import { PageHeader } from '@/components/painel/ui';
 import { DIRECT_PROGRAMS, type Channel, type ChannelDef } from '@/lib/channels';
 import { formatMetric, hydrate, metricOf, periodDays, sumDays, type Day, type SerialDay } from '@/lib/metrics';
-import { saveMlLinkAction, saveProgramAction } from '@/lib/painel/actions';
+import { saveMlLinkAction, saveProgramAction, saveShopeeLinkAction } from '@/lib/painel/actions';
 import { parseMlTag } from '@/lib/links/ml-tag';
+import { parseShopeeId } from '@/lib/links/shopee-tag';
 import type { ProgramConnection } from '@/lib/painel/queries';
 import { connectShopeeAction, disconnectShopeeAction, syncShopeeNowAction } from '@/lib/shopee/actions';
 
@@ -213,13 +214,16 @@ function ProgramCard({
   const connected = connection?.status === 'CONNECTED';
   const guide = guideFor(id);
   const mlTag = id === 'MERCADO_LIVRE' ? parseMlTag(tag) : null;
+  const shopeeId = id === 'SHOPEE' ? parseShopeeId(tag) : null;
   const statusLabel =
     id === 'SHOPEE'
       ? connected
         ? 'Conta conectada · produtos com o seu link'
-        : on
-          ? 'Falta conectar: cole o AppID e a Senha'
-          : 'Produtos e vendas automáticos'
+        : shopeeId
+          ? 'ID de afiliado salvo · links da Shopee com a sua comissão'
+          : on
+            ? 'Falta conectar: cole um link gerado na Shopee ou a API'
+            : 'Produtos e vendas automáticos'
       : id === 'AMAZON'
         ? on && tag.trim()
           ? 'Tag salva · links da Amazon com a sua comissão'
@@ -241,7 +245,9 @@ function ProgramCard({
         <ChannelIcon channel={id} size={48} className="!rounded-lg" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-bold leading-tight text-domu-navy">{program.label}</p>
-          <p className={`mt-0.5 text-xs ${connected || (id === 'AMAZON' && on && tag.trim()) || (on && mlTag) ? 'text-emerald-700' : 'text-slate-500'}`}>{statusLabel}</p>
+          <p className={`mt-0.5 text-xs ${connected || (id === 'AMAZON' && on && tag.trim()) || (on && mlTag) || (on && shopeeId) ? 'text-emerald-700' : 'text-slate-500'}`}>
+            {statusLabel}
+          </p>
           {guide && (
             <Link href={`/guias/${guide.slug}`} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-domu-blue hover:underline">
               <BookOpen className="h-3.5 w-3.5" aria-hidden /> Como conectar (guia)
@@ -287,6 +293,7 @@ function ProgramCard({
               onDisconnected={() => onConnection({ status: 'LINK', lastSync: null })}
             />
           )}
+          {id === 'SHOPEE' && !connected && <ShopeeLinkField saved={shopeeId} onSaved={onTagSaved} />}
 
           {id === 'AMAZON' ? (
             <label htmlFor={inputId} className="mt-auto grid gap-1.5 p-5 pt-4 text-xs font-medium text-slate-600">
@@ -372,6 +379,37 @@ function MlLinkField({ saved, onSaved }: { saved: string | null; onSaved: (tag: 
       </div>
       <span className="font-normal leading-relaxed text-slate-500">
         Basta um link: no ML, abra qualquer produto, toque em Compartilhar e copie o link. Tiramos dele a sua etiqueta e colocamos em todos os produtos do ML da sua loja.
+      </span>
+      {msg && <span className={`font-normal ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</span>}
+    </div>
+  );
+}
+
+/** Shopee sem a API: cola um link gerado no portal de afiliados e o ID vai para todos os links da Shopee. */
+function ShopeeLinkField({ saved, onSaved }: { saved: string | null; onSaved: (tag: string) => void }) {
+  const [link, setLink] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const save = () =>
+    start(async () => {
+      const res = await saveShopeeLinkAction({ link });
+      if (!res.ok) return setMsg({ ok: false, text: res.error });
+      onSaved(res.tag);
+      setLink('');
+      setMsg({ ok: true, text: res.updated ? `Pronto: ${res.updated} produto(s) da Shopee já estão com o seu ID.` : 'Pronto: os links da Shopee vão com o seu ID de afiliado.' });
+    });
+  return (
+    <div className="grid gap-1.5 border-t border-slate-100 p-5 pt-4 text-xs font-medium text-slate-600">
+      <label htmlFor="shopee-link">{saved ? `ID de afiliado ${saved} salvo. Para trocar, cole outro link` : 'Ainda sem a API? Cole um link gerado na Shopee'}</label>
+      <div className="flex gap-2">
+        <input id="shopee-link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://s.shopee.com.br/..." autoComplete="off" className={inputClass} />
+        <button type="button" onClick={save} disabled={pending || !link.trim()} className="btn-primary h-10 min-h-0 shrink-0 px-4 text-[13px] disabled:opacity-60">
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : 'Salvar'}
+        </button>
+      </div>
+      <span className="font-normal leading-relaxed text-slate-500">
+        Basta um link: no portal de afiliados da Shopee, gere o link de qualquer produto e cole aqui. Tiramos dele o seu ID e colocamos em todos os produtos da Shopee da sua loja,
+        já com a sua comissão. Quando a sua API for liberada, conecte acima.
       </span>
       {msg && <span className={`font-normal ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</span>}
     </div>

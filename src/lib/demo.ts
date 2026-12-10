@@ -28,6 +28,8 @@ export type Product = {
   description?: string;
   /** Id do produto no programa (Shopee: "loja:item"), para preço e vendas automáticos. */
   externalId?: string;
+  /** Loja que vende no programa (Shopee: nome da loja), para os detalhes do Em alta. */
+  seller?: string;
 };
 
 export const DEMO_PRODUCTS: Product[] = [

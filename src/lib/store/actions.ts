@@ -12,6 +12,7 @@ import { DEFAULT_FONT, DEFAULT_HERO } from './look';
 import { LIBRARY_BACKGROUNDS } from './themes';
 import { withAmazonTag } from '@/lib/links/amazon-tag';
 import { withMlTag } from '@/lib/links/ml-tag';
+import { withShopeeId } from '@/lib/links/shopee-tag';
 
 /** Depois de criar ou editar: a lista de lojas e o painel atualizam sem precisar dar F5. */
 function refreshStorePaths(slug: string, previousSlug?: string, accountId?: string) {
@@ -104,28 +105,29 @@ function sanitize(input: StoreDraft): StoreDraft {
   };
 }
 
-type AffiliateTags = { amazon: string | null; ml: string | null };
+type AffiliateTags = { amazon: string | null; ml: string | null; shopee: string | null };
 
-/** IDs de afiliado salvos em Programas: tag da Amazon e etiqueta do Mercado Livre. */
+/** IDs de afiliado salvos em Programas: tag da Amazon, etiqueta do Mercado Livre e ID de afiliado da Shopee. */
 async function affiliateTagsOf(db: NonNullable<ReturnType<typeof supabaseAdmin>>, accountId: string): Promise<AffiliateTags> {
   const { data } = await db
     .from('affiliate_accounts')
     .select('channel, affiliate_tag')
     .eq('account_id', accountId)
-    .in('channel', ['AMAZON', 'MERCADO_LIVRE'])
+    .in('channel', ['AMAZON', 'MERCADO_LIVRE', 'SHOPEE'])
     .returns<{ channel: string; affiliate_tag: string | null }[]>();
   const of = (c: string) => data?.find((r) => r.channel === c)?.affiliate_tag ?? null;
-  return { amazon: of('AMAZON'), ml: of('MERCADO_LIVRE') };
+  return { amazon: of('AMAZON'), ml: of('MERCADO_LIVRE'), shopee: of('SHOPEE') };
 }
 
-/** Link do produto com o ID de afiliado da pessoa (Amazon: tag; Mercado Livre: etiqueta). */
+/** Link do produto com o ID de afiliado da pessoa (Amazon: tag; Mercado Livre: etiqueta; Shopee: an_<ID>). */
 function affiliateUrl(url: string | null, channel: string, tags: AffiliateTags): string | null {
   if (channel === 'AMAZON') return withAmazonTag(url, tags.amazon);
   if (channel === 'MERCADO_LIVRE') return withMlTag(url, tags.ml);
+  if (channel === 'SHOPEE') return withShopeeId(url, tags.shopee);
   return url;
 }
 
-function productRow(p: StoreDraft['products'][number], tags: AffiliateTags = { amazon: null, ml: null }) {
+function productRow(p: StoreDraft['products'][number], tags: AffiliateTags = { amazon: null, ml: null, shopee: null }) {
   const catalog = p.catalogId ? DEMO_PRODUCTS.find((x) => x.id === p.catalogId) : undefined;
   const price = parsePrice(p.price);
   const old = typeof p.oldPrice === 'number' && Number.isFinite(p.oldPrice) && price !== null && p.oldPrice > price ? Math.round(p.oldPrice * 100) / 100 : null;

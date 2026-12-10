@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ExternalLink, Link2, Plus, Search } from 'lucide-react';
@@ -12,9 +12,45 @@ import type { PanelProduct } from '@/lib/painel/queries';
 import { slugify } from '@/lib/store/rules';
 import type { MlSellerState } from '@/lib/mercadolivre/queries';
 import { MlConnectCard, MlListings } from '@/components/painel/MlSellerPanel';
+import { ProductDetail } from '@/components/painel/ProductDetail';
+import { moreOffersAction } from '@/lib/shopee/actions';
 
 type StoreRef = { slug: string; name: string };
 type Origin = 'todos' | 'meus' | 'ml';
+
+/** Ordem do Em alta, aplicada na tela sobre tudo o que já carregou (inclusive "Ver mais"). */
+const ALTA_SORTS = [
+  { id: 'vendidos', label: 'Mais vendidos' },
+  { id: 'comissao', label: 'Maior comissão (%)' },
+  { id: 'ganho', label: 'Maior ganho por venda' },
+  { id: 'menor-preco', label: 'Menor preço' },
+  { id: 'maior-preco', label: 'Maior preço' },
+  { id: 'desconto', label: 'Maior desconto' },
+  { id: 'relevancia', label: 'Mais relevantes' },
+] as const;
+type AltaSort = (typeof ALTA_SORTS)[number]['id'];
+/** Ordens que a Shopee também entende: trocar para uma delas busca de novo, para o "Ver mais" seguir a mesma ordem. */
+const SERVER_SORTS: AltaSort[] = ['vendidos', 'comissao', 'menor-preco', 'relevancia'];
+const PRICE_RANGES = [
+  { id: 'todos', label: 'Qualquer preço', min: 0, max: Infinity },
+  { id: 'ate50', label: 'Até R$ 50', min: 0, max: 50 },
+  { id: '50a100', label: 'R$ 50 a 100', min: 50, max: 100 },
+  { id: '100a300', label: 'R$ 100 a 300', min: 100, max: 300 },
+  { id: '300', label: 'Acima de R$ 300', min: 300, max: Infinity },
+] as const;
+const discountOf = (p: Product) => (p.oldPrice && p.oldPrice > p.price ? 1 - p.price / p.oldPrice : 0);
+function sortAlta(list: Product[], sort: AltaSort): Product[] {
+  const by: Partial<Record<AltaSort, (a: Product, b: Product) => number>> = {
+    vendidos: (a, b) => b.sales7d - a.sales7d,
+    comissao: (a, b) => b.commissionPct - a.commissionPct || b.sales7d - a.sales7d,
+    ganho: (a, b) => b.price * b.commissionPct - a.price * a.commissionPct,
+    'menor-preco': (a, b) => a.price - b.price,
+    'maior-preco': (a, b) => b.price - a.price,
+    desconto: (a, b) => discountOf(b) - discountOf(a),
+  };
+  const fn = by[sort];
+  return fn ? [...list].sort(fn) : list;
+}
 
 const editHref = (slug: string, link?: string) => `/painel/lojas/${slug}/editar?passo=produtos${link ? `&link=${encodeURIComponent(link)}` : ''}`;
 
@@ -31,6 +67,7 @@ export default function ProductsView({
   ml,
   initialOrigin,
   mlNotice,
+  aiDescribe = false,
 }: {
   products: PanelProduct[];
   stores: StoreRef[];
@@ -47,6 +84,8 @@ export default function ProductsView({
   initialOrigin?: Origin;
   /** Resultado da volta do login do ML (?ml=ok, cancelado...). */
   mlNotice?: string;
+  /** A IA escreve a descrição dos produtos na loja (GEMINI_API_KEY). */
+  aiDescribe?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<'meus' | 'alta'>(initialTab ?? (initialOrigin ? 'meus' : demo || trendingSource === 'shopee' ? 'alta' : 'meus'));
@@ -60,10 +99,61 @@ export default function ProductsView({
   const [notice, setNotice] = useState<string | null>(null);
   const [choose, setChoose] = useState(false);
   const mine = origin === 'meus' ? products.filter((p) => p.channel !== 'ML_LOJA') : products;
-  const source: Product[] = tab === 'alta' ? trending : mine;
+  // "Ver mais produtos": páginas seguintes da mesma busca (voltam ao início quando a busca muda).
+  const [extra, setExtra] = useState<Product[]>([]);
+  const [page, setPage] = useState(1);
+  const [noMore, setNoMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [loadingMore, startMore] = useTransition();
+  const [detail, setDetail] = useState<Product | null>(null);
+  useEffect(() => {
+    setExtra([]);
+    setPage(1);
+    setNoMore(false);
+    setMoreError(null);
+  }, [trending]);
+  const allTrending = useMemo(() => {
+    const seen = new Set<string>();
+    return [...trending, ...extra].filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
+  }, [trending, extra]);
+  const loadMore = () =>
+    startMore(async () => {
+      setMoreError(null);
+      const r = await moreOffersAction({ keyword: search?.keyword, sort: search?.sort, page: page + 1 });
+      if (!r.ok) return setMoreError(r.error);
+      if (!r.products.length) return setNoMore(true);
+      setExtra((x) => [...x, ...r.products]);
+      setPage((n) => n + 1);
+      if (page + 1 >= 50) setNoMore(true);
+    });
+  const addFor = (p: Product) => {
+    const link = p.url && p.url !== '#' ? p.url : undefined;
+    return stores[0]
+      ? { href: editHref(stores[0].slug, link), label: 'Colocar na loja' }
+      : { href: link ? `/painel/lojas/nova?link=${encodeURIComponent(link)}` : '/painel/lojas/nova', label: 'Criar loja com este' };
+  };
+  const [altaSort, setAltaSort] = useState<AltaSort>(() => (ALTA_SORTS.some((o) => o.id === search?.sort) ? (search!.sort as AltaSort) : 'vendidos'));
+  const [priceRange, setPriceRange] = useState<(typeof PRICE_RANGES)[number]['id']>('todos');
+  const [minPct, setMinPct] = useState(0);
+  const changeSort = (v: AltaSort) => {
+    setAltaSort(v);
+    if (SERVER_SORTS.includes(v) && v !== search?.sort) {
+      const q = new URLSearchParams({ aba: 'alta', ordem: v });
+      if (search?.keyword) q.set('busca', search.keyword);
+      router.push(`/painel/produtos?${q}`, { scroll: false });
+    }
+  };
+  const source: Product[] = tab === 'alta' ? allTrending : mine;
   const categories = useMemo(() => ['Todas', ...Array.from(new Set(source.map((p) => p.category).filter(Boolean)))], [source]);
   const term = slugify(q.trim());
-  const list = source.filter((p) => (category === 'Todas' || p.category === category) && (!term || slugify(p.title).includes(term)));
+  const range = PRICE_RANGES.find((r) => r.id === priceRange) ?? PRICE_RANGES[0];
+  const filtered = source.filter(
+    (p) =>
+      (shopeeLive || category === 'Todas' || p.category === category) &&
+      (shopeeLive || !term || slugify(p.title).includes(term)) &&
+      (tab !== 'alta' || (p.price >= range.min && p.price <= range.max && p.commissionPct >= minPct)),
+  );
+  const list = tab === 'alta' ? sortAlta(filtered, altaSort) : filtered;
   const detected = link.trim() ? detectChannel(link) : null;
 
   const addLink = (e: React.FormEvent) => {
@@ -210,20 +300,57 @@ export default function ProductsView({
               className="h-full w-full bg-transparent text-sm outline-none"
             />
           </label>
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            <span className="sr-only">Ordenar</span>
-            <select name="ordem" defaultValue={search.sort} className="h-10 rounded-md border border-slate-200 bg-white px-2.5 text-sm text-domu-ink">
-              {search.sorts.map((o) => (
+          <input type="hidden" name="ordem" value={SERVER_SORTS.includes(altaSort) ? altaSort : 'relevancia'} />
+          <button type="submit" className="btn-dark h-10 min-h-0">
+            Buscar
+          </button>
+        </form>
+      )}
+
+      {shopeeLive && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+            Ordenar
+            <select
+              value={altaSort}
+              onChange={(e) => changeSort(e.target.value as AltaSort)}
+              className="h-9 rounded-md bg-white px-2.5 text-[13px] font-medium text-domu-ink ring-1 ring-slate-200"
+            >
+              {ALTA_SORTS.filter((o) => o.id !== 'relevancia' || search?.keyword).map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
                 </option>
               ))}
             </select>
           </label>
-          <button type="submit" className="btn-dark h-10 min-h-0">
-            Buscar
-          </button>
-        </form>
+          <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+          {PRICE_RANGES.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              aria-pressed={priceRange === r.id}
+              onClick={() => setPriceRange(r.id)}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold ring-1 transition ${priceRange === r.id ? 'bg-domu-navy text-white ring-domu-navy' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'}`}
+            >
+              {r.label}
+            </button>
+          ))}
+          <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+            Comissão
+            <select
+              value={minPct}
+              onChange={(e) => setMinPct(Number(e.target.value))}
+              className="h-9 rounded-md bg-white px-2.5 text-[13px] font-medium text-domu-ink ring-1 ring-slate-200"
+            >
+              <option value={0}>Qualquer</option>
+              <option value={5}>5% ou mais</option>
+              <option value={10}>10% ou mais</option>
+              <option value={15}>15% ou mais</option>
+            </select>
+          </label>
+          <span className="ml-auto text-xs text-slate-400">{list.length < source.length ? `${list.length.toLocaleString('pt-BR')} de ${source.length.toLocaleString('pt-BR')} produtos` : `${source.length.toLocaleString('pt-BR')} produtos`}</span>
+        </div>
       )}
 
       {shopeeLive && search?.suggestions && search.suggestions.length > 0 && (
@@ -330,11 +457,23 @@ export default function ProductsView({
               const altaLink = tab === 'alta' && p.url && p.url !== '#' ? p.url : undefined;
               return (
                 <div key={p.id} className="group panel-link flex flex-col p-3">
-                  <ProductThumb product={p} className="aspect-square !rounded-md text-base" />
-                  <div className="mt-3">
-                    <ChannelBadge channel={p.channel} small />
-                  </div>
-                  <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-slate-800">{p.title}</p>
+                  {tab === 'alta' ? (
+                    <button type="button" onClick={() => setDetail(p)} className="text-left" aria-label={`Ver detalhes: ${p.title}`}>
+                      <ProductThumb product={p} className="aspect-square !rounded-md text-base" />
+                      <span className="mt-3 block">
+                        <ChannelBadge channel={p.channel} small />
+                      </span>
+                      <span className="mt-2 line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-slate-800 group-hover:text-domu-blue">{p.title}</span>
+                    </button>
+                  ) : (
+                    <>
+                      <ProductThumb product={p} className="aspect-square !rounded-md text-base" />
+                      <div className="mt-3">
+                        <ChannelBadge channel={p.channel} small />
+                      </div>
+                      <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-slate-800">{p.title}</p>
+                    </>
+                  )}
                   <div className="mt-2 flex items-end justify-between">
                     <p className="font-display text-lg font-bold text-domu-navy">{brl(p.price)}</p>
                     <span className="text-[11px] font-semibold text-emerald-700">{isOwn(p) ? 'Estoque próprio' : p.commissionPct ? `${p.commissionPct}%` : ''}</span>
@@ -362,8 +501,24 @@ export default function ProductsView({
               );
             })}
           </div>
+          {tab === 'alta' && trendingSource === 'shopee' && !noMore && (
+            <div className="mt-6 flex flex-col items-center gap-2">
+              <button type="button" onClick={loadMore} disabled={loadingMore} className="btn-ghost h-11 min-h-0 bg-white px-6 text-sm disabled:opacity-60">
+                {loadingMore ? 'Carregando…' : 'Ver mais produtos'}
+              </button>
+              {moreError && <p className="text-[13px] text-red-600">{moreError}</p>}
+            </div>
+          )}
+          {tab === 'alta' && noMore && <p className="mt-6 text-center text-[13px] text-slate-500">Esses são todos os produtos dessa busca. Tente outra palavra.</p>}
         </>
       )}
+      <ProductDetail
+        product={detail}
+        onClose={() => setDetail(null)}
+        aiDescribe={aiDescribe}
+        addHref={detail ? addFor(detail).href : '#'}
+        addLabel={detail ? addFor(detail).label : ''}
+      />
       {tab === 'meus' && origin === 'todos' && <MlListings listings={unplaced} stores={stores} title="Da sua loja no Mercado Livre, ainda fora das lojas" />}
     </>
   );

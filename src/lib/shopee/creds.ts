@@ -2,6 +2,7 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase';
 import { open } from '@/lib/crypto/secret-box';
 import type { ShopeeCreds } from './affiliate';
+import { parseShopeeId } from '@/lib/links/shopee-tag';
 
 /** Lê as chaves cifradas da Shopee desta conta (só se status = CONNECTED). */
 export async function loadShopeeCreds(accountId: string): Promise<ShopeeCreds | null> {
@@ -32,4 +33,12 @@ export function platformShopeeCreds(): ShopeeCreds | null {
   const appId = process.env.SHOPEE_AFFILIATE_APP_ID?.trim();
   const secret = process.env.SHOPEE_AFFILIATE_SECRET?.trim();
   return appId && secret ? { appId, secret } : null;
+}
+
+/** ID de afiliado salvo pelo link colado em Programas (sem a API), ou null. */
+export async function loadShopeeId(accountId: string): Promise<string | null> {
+  const db = supabaseAdmin();
+  if (!db) return null;
+  const { data } = await db.from('affiliate_accounts').select('affiliate_tag').eq('account_id', accountId).eq('channel', 'SHOPEE').maybeSingle<{ affiliate_tag: string | null }>();
+  return parseShopeeId(data?.affiliate_tag);
 }

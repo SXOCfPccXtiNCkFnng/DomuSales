@@ -38,6 +38,7 @@ export default async function ProdutosPage({ searchParams }: { searchParams: Pro
       ml={ml}
       initialOrigin={sp.origem === 'ml' ? 'ml' : sp.origem === 'meus' ? 'meus' : undefined}
       mlNotice={sp.ml?.slice(0, 20)}
+      aiDescribe={Boolean(process.env.GEMINI_API_KEY)}
     />
   );
 }

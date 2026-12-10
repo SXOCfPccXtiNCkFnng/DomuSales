@@ -7,6 +7,7 @@ import { CHANNEL_IDS, type Channel } from '@/lib/channels';
 import { parsePrice } from '@/lib/store/rules';
 import { isAmazonTag } from '@/lib/links/amazon-tag';
 import { isMlHost, isMlShortHost, mlTagFromUrl, retagMl } from '@/lib/links/ml-tag';
+import { isShopeeHost, isShopeeShortHost, parseShopeeId, retagShopee, shopeeIdFromUrl } from '@/lib/links/shopee-tag';
 
 /**
  * Ações do painel que gravam no banco. Sem banco (demonstração), conferem os dados e
@@ -226,4 +227,87 @@ export async function saveMlLinkAction(input: { link: string }): Promise<{ ok: t
   revalidatePath('/painel/programas');
   revalidatePath('/painel/produtos');
   return { ok: true, tag, updated };
+}
+
+/** Segue o link curto da Shopee (s.shopee.com.br) até o produto com utm_source=an_<ID>, sem sair dos domínios da Shopee. */
+async function expandShopeeLink(link: string): Promise<string> {
+  let url = link;
+  for (let i = 0; i < 4; i++) {
+    const host = new URL(url).hostname;
+    if (shopeeIdFromUrl(url) || !(isShopeeShortHost(host) || isShopeeHost(host))) return url;
+    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; DomuSales/1.0)' } });
+    const next = res.headers.get('location');
+    if (!next) return url;
+    const resolved = new URL(next, url);
+    if (resolved.protocol !== 'https:' || !(isShopeeHost(resolved.hostname) || isShopeeShortHost(resolved.hostname))) return url;
+    url = resolved.toString();
+  }
+  return url;
+}
+
+/**
+ * Shopee sem a API: a pessoa cola UM link gerado no portal de afiliados (ou o ID, an_123...).
+ * Tiramos o ID de afiliado e colocamos nos links comuns da Shopee da loja (lib/links/shopee-tag.ts).
+ */
+export async function saveShopeeLinkAction(input: { link: string }): Promise<{ ok: true; tag: string; demo?: boolean; updated?: number } | { ok: false; error: string }> {
+  const text = String(input?.link ?? '').trim();
+  let id = parseShopeeId(text);
+  if (!id) {
+    let parsed: URL;
+    try {
+      parsed = new URL(text);
+    } catch {
+      return { ok: false, error: 'Cole o link inteiro, começando com https://.' };
+    }
+    if (parsed.protocol !== 'https:' || !(isShopeeHost(parsed.hostname) || isShopeeShortHost(parsed.hostname))) {
+      return { ok: false, error: 'Esse não é um link da Shopee. Gere o link no portal de afiliados da Shopee (Oferta de produto → Obter link).' };
+    }
+    try {
+      id = shopeeIdFromUrl(await expandShopeeLink(text));
+    } catch {
+      return { ok: false, error: 'Não conseguimos abrir esse link agora. Tente de novo.' };
+    }
+  }
+  if (!id) return { ok: false, error: 'Esse link não tem o seu ID de afiliado. Use um link gerado no portal de afiliados da Shopee, logado na sua conta.' };
+
+  const c = await ctx();
+  if (c.demo) return { ok: true, tag: id, demo: true };
+  if ('error' in c) return { ok: false, error: c.error! };
+  const { data: existing } = await c.db
+    .from('affiliate_accounts')
+    .select('affiliate_tag, credentials, sync_status, last_sync_at')
+    .eq('account_id', c.account.id)
+    .eq('channel', 'SHOPEE')
+    .maybeSingle<{ affiliate_tag: string | null; credentials: string | null; sync_status: string; last_sync_at: string | null }>();
+  const { error } = await c.db.from('affiliate_accounts').upsert(
+    {
+      account_id: c.account.id,
+      channel: 'SHOPEE',
+      affiliate_tag: id,
+      credentials: existing?.credentials ?? null,
+      sync_status: existing?.sync_status ?? 'LINK',
+      last_sync_at: existing?.last_sync_at ?? null,
+    },
+    { onConflict: 'account_id,channel' },
+  );
+  if (error) return { ok: false, error: 'Não deu para salvar. Tente de novo.' };
+
+  // Produtos da Shopee que já estão nas lojas com link comum passam a levar o ID.
+  const { data: products } = await c.db
+    .from('products')
+    .select('id, affiliate_url')
+    .eq('account_id', c.account.id)
+    .eq('channel', 'SHOPEE')
+    .returns<{ id: string; affiliate_url: string | null }[]>();
+  let updated = 0;
+  for (const p of products ?? []) {
+    const next = retagShopee(p.affiliate_url, existing?.affiliate_tag, id);
+    if (next && next !== p.affiliate_url) {
+      const { error: uErr } = await c.db.from('products').update({ affiliate_url: next }).eq('id', p.id).eq('account_id', c.account.id);
+      if (!uErr) updated++;
+    }
+  }
+  revalidatePath('/painel/programas');
+  revalidatePath('/painel/produtos');
+  return { ok: true, tag: id, updated };
 }

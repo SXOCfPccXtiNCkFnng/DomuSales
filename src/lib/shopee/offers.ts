@@ -3,7 +3,8 @@ import { unstable_cache } from 'next/cache';
 import type { Product } from '@/lib/demo';
 import type { Account } from '@/lib/auth/session';
 import { TRENDING } from '@/lib/demo';
-import { loadShopeeCreds, platformShopeeCreds } from './creds';
+import { loadShopeeCreds, loadShopeeId, platformShopeeCreds } from './creds';
+import { withShopeeId } from '@/lib/links/shopee-tag';
 import { fetchOffers, type OfferSort, type ShopeeOffer } from './affiliate';
 
 /**
@@ -20,6 +21,7 @@ function toProducts(offers: ShopeeOffer[], affiliate: boolean): Product[] {
       oldPrice: o.oldPrice,
       channel: 'SHOPEE' as const,
       category: o.shopName || 'Shopee',
+      seller: o.shopName || undefined,
       commissionPct: o.commissionPct,
       image: o.image || '/produto-sem-foto.svg',
       tint: '#F5F5F5',
@@ -52,7 +54,7 @@ const cachedOffers = unstable_cache(
     const offers = await fetchOffers(creds, { keyword, sort, page, limit: 30 });
     return { products: toProducts(offers, true), connected: true };
   },
-  ['shopee-offers-v3'],
+  ['shopee-offers-v4'],
   { revalidate: 1800, tags: ['shopee-offers'] },
 );
 
@@ -64,7 +66,7 @@ const cachedPlatformOffers = unstable_cache(
     const offers = await fetchOffers(creds, { keyword, sort, page, limit: 30 });
     return toProducts(offers, false);
   },
-  ['shopee-platform-offers-v1'],
+  ['shopee-platform-offers-v2'],
   { revalidate: 1800, tags: ['shopee-offers'] },
 );
 
@@ -96,7 +98,10 @@ export async function getTrendingProducts(account: Account | null, opts: { keywo
   }
   if (!platformShopeeCreds()) return { products: [], source: 'none', affiliate: false };
   try {
-    return { products: await cachedPlatformOffers(keyword, sort, page), source: 'shopee', affiliate: false };
+    const [products, id] = await Promise.all([cachedPlatformOffers(keyword, sort, page), loadShopeeId(account.id)]);
+    // ID de afiliado salvo pelo link colado: os links já saem com a comissão da pessoa.
+    if (id) return { products: products.map((p) => ({ ...p, url: withShopeeId(p.url, id) ?? p.url })), source: 'shopee', affiliate: true };
+    return { products, source: 'shopee', affiliate: false };
   } catch (e) {
     return { products: [], source: 'shopee', affiliate: false, error: e instanceof Error ? e.message : 'A Shopee não respondeu agora.' };
   }
