@@ -86,7 +86,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
 - Link colado (`lib/links/actions.ts`, `resolveLinkAction`): ao colar na criação da loja, preenche
   nome, preço e foto sozinho. Shopee pela API (com a conta conectada); Mercado Livre pela API do ML
   com token de app (`ML_CLIENT_ID`/`ML_CLIENT_SECRET`, `lib/links/mercadolivre.ts`; a API pública
-  passou a exigir token); os outros lendo a página (`fetch-page.ts` com proteção contra endereço
+  passou a exigir token); sem o app do ML, abre o link e lê a página (`readMlPage`): o meli.la do afiliado abre a página social com o produto, e o og:title traz "Nome - R$ 62,99" e o og:image a foto (testado com 9 links reais em 10/dez/2026); os outros lendo a página (`fetch-page.ts` com proteção contra endereço
   interno, `metadata.ts` lê JSON-LD e OpenGraph). Amazon tem leitura própria (`links/amazon.ts`: título, preço do bloco corePrice e foto; segue `link.amazon`/`amzn.to`; com captcha, o nome sai do endereço do produto). Magalu, Shein, AliExpress e TikTok
   bloqueiam robôs: o bloqueio é detectado e a pessoa digita à mão.
 - Mercado Livre (dez/2026, teste do Alan confirmou que o link montado conta clique): em Programas a pessoa cola UM

@@ -7,7 +7,7 @@ import { fetchOfferById, generateShortLink, isShopeeHost, parseShopeeIds, Shopee
 import { loadShopeeCreds, platformShopeeCreds } from '@/lib/shopee/creds';
 import { fetchPage } from './fetch-page';
 import { isBlockedPage, readProduct, type PageProduct } from './metadata';
-import { readMercadoLivre } from './mercadolivre';
+import { readMercadoLivre, readMlPage } from './mercadolivre';
 import { isAmazonCaptcha, nameFromSlug, readAmazon } from './amazon';
 
 export type LinkInfo = {
@@ -155,10 +155,11 @@ async function resolve(input: string, channel: Channel, accountId: string | null
   if (channel === 'MERCADO_LIVRE') {
     let ml = await readMercadoLivre(input);
     if (!ml) {
-      const hop = await fetchPage(input, { body: false });
-      if (hop) ml = await readMercadoLivre(hop.url);
+      // Sem o app do ML (ou se a API falhar): abre o link e lê a página (nome, preço e foto nas tags).
+      const page = await fetchPage(input);
+      if (page) ml = (await readMercadoLivre(page.url)) ?? (page.html && page.status < 400 ? readMlPage(page.html, page.url) : null);
     }
-    if (ml) return { ok: true, info: { channel, url: input, ...ml, via: 'pagina' } };
+    if (ml?.title) return { ok: true, info: { channel, url: input, ...ml, via: 'pagina' } };
     return { ok: true, info: { channel, url: input, via: 'nada' }, note: 'O Mercado Livre não deixa ler o produto por aqui. Preencha nome e preço à mão.' };
   }
 

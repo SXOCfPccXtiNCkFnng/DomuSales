@@ -1,5 +1,5 @@
 import 'server-only';
-import type { PageProduct } from './metadata';
+import { readProduct, type PageProduct } from './metadata';
 
 /**
  * Mercado Livre: a página do produto bloqueia robôs e a API pública passou a exigir token
@@ -79,4 +79,32 @@ export async function readMercadoLivre(text: string): Promise<PageProduct | null
     }
   }
   return null;
+}
+
+/**
+ * Sem o app do ML: lê a página aberta pelo link. O meli.la do afiliado abre a página "social" da pessoa
+ * com o produto em destaque, e as tags de compartilhamento trazem tudo:
+ * og:title "Kit 3 Bermuda Masculina ... - R$ 62,99" e og:image com a foto (testado em dez/2026).
+ * A página do anúncio comum também traz og:title e og:image.
+ */
+export function readMlPage(html: string, url: string): PageProduct | null {
+  const read = readProduct(html, url);
+  // O título completo (o readProduct corta em 200 caracteres e o preço fica no fim).
+  const og = html
+    .match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i)?.[1]
+    ?.replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .trim();
+  let title = og || read.title?.trim();
+  if (!title || /perfil social|^mercado (livre|libre)$/i.test(title)) return null;
+  let price = read.price;
+  // "Nome do produto - R$ 1.234,56": o preço vem no fim do título.
+  const m = title.match(/^(.*?)\s+[-–]\s+R\$\s*([\d.]+(?:,\d{1,2})?)\s*$/);
+  if (m) {
+    title = m[1].trim();
+    const n = Number(m[2].replace(/\./g, '').replace(',', '.'));
+    if (price === undefined && n > 0) price = n;
+  }
+  if (/^(olha o que eu encontrei|mercado livre)/i.test(title)) return null;
+  return { title: title.replace(/\s*[-–]\s*$/, '').slice(0, 200), price, image: read.image };
 }
