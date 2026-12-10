@@ -84,3 +84,47 @@ export async function fetchPage(raw: string, { body = true }: { body?: boolean }
   }
   return null;
 }
+
+/** Baixa uma imagem (foto do produto) com as mesmas proteções: só imagem, até 6 MB, 10 s. */
+export async function fetchImage(raw: string, maxBytes = 6_000_000): Promise<{ bytes: Buffer; mime: string } | null> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  const deadline = AbortSignal.timeout(10_000);
+  for (let hop = 0; hop < 6; hop++) {
+    if (!(await safeHost(url))) return null;
+    let res: Response;
+    try {
+      res = await fetch(url, { redirect: 'manual', signal: deadline, cache: 'no-store', headers: { 'User-Agent': UA, Accept: 'image/*' } });
+    } catch {
+      return null;
+    }
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      if (!loc) return null;
+      url = new URL(loc, url);
+      continue;
+    }
+    const mime = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    if (!res.ok || !/^image\/(jpeg|png|webp)$/.test(mime)) return null;
+    const reader = res.body?.getReader();
+    if (!reader) return null;
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+      if (done || !value) break;
+      size += value.length;
+      if (size > maxBytes) {
+        reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+    return { bytes: Buffer.concat(chunks), mime };
+  }
+  return null;
+}

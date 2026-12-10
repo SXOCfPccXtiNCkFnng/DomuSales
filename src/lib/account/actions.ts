@@ -132,16 +132,21 @@ export async function exportDataAction(): Promise<{ ok: true; json: string } | {
   const c = await ctx();
   if (c.demo) return { ok: true, json: JSON.stringify({ aviso: 'Modo demonstração: dados de exemplo.', conta: { nome: 'Demonstração' }, lojas: [] }, null, 2) };
   if ('error' in c) return { ok: false, message: 'Sua sessão terminou. Entre de novo.' };
-  const [{ data: account }, { data: stores }, { data: products }, { data: ml }] = await Promise.all([
+  const [{ data: account }, { data: stores }, { data: products }, { data: ml }, { data: videos }] = await Promise.all([
     c.db.from('accounts').select('name, email, phone, plan, created_at, preferences').eq('id', c.account.id).maybeSingle(),
     c.db.from('stores').select('slug, name, tagline, headline, about, highlights, color, whatsapp, published, created_at').eq('account_id', c.account.id),
     c.db.from('products').select('title, channel, price, category, affiliate_url, image_url, created_at').eq('account_id', c.account.id),
     // Conexão com a loja do ML, sem os tokens.
     c.db.from('seller_connections').select('provider, seller_id, nickname, status, last_sync_at, created_at').eq('account_id', c.account.id),
+    c.db.from('ai_videos').select('product_title, style, duration, script, caption, status, created_at').eq('account_id', c.account.id),
   ]);
   return {
     ok: true,
-    json: JSON.stringify({ exportado_em: new Date().toISOString(), conta: account, lojas: stores ?? [], produtos: products ?? [], conexoes_de_vendedor: ml ?? [] }, null, 2),
+    json: JSON.stringify(
+      { exportado_em: new Date().toISOString(), conta: account, lojas: stores ?? [], produtos: products ?? [], conexoes_de_vendedor: ml ?? [], videos_com_ia: videos ?? [] },
+      null,
+      2,
+    ),
   };
 }
 
@@ -173,6 +178,9 @@ export async function deleteAccountAction(input: { password: string; confirm: st
   // Fotos enviadas (Storage) não apagam junto com o banco: remove a pasta da conta.
   const { data: files } = await c.db.storage.from('lojas').list(c.account.id, { limit: 1000 });
   if (files?.length) await c.db.storage.from('lojas').remove(files.map((f) => `${c.account.id}/${f.name}`));
+  // Vídeos com IA (bucket privado).
+  const { data: videos } = await c.db.storage.from('videos').list(c.account.id, { limit: 1000 });
+  if (videos?.length) await c.db.storage.from('videos').remove(videos.map((f) => `${c.account.id}/${f.name}`));
   // As tabelas ligadas à conta apagam junto (ON DELETE CASCADE).
   const { error } = await c.db.from('accounts').delete().eq('id', c.account.id);
   if (error) return { ok: false, errors: { form: 'Não deu para excluir agora. Tente de novo.' } };

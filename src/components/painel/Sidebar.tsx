@@ -3,7 +3,24 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Flame, LayoutDashboard, LogOut, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen, Plug, Settings, ShieldCheck, Sparkles, Store, X, Send } from 'lucide-react';
+import {
+  BarChart3,
+  Flame,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plug,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Store,
+  X,
+  Send,
+  Clapperboard,
+} from 'lucide-react';
 import { logoutAction } from '@/lib/auth/actions';
 import { Logo } from '@/components/brand';
 import { SIDEBAR_COOKIE } from '@/lib/painel-ui';
@@ -17,6 +34,7 @@ const NAV = [
   { href: '/painel/dicas', label: 'Dicas da IA', icon: Sparkles, badge: 'Pro' },
   { href: '/painel/atendente', label: 'Atendente IA', icon: MessageCircle, badge: 'Pro' },
   { href: '/painel/disparos', label: 'Disparos', icon: Send, badge: 'Pro' },
+  { href: '/painel/videos', label: 'Vídeos com IA', icon: Clapperboard, badge: 'Pro' },
   { href: '/painel/configuracoes', label: 'Configurações', icon: Settings },
 ];
 
@@ -50,11 +68,18 @@ function LogoutButton({ demo }: { demo: boolean }) {
 
 /** Quem está logado e o botão de sair (em modo demonstração, só volta para o site). */
 function Account({ user, demo, mini = false }: { user: User; demo: boolean; mini?: boolean }) {
-  const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
+  const initials = user.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
   return (
     <div
       className={`flex items-center gap-3 rounded-lg py-3 transition-[background-color,padding] duration-200 ${
-        mini ? 'w-56 shrink-0 px-1 group-has-[:focus-visible]/side:bg-white/5 group-has-[:focus-visible]/side:px-3 group-hover/side:bg-white/5 group-hover/side:px-3' : 'bg-white/5 px-3'
+        mini
+          ? 'w-56 shrink-0 px-1 group-has-[:focus-visible]/side:bg-white/5 group-has-[:focus-visible]/side:px-3 group-hover/side:bg-white/5 group-hover/side:px-3'
+          : 'bg-white/5 px-3'
       }`}
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-domu-blue text-xs font-bold text-white">{initials}</span>
@@ -111,13 +136,18 @@ export default function Sidebar({ user, demo, initialMini = false, admin = false
             <n.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
             <span className={`flex-1 whitespace-nowrap ${fade ? `opacity-0 transition-opacity duration-200 ${OPEN}` : ''}`}>{n.label}</span>
             {n.badge && (
-              <span className={`rounded-md bg-domu-blue/20 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 ${fade ? `opacity-0 transition-opacity duration-200 ${OPEN}` : ''}`}>
+              <span
+                className={`rounded-md bg-domu-blue/20 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 ${fade ? `opacity-0 transition-opacity duration-200 ${OPEN}` : ''}`}
+              >
                 {n.badge}
               </span>
             )}
             {/* Encolhida, o "Pro" vira um pontinho no canto do ícone. */}
             {fade && n.badge && (
-              <span className="absolute left-[31px] top-2.5 h-1.5 w-1.5 rounded-sm bg-sky-300 transition-opacity duration-200 group-has-[:focus-visible]/side:opacity-0 group-hover/side:opacity-0" aria-hidden />
+              <span
+                className="absolute left-[31px] top-2.5 h-1.5 w-1.5 rounded-sm bg-sky-300 transition-opacity duration-200 group-has-[:focus-visible]/side:opacity-0 group-hover/side:opacity-0"
+                aria-hidden
+              />
             )}
           </Link>
         );

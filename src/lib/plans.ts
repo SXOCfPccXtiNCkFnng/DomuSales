@@ -17,6 +17,8 @@ export const PLANS: {
   products: number | null;
   /** Mensagens de disparo no WhatsApp por mês (0: sem disparos). Provisório. */
   whatsappMessages: number;
+  /** Vídeos com IA por mês (0: sem vídeos). Provisório: cada vídeo custa uns US$ 0,70 no Gemini. */
+  aiVideos: number;
   features: string[];
 }[] = [
   {
@@ -28,7 +30,14 @@ export const PLANS: {
     stores: 1,
     products: 100,
     whatsappMessages: 0,
-    features: ['1 loja com endereço próprio', 'Até 100 produtos, com ou sem estoque', 'Produtos em alta das grandes lojas', 'Pedidos dos seus produtos pelo WhatsApp', 'Cliques por produto e por dia'],
+    aiVideos: 0,
+    features: [
+      '1 loja com endereço próprio',
+      'Até 100 produtos, com ou sem estoque',
+      'Produtos em alta das grandes lojas',
+      'Pedidos dos seus produtos pelo WhatsApp',
+      'Cliques por produto e por dia',
+    ],
   },
   {
     id: 'PRO',
@@ -40,7 +49,16 @@ export const PLANS: {
     stores: 3,
     products: null,
     whatsappMessages: 1000,
-    features: ['Até 3 lojas', 'Produtos sem limite', 'Atendente de IA no seu WhatsApp', 'Dicas da IA toda semana', 'Vendas presenciais no mesmo painel', 'Seu próprio domínio'],
+    aiVideos: 10,
+    features: [
+      'Até 3 lojas',
+      'Produtos sem limite',
+      'Atendente de IA no seu WhatsApp',
+      'Vídeos com IA para TikTok e Reels',
+      'Dicas da IA toda semana',
+      'Vendas presenciais no mesmo painel',
+      'Seu próprio domínio',
+    ],
   },
 ];
 
