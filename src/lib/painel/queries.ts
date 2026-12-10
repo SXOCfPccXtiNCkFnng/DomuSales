@@ -40,6 +40,7 @@ type ProductRow = {
   affiliate_url: string | null;
   category: string | null;
   commission_pct: number | null;
+  external_id: string | null;
   store_products: { stores: { slug: string; name: string } | null }[];
 };
 
@@ -57,7 +58,7 @@ export async function getAccountProducts(account: Account | null): Promise<Panel
   const [{ data: products }, { data: stats }] = await Promise.all([
     db
       .from('products')
-      .select('id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct, store_products(stores(slug, name))')
+      .select('id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct, external_id, store_products(stores(slug, name))')
       .eq('account_id', account.id)
       .order('created_at', { ascending: false })
       .limit(1000)
@@ -78,6 +79,7 @@ export async function getAccountProducts(account: Account | null): Promise<Panel
     clicks7d: Number(byId.get(p.id)?.clicks ?? 0),
     sales7d: Number(byId.get(p.id)?.sales ?? 0),
     url: p.affiliate_url || '#',
+    externalId: p.external_id ?? undefined,
     stores: (p.store_products ?? []).map((sp) => sp.stores).filter((s): s is { slug: string; name: string } => Boolean(s)),
   }));
 }
@@ -267,7 +269,19 @@ export async function getRecentSales(account: Account | null, limit = 40): Promi
       id: s.id,
       title: s.description || p?.title || 'Venda',
       image: p
-        ? { id: p.id, title: p.title, price: Number(p.price ?? 0), channel: asChannel(p.channel), category: '', commissionPct: 0, image: p.image_url || NO_IMAGE, tint: '#EEF0F3', clicks7d: 0, sales7d: 0, url: '#' }
+        ? {
+            id: p.id,
+            title: p.title,
+            price: Number(p.price ?? 0),
+            channel: asChannel(p.channel),
+            category: '',
+            commissionPct: 0,
+            image: p.image_url || NO_IMAGE,
+            tint: '#EEF0F3',
+            clicks7d: 0,
+            sales7d: 0,
+            url: '#',
+          }
         : undefined,
       channel,
       value,

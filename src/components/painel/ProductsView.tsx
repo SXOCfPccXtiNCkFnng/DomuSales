@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ExternalLink, Link2, Plus, Search } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, Link2, Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/painel/ui';
 import { ChannelBadge, ProductThumb } from '@/components/brand';
 import { brl, isOwn, type Product } from '@/lib/demo';
@@ -16,6 +16,7 @@ import { SellerConnectCard, SellerListings } from '@/components/painel/SellerPan
 import { SELLER_PROVIDERS } from '@/lib/seller/providers';
 import { ProductDetail } from '@/components/painel/ProductDetail';
 import { moreOffersAction } from '@/lib/shopee/actions';
+import { deleteSavedProductAction, saveProductAction } from '@/lib/store/actions';
 
 type StoreRef = { slug: string; name: string };
 type Origin = 'todos' | 'meus' | 'ml' | 'shopee';
@@ -111,7 +112,11 @@ export default function ProductsView({
   const [link, setLink] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [choose, setChoose] = useState(false);
-  const mine = origin === 'meus' ? products.filter((p) => !sellers.some((sl) => SELLER_PROVIDERS[sl.provider].channel === p.channel)) : products;
+  // Salvos que a pessoa tirou de "Meus produtos" nesta tela (somem antes do servidor responder).
+  const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const mine = (origin === 'meus' ? products.filter((p) => !sellers.some((sl) => SELLER_PROVIDERS[sl.provider].channel === p.channel)) : products).filter(
+    (p) => !removed.has(p.id),
+  );
   // "Ver mais produtos": páginas seguintes da mesma busca (voltam ao início quando a busca muda).
   const [extra, setExtra] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
@@ -139,11 +144,52 @@ export default function ProductsView({
       setPage((n) => n + 1);
       if (page + 1 >= 50) setNoMore(true);
     });
+  // "Salvar em Meus produtos": junta vários produtos antes de criar a loja (ou de colocar numa loja).
+  const [saving, setSaving] = useState<Record<string, 'saving' | 'ok' | string>>({});
+  const [, startSave] = useTransition();
+  const isSaved = (p: Product) =>
+    saving[p.id] === 'ok' || products.some((m) => !removed.has(m.id) && ((p.externalId && m.externalId === p.externalId) || (p.url !== '#' && m.url === p.url)));
+  const save = (p: Product) => {
+    setSaving((x) => ({ ...x, [p.id]: 'saving' }));
+    startSave(async () => {
+      const r = await saveProductAction({
+        key: p.id,
+        source: 'link',
+        channel: p.channel,
+        title: p.title,
+        price: p.price,
+        url: p.url,
+        image: p.image,
+        category: p.category || undefined,
+        externalId: p.externalId,
+        oldPrice: p.oldPrice,
+        commissionPct: p.commissionPct || undefined,
+      });
+      setSaving((x) => ({ ...x, [p.id]: r.ok ? 'ok' : r.error }));
+      if (r.ok && !r.demo) router.refresh();
+    });
+  };
+  const saveState = (p: Product) => ({
+    saved: isSaved(p),
+    saving: saving[p.id] === 'saving',
+    error: saving[p.id] && !['ok', 'saving'].includes(saving[p.id]) ? saving[p.id] : undefined,
+  });
+  const remove = (id: string) =>
+    startSave(async () => {
+      const r = await deleteSavedProductAction(id);
+      if (r.ok) {
+        setRemoved((x) => new Set(x).add(id));
+        router.refresh();
+      } else setNotice(r.error ?? 'Não deu para tirar agora.');
+    });
+  /** Salvos em "Meus produtos" que ainda não estão em nenhuma loja (nem vêm da loja de vendedor). */
+  const looseCount = products.filter((p) => p.stores.length === 0 && !removed.has(p.id) && !sellers.some((sl) => SELLER_PROVIDERS[sl.provider].channel === p.channel)).length;
+
   const addFor = (p: Product) => {
     const link = p.url && p.url !== '#' ? p.url : undefined;
     return stores[0]
-      ? { href: editHref(stores[0].slug, link), label: 'Colocar na loja' }
-      : { href: link ? `/painel/lojas/nova?link=${encodeURIComponent(link)}` : '/painel/lojas/nova', label: 'Criar loja com este' };
+      ? { href: editHref(stores[0].slug, link), label: 'Colocar direto na loja' }
+      : { href: link ? `/painel/lojas/nova?link=${encodeURIComponent(link)}` : '/painel/lojas/nova', label: 'Criar loja só com este' };
   };
   const [altaSort, setAltaSort] = useState<AltaSort>(() => (ALTA_SORTS.some((o) => o.id === search?.sort) ? (search!.sort as AltaSort) : 'vendidos'));
   const [priceRange, setPriceRange] = useState<(typeof PRICE_RANGES)[number]['id']>('todos');
@@ -411,6 +457,28 @@ export default function ProductsView({
         </nav>
       )}
 
+      {tab === 'meus' && !seller && looseCount > 0 && (
+        <div className="panel mt-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="text-sm text-slate-600">
+            <span className="font-semibold text-domu-navy">{looseCount === 1 ? '1 produto salvo' : `${looseCount.toLocaleString('pt-BR')} produtos salvos`} fora das lojas.</span>{' '}
+            Na criação ou na edição da loja, eles aparecem em &quot;Meus produtos&quot; para você escolher.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {stores.length === 0 ? (
+              <Link href="/painel/lojas/nova?salvos=1" className="btn-dark h-10 min-h-0 text-sm">
+                Criar loja com eles
+              </Link>
+            ) : (
+              stores.map((st) => (
+                <Link key={st.slug} href={`${editHref(st.slug)}&salvos=1`} className="btn-dark h-10 min-h-0 text-sm">
+                  {stores.length === 1 ? 'Colocar na loja' : `Colocar em ${st.name}`}
+                </Link>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
       {seller ? (
         <>
           <SellerConnectCard key={seller.provider} state={seller} demo={demo} notice={sellerNotice?.[SELLER_PROVIDERS[seller.provider].origin]} />
@@ -515,19 +583,79 @@ export default function ProductsView({
                       <p className="text-xs text-slate-500">
                         {p.sales7d} vendas · {p.clicks7d} cliques
                       </p>
-                      {mine.length > 0 && <p className="mt-0.5 truncate text-[11px] text-slate-400">Em {mine.map((s) => s.name).join(', ')}</p>}
+                      {mine.length > 0 ? (
+                        <p className="mt-0.5 truncate text-[11px] text-slate-400">Em {mine.map((s) => s.name).join(', ')}</p>
+                      ) : (
+                        <p className="mt-0.5 truncate text-[11px] font-semibold text-amber-700">Salvo, ainda fora das lojas</p>
+                      )}
                     </>
                   ) : (
                     p.sales7d > 0 && <p className="text-xs text-slate-500">{p.sales7d.toLocaleString('pt-BR')} vendas na Shopee</p>
                   )}
-                  {target ? (
-                    <Link href={editHref(target, altaLink)} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
-                      {offersTab ? 'Colocar na loja' : 'Editar na loja'}
+                  {offersTab ? (
+                    (() => {
+                      const st = saveState(p);
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => save(p)}
+                            disabled={st.saved || st.saving}
+                            className={`mt-3 h-10 min-h-0 w-full text-xs disabled:cursor-default ${st.saved ? 'btn-ghost text-emerald-700' : 'btn-dark'}`}
+                          >
+                            {st.saved ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" aria-hidden /> Salvo
+                              </>
+                            ) : st.saving ? (
+                              'Salvando…'
+                            ) : (
+                              <>
+                                <Plus className="h-3.5 w-3.5" aria-hidden /> Salvar em Meus produtos
+                              </>
+                            )}
+                          </button>
+                          {st.error && <p className="mt-1 text-[11px] leading-snug text-red-600">{st.error}</p>}
+                          <Link href={addFor(p).href} className="mt-1.5 text-center text-[11px] font-semibold text-slate-500 hover:text-domu-blue">
+                            {addFor(p).label}
+                          </Link>
+                        </>
+                      );
+                    })()
+                  ) : mine.length === 0 && stores.length > 0 && !sellers.some((sl) => SELLER_PROVIDERS[sl.provider].channel === p.channel) ? (
+                    <div className="mt-3 flex gap-1.5">
+                      <Link href={`${editHref(stores[0].slug)}&salvos=${p.id}`} className="btn-dark h-10 min-h-0 flex-1 text-xs">
+                        Colocar na loja
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => remove(p.id)}
+                        aria-label={`Tirar ${p.title} de Meus produtos`}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-slate-400 ring-1 ring-slate-200 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                  ) : target ? (
+                    <Link href={editHref(target)} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
+                      Editar na loja
                     </Link>
                   ) : (
-                    <Link href={altaLink ? `/painel/lojas/nova?link=${encodeURIComponent(altaLink)}` : '/painel/lojas/nova'} className="btn-dark mt-3 h-10 min-h-0 w-full text-xs">
-                      {offersTab ? 'Criar loja com este' : 'Criar loja'}
-                    </Link>
+                    <div className="mt-3 flex gap-1.5">
+                      <Link href={`/painel/lojas/nova?salvos=${p.id}`} className="btn-dark h-10 min-h-0 flex-1 text-xs">
+                        Criar loja
+                      </Link>
+                      {!demo && !sellers.some((sl) => SELLER_PROVIDERS[sl.provider].channel === p.channel) && (
+                        <button
+                          type="button"
+                          onClick={() => remove(p.id)}
+                          aria-label={`Tirar ${p.title} de Meus produtos`}
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-slate-400 ring-1 ring-slate-200 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -585,6 +713,7 @@ export default function ProductsView({
         aiDescribe={aiDescribe}
         addHref={detail ? addFor(detail).href : '#'}
         addLabel={detail ? addFor(detail).label : ''}
+        save={detail ? { onSave: () => save(detail), ...saveState(detail) } : undefined}
       />
       {tab === 'meus' &&
         origin === 'todos' &&

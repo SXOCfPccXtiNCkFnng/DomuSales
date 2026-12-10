@@ -3,11 +3,11 @@ import { notFound, redirect } from 'next/navigation';
 import StoreWizard from '@/components/painel/StoreWizard';
 import DemoStoreEditor from '@/components/painel/DemoStoreEditor';
 import { authEnabled, currentAccount } from '@/lib/auth/session';
-import { getOwnStoreForEdit } from '@/lib/store/queries';
+import { getOwnStoreForEdit, getSavedProducts } from '@/lib/store/queries';
 
 export const metadata: Metadata = { title: 'Editar loja · Domu Sales', robots: { index: false } };
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ passo?: string; link?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ passo?: string; link?: string; salvos?: string }> };
 
 export default async function EditarLojaPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -19,7 +19,7 @@ export default async function EditarLojaPage({ params, searchParams }: Props) {
   if (!authEnabled()) return <DemoStoreEditor slug={slug} startStep={startStep} prefillLink={prefillLink} />;
   const account = await currentAccount();
   if (!account) redirect('/entrar');
-  const initial = await getOwnStoreForEdit(account.id, slug);
+  const [initial, saved] = await Promise.all([getOwnStoreForEdit(account.id, slug), getSavedProducts(account.id)]);
   if (!initial) notFound();
-  return <StoreWizard demo={false} initial={initial} startStep={startStep} prefillLink={prefillLink} />;
+  return <StoreWizard demo={false} initial={initial} startStep={startStep} prefillLink={prefillLink} saved={saved} pickSaved={sp.salvos ?? ''} />;
 }

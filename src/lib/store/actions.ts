@@ -7,7 +7,18 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount, type Account } from '@/lib/auth/session';
 import { planById, storesLabel } from '@/lib/plans';
 import { DEMO_PRODUCTS, DEMO_STORES } from '@/lib/demo';
-import { checkSlug, checkStoreDraft, cleanHighlights, normalizeWhatsapp, parsePrice, type StoreDraft, type StoreErrors } from './rules';
+import {
+  checkDraftProduct,
+  checkSlug,
+  checkStoreDraft,
+  cleanHighlights,
+  normalizeWhatsapp,
+  parsePrice,
+  PRODUCT_TITLE_MAX,
+  type DraftProduct,
+  type StoreDraft,
+  type StoreErrors,
+} from './rules';
 import { DEFAULT_FONT, DEFAULT_HERO } from './look';
 import { LIBRARY_BACKGROUNDS } from './themes';
 import { withAmazonTag } from '@/lib/links/amazon-tag';
@@ -38,9 +49,31 @@ function heroAllowed(url: string, accountId: string | null): boolean {
   return LIBRARY_BACKGROUNDS.has(url) || uploadAllowed(url, accountId);
 }
 
-/** Produtos do catálogo usam a foto do catálogo; os colados e os próprios, só foto enviada. */
+/** Foto que veio do link (Shopee, Mercado Livre...): endereço https comum, mostrado como imagem. */
+const remoteImage = (url: string) => /^https:\/\/[^\s"'<>\\]{1,1000}$/.test(url);
+
+/** Catálogo usa a foto do catálogo; o colado aceita a foto do anúncio ou uma enviada; o próprio, só enviada. */
 function productImagesAllowed(d: StoreDraft, accountId: string | null): boolean {
-  return d.products.every((p) => p.source === 'catalog' || uploadAllowed(String(p.image ?? ''), accountId));
+  return d.products.every((p) => {
+    const image = String(p.image ?? '');
+    return p.source === 'catalog' || uploadAllowed(image, accountId) || (p.source === 'link' && remoteImage(image));
+  });
+}
+
+/**
+ * Produtos salvos em "Meus produtos" que ainda não estão em nenhuma loja (ids desta conta).
+ * Na criação e na edição eles entram com o mesmo id, sem duplicar.
+ */
+async function savedIds(db: NonNullable<ReturnType<typeof supabaseAdmin>>, accountId: string, ids: string[]): Promise<Set<string>> {
+  const wanted = [...new Set(ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
+  if (!wanted.length) return new Set();
+  const { data } = await db
+    .from('products')
+    .select('id, store_products(store_id)')
+    .eq('account_id', accountId)
+    .in('id', wanted)
+    .returns<{ id: string; store_products: { store_id: string }[] }[]>();
+  return new Set((data ?? []).filter((p) => !p.store_products?.length).map((p) => p.id));
 }
 
 /**
@@ -174,7 +207,12 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
   if (!account) return { ok: false, errors: { form: 'Sua sessão terminou. Entre de novo para criar a loja.' } };
   if (!heroAllowed(draft.heroImage, account.id)) return { ok: false, errors: { heroImage: 'Imagem de fundo inválida. Envie a foto de novo.' } };
   if (!productImagesAllowed(draft, account.id)) return { ok: false, errors: { products: 'Foto de produto inválida. Envie de novo.' } };
-  const limit = await planLimitError(db, account, draft.products.length);
+  const saved = await savedIds(
+    db,
+    account.id,
+    draft.products.map((p) => p.dbId ?? ''),
+  );
+  const limit = await planLimitError(db, account, draft.products.filter((p) => !(p.dbId && saved.has(p.dbId))).length);
   if (limit) return { ok: false, errors: limit };
 
   const { data: store, error } = await db
@@ -204,21 +242,29 @@ export async function createStoreAction(input: StoreDraft): Promise<CreateResult
 
   if (draft.products.length) {
     const tags = await affiliateTagsOf(db, account.id);
-    const rows = draft.products.map((p) => ({ account_id: account.id, ...productRow(p, tags) }));
-    const { data: products, error: pErr } = await db.from('products').insert(rows).select('id');
-    if (pErr || !products) {
-      await db.from('stores').delete().eq('id', store.id);
-      return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
-    }
-    const { error: lErr } = await db.from('store_products').insert(products.map((p, i) => ({ store_id: store.id, product_id: p.id, position: i })));
-    if (lErr) {
-      await db
+    // Os salvos em "Meus produtos" mantêm o id; os novos são criados. A ordem é a da lista.
+    const fresh = draft.products.filter((p) => !(p.dbId && saved.has(p.dbId)));
+    let created: { id: string }[] = [];
+    if (fresh.length) {
+      const { data, error: pErr } = await db
         .from('products')
-        .delete()
-        .in(
-          'id',
-          products.map((p) => p.id),
-        );
+        .insert(fresh.map((p) => ({ account_id: account.id, ...productRow(p, tags) })))
+        .select('id');
+      if (pErr || !data) {
+        await db.from('stores').delete().eq('id', store.id);
+        return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
+      }
+      created = data;
+    }
+    const createdIds = created.map((p) => p.id);
+    let n = 0;
+    const ids = draft.products.map((p) => (p.dbId && saved.has(p.dbId) ? p.dbId : createdIds[n++]));
+    for (const p of draft.products) {
+      if (p.dbId && saved.has(p.dbId)) await db.from('products').update(productRow(p, tags)).eq('id', p.dbId).eq('account_id', account.id);
+    }
+    const { error: lErr } = await db.from('store_products').insert(ids.map((id, i) => ({ store_id: store.id, product_id: id, position: i })));
+    if (lErr) {
+      if (createdIds.length) await db.from('products').delete().in('id', createdIds);
       await db.from('stores').delete().eq('id', store.id);
       return { ok: false, errors: { form: 'Não foi possível montar a vitrine. Tente de novo.' } };
     }
@@ -256,10 +302,15 @@ export async function updateStoreAction(originalSlug: string, input: StoreDraft)
   // Só a dona da loja edita.
   const { data: store } = await db.from('stores').select('id').eq('slug', originalSlug).eq('account_id', account.id).maybeSingle<{ id: string }>();
   if (!store) return { ok: false, errors: { form: 'Loja não encontrada.' } };
-  const limit = await planLimitError(db, account, draft.products.length, store.id);
-  if (limit) return { ok: false, errors: limit };
   const { data: links } = await db.from('store_products').select('product_id').eq('store_id', store.id).returns<{ product_id: string }[]>();
   const current = new Set((links ?? []).map((l) => l.product_id));
+  const saved = await savedIds(
+    db,
+    account.id,
+    draft.products.map((p) => (p.dbId && !current.has(p.dbId) ? p.dbId : '')),
+  );
+  const limit = await planLimitError(db, account, draft.products.filter((p) => !(p.dbId && saved.has(p.dbId))).length, store.id);
+  if (limit) return { ok: false, errors: limit };
 
   const { error } = await db
     .from('stores')
@@ -288,7 +339,7 @@ export async function updateStoreAction(originalSlug: string, input: StoreDraft)
   const ids: string[] = [];
   const tags = await affiliateTagsOf(db, account.id);
   for (const p of draft.products) {
-    if (p.dbId && current.has(p.dbId)) {
+    if (p.dbId && (current.has(p.dbId) || saved.has(p.dbId))) {
       const { error: uErr } = await db.from('products').update(productRow(p, tags)).eq('id', p.dbId).eq('account_id', account.id);
       if (uErr) return { ok: false, errors: { form: 'Não foi possível salvar os produtos. Tente de novo.' } };
       ids.push(p.dbId);
@@ -312,4 +363,76 @@ export async function updateStoreAction(originalSlug: string, input: StoreDraft)
 
   refreshStorePaths(draft.slug, originalSlug, account.id);
   return { ok: true, slug: draft.slug, demo: false, published: draft.publish };
+}
+
+export type SaveProductResult = { ok: true; demo: boolean; id?: string; already?: boolean } | { ok: false; error: string };
+
+/**
+ * "Salvar em Meus produtos" (Em alta e Produtos para afiliar): guarda o produto na conta sem loja,
+ * para juntar vários antes de criar a loja. O link ganha o ID de afiliado como na loja.
+ */
+export async function saveProductAction(input: DraftProduct): Promise<SaveProductResult> {
+  const p: DraftProduct = {
+    key: 'salvo',
+    source: 'link',
+    channel: input?.channel,
+    title: String(input?.title ?? '')
+      .trim()
+      .slice(0, PRODUCT_TITLE_MAX),
+    price: Number(input?.price),
+    url: String(input?.url ?? '').trim(),
+    image: String(input?.image ?? ''),
+    category: String(input?.category ?? '').trim() || undefined,
+    externalId: typeof input?.externalId === 'string' ? input.externalId : undefined,
+    oldPrice: typeof input?.oldPrice === 'number' ? input.oldPrice : undefined,
+    commissionPct: typeof input?.commissionPct === 'number' ? input.commissionPct : undefined,
+  };
+  const bad = checkDraftProduct(p);
+  if (bad) return { ok: false, error: bad };
+  if (p.image && !remoteImage(p.image)) p.image = '';
+
+  const db = supabaseAdmin();
+  if (!db) return { ok: true, demo: true };
+  const account = await currentAccount();
+  if (!account) return { ok: false, error: 'Sua sessão terminou. Entre de novo.' };
+
+  // Já está na conta (mesmo item do programa ou mesmo link)? Não duplica.
+  const row = productRow(p, await affiliateTagsOf(db, account.id));
+  const same = row.external_id
+    ? await db.from('products').select('id').eq('account_id', account.id).eq('channel', row.channel).eq('external_id', row.external_id).limit(1)
+    : await db
+        .from('products')
+        .select('id')
+        .eq('account_id', account.id)
+        .eq('affiliate_url', row.affiliate_url ?? '')
+        .limit(1);
+  if (same.data?.length) return { ok: true, demo: false, id: same.data[0].id as string, already: true };
+
+  const plan = planById(account.plan);
+  if (plan.products !== null) {
+    const { count } = await db.from('products').select('id', { count: 'exact', head: true }).eq('account_id', account.id);
+    if ((count ?? 0) >= plan.products) return { ok: false, error: `O plano ${plan.name} vai até ${plan.products} produtos somando tudo.` };
+  }
+  const { data, error } = await db
+    .from('products')
+    .insert({ account_id: account.id, ...row })
+    .select('id')
+    .single<{ id: string }>();
+  if (error || !data) return { ok: false, error: 'Não deu para salvar agora. Tente de novo.' };
+  after(() => describeMissing(account.id).catch(() => 0));
+  revalidatePath('/painel/produtos');
+  return { ok: true, demo: false, id: data.id };
+}
+
+/** Tira de "Meus produtos" um produto salvo que não está em nenhuma loja. */
+export async function deleteSavedProductAction(id: string): Promise<{ ok: boolean; error?: string }> {
+  const db = supabaseAdmin();
+  if (!db) return { ok: true };
+  const account = await currentAccount();
+  if (!account) return { ok: false, error: 'Sua sessão terminou. Entre de novo.' };
+  const free = await savedIds(db, account.id, [String(id ?? '')]);
+  if (!free.has(id)) return { ok: false, error: 'Esse produto está numa loja. Tire pela edição da loja.' };
+  await db.from('products').delete().eq('id', id).eq('account_id', account.id);
+  revalidatePath('/painel/produtos');
+  return { ok: true };
 }

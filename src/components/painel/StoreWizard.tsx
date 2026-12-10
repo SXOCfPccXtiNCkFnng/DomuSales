@@ -54,7 +54,22 @@ type SlugState = { state: 'idle' | 'checking' | 'ok' | 'bad'; message?: string }
 type Done = { slug: string; demo: boolean; published: boolean };
 
 /** startStep e prefillLink: abrir direto nos produtos com um link já colado (vem da tela Produtos). */
-export default function StoreWizard({ demo, initial, startStep = 0, prefillLink = '' }: { demo: boolean; initial?: StoreInitial; startStep?: number; prefillLink?: string }) {
+/** saved: produtos salvos em "Meus produtos", fora das lojas. pickSaved: "1" põe todos na loja; um id, só aquele. */
+export default function StoreWizard({
+  demo,
+  initial,
+  startStep = 0,
+  prefillLink = '',
+  saved = [],
+  pickSaved = '',
+}: {
+  demo: boolean;
+  initial?: StoreInitial;
+  startStep?: number;
+  prefillLink?: string;
+  saved?: DraftProduct[];
+  pickSaved?: string;
+}) {
   const editing = Boolean(initial);
   const ownSlug = initial?.slug;
   const [step, setStep] = useState(Math.min(Math.max(startStep, 0), STEPS.length - 1));
@@ -74,7 +89,11 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
   });
   const [aiStatus, setAiStatus] = useState({ ai: false, storage: false });
   const [showFull, setShowFull] = useState(false);
-  const [products, setProducts] = useState<DraftProduct[]>(initial?.products ?? []);
+  const [products, setProducts] = useState<DraftProduct[]>(() => {
+    const base = initial?.products ?? [];
+    const picked = pickSaved === '1' ? saved : saved.filter((p) => p.dbId === pickSaved);
+    return [...base, ...picked.filter((p) => !base.some((b) => b.dbId === p.dbId))].slice(0, MAX_PRODUCTS);
+  });
   const [whatsapp, setWhatsapp] = useState(initial?.whatsapp ?? '');
   const [errors, setErrors] = useState<StoreErrors>({});
   const [slugState, setSlugState] = useState<SlugState>({ state: 'idle' });
@@ -349,6 +368,7 @@ export default function StoreWizard({ demo, initial, startStep = 0, prefillLink 
               suggestions={catSuggestions}
               storage={aiStatus.storage}
               prefillLink={prefillLink}
+              saved={saved}
             />
           )}
 
@@ -587,8 +607,10 @@ function ProductsStep({
   suggestions,
   storage,
   prefillLink = '',
+  saved = [],
 }: {
   demo: boolean;
+  saved?: DraftProduct[];
   products: DraftProduct[];
   setProducts: React.Dispatch<React.SetStateAction<DraftProduct[]>>;
   error?: string;
@@ -600,7 +622,9 @@ function ProductsStep({
   const setImage = (key: string, image: string) => setProducts((l) => l.map((x) => (x.key === key ? { ...x, image } : x)));
   const setCategory = (key: string, category: string) => setProducts((l) => l.map((x) => (x.key === key ? { ...x, category } : x)));
   const usedCats = new Set(products.map((p) => p.category?.trim()).filter(Boolean));
-  const [tab, setTab] = useState<'alta' | 'link' | 'bulk' | 'own'>(prefillLink || !demo ? 'link' : 'alta');
+  const [tab, setTab] = useState<'salvos' | 'alta' | 'link' | 'bulk' | 'own'>(prefillLink ? 'link' : saved.length ? 'salvos' : !demo ? 'link' : 'alta');
+  const inStore = new Set(products.map((p) => p.dbId).filter(Boolean));
+  const toggleSaved = (p: DraftProduct) => setProducts((list) => (inStore.has(p.dbId) ? list.filter((x) => x.dbId !== p.dbId) : full ? list : [...list, p]));
   // Link que veio da aba "Vários links" para completar à mão (nome ou preço faltando).
   const [linkSeed, setLinkSeed] = useState(prefillLink);
   const full = products.length >= MAX_PRODUCTS;
@@ -618,6 +642,7 @@ function ProductsStep({
   };
 
   const tabs = [
+    ...(saved.length ? [{ id: 'salvos' as const, label: `Meus produtos (${saved.length})` }] : []),
     ...(demo ? [{ id: 'alta' as const, label: 'Em alta' }] : []),
     { id: 'link' as const, label: 'Colar link' },
     { id: 'bulk' as const, label: 'Vários links' },
@@ -667,6 +692,47 @@ function ProductsStep({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {tab === 'salvos' && (
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[13px] text-slate-500">Os que você salvou em Produtos (Em alta e Produtos para afiliar). Toque para pôr ou tirar da loja.</p>
+            {saved.some((p) => !inStore.has(p.dbId)) && !full && (
+              <button
+                type="button"
+                onClick={() => setProducts((l) => [...l, ...saved.filter((p) => !inStore.has(p.dbId))].slice(0, MAX_PRODUCTS))}
+                className="btn-ghost h-9 min-h-0 text-[13px]"
+              >
+                <Plus className="h-4 w-4" aria-hidden /> Colocar todos
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
+            {saved.map((p) => {
+              const on = inStore.has(p.dbId);
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => toggleSaved(p)}
+                  aria-pressed={on}
+                  className={`group relative flex flex-col rounded-lg p-2 text-left transition ${on ? 'bg-domu-blue-soft ring-2 ring-domu-blue' : 'bg-slate-50 hover:bg-slate-100'}`}
+                >
+                  <ProductTile p={p} className="aspect-square w-full" />
+                  <span className={`absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-md ${on ? 'bg-domu-blue text-white' : 'bg-white/90 text-slate-400'}`}>
+                    {on ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
+                  </span>
+                  <span className="mt-2 line-clamp-2 min-h-[2.4rem] text-[13px] font-medium leading-snug text-slate-800">{p.title}</span>
+                  <span className="mt-1 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-domu-navy">{brl(p.price)}</span>
+                    <ChannelIcon channel={p.channel} size={16} className="!rounded" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

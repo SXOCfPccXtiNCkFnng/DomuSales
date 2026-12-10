@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, X } from 'lucide-react';
+import { ArrowUpRight, Check, X } from 'lucide-react';
 import { ChannelIcon } from '@/components/brand';
 import { brl, type Product } from '@/lib/demo';
 import { CHANNEL_LABELS, type Channel } from '@/lib/channels';
@@ -36,6 +36,7 @@ export function ProductDetail({
   addHref,
   addLabel,
   aiDescribe,
+  save,
 }: {
   product: Product | null;
   onClose: () => void;
@@ -43,6 +44,8 @@ export function ProductDetail({
   addLabel: string;
   /** A IA escreve a descrição do produto na loja (GEMINI_API_KEY ligada). */
   aiDescribe: boolean;
+  /** Salvar em Meus produtos (para juntar vários antes de criar a loja). */
+  save?: { onSave: () => void; saved: boolean; saving: boolean; error?: string };
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -135,9 +138,34 @@ export function ProductDetail({
             </a>
 
             <div className="mt-auto pt-6">
-              <Link href={addHref} className="btn-primary h-12 min-h-0 w-full text-[15px]">
-                {addLabel}
-              </Link>
+              {save ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={save.onSave}
+                    disabled={save.saved || save.saving}
+                    className={`h-12 min-h-0 w-full text-[15px] ${save.saved ? 'btn-ghost text-emerald-700' : 'btn-primary'} disabled:cursor-default`}
+                  >
+                    {save.saved ? (
+                      <>
+                        <Check className="h-4 w-4" aria-hidden /> Salvo em Meus produtos
+                      </>
+                    ) : save.saving ? (
+                      'Salvando…'
+                    ) : (
+                      'Salvar em Meus produtos'
+                    )}
+                  </button>
+                  {save.error && <p className="mt-2 text-center text-[13px] text-red-600">{save.error}</p>}
+                  <Link href={addHref} className="mt-2 block text-center text-[13px] font-semibold text-domu-blue hover:underline">
+                    {addLabel}
+                  </Link>
+                </>
+              ) : (
+                <Link href={addHref} className="btn-primary h-12 min-h-0 w-full text-[15px]">
+                  {addLabel}
+                </Link>
+              )}
               {aiDescribe && <p className="mt-3 text-center text-xs text-slate-500">Na sua loja, o produto ganha uma descrição escrita pela IA.</p>}
             </div>
           </div>

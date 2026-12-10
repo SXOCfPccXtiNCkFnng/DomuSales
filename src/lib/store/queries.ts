@@ -129,6 +129,39 @@ export async function listPublishedForSitemap(): Promise<{ slug: string; updated
   }));
 }
 
+/** Produto do banco no formato da tela de criação/edição da loja. */
+function toDraft(p: ProductRow) {
+  const own = p.channel === 'ESTOQUE_PROPRIO';
+  return {
+    key: `db-${p.id}`,
+    dbId: p.id,
+    source: own ? ('own' as const) : ('link' as const),
+    channel: (CHANNEL_IDS.includes(p.channel as Channel) ? p.channel : 'OUTRO') as Channel,
+    title: p.title,
+    price: Number(p.price ?? 0),
+    url: own ? undefined : (p.affiliate_url ?? undefined),
+    image: p.image_url ?? undefined,
+    category: p.category ?? undefined,
+    externalId: p.external_id ?? undefined,
+    oldPrice: p.old_price ? Number(p.old_price) : undefined,
+    commissionPct: p.commission_pct ? Number(p.commission_pct) : undefined,
+  };
+}
+
+/** Salvos em "Meus produtos" (Em alta, Produtos para afiliar) que ainda não estão em nenhuma loja. */
+export async function getSavedProducts(accountId: string): Promise<import('./rules').DraftProduct[]> {
+  const db = supabaseAdmin();
+  if (!db) return [];
+  const { data } = await db
+    .from('products')
+    .select('id, channel, title, price, old_price, image_url, affiliate_url, category, commission_pct, external_id, store_products(store_id)')
+    .eq('account_id', accountId)
+    .order('created_at', { ascending: false })
+    .limit(500)
+    .returns<(ProductRow & { store_products: { store_id: string }[] })[]>();
+  return (data ?? []).filter((p) => !p.store_products?.length).map(toDraft);
+}
+
 /** Loja da conta para editar (com os produtos no formato da tela). Só com o banco ligado. */
 export async function getOwnStoreForEdit(accountId: string, slug: string): Promise<import('./initial').StoreInitial | null> {
   const db = supabaseAdmin();
@@ -146,23 +179,7 @@ export async function getOwnStoreForEdit(accountId: string, slug: string): Promi
     .sort((a, b) => a.position - b.position)
     .map((sp) => sp.products)
     .filter((p): p is ProductRow => Boolean(p))
-    .map((p) => {
-      const own = p.channel === 'ESTOQUE_PROPRIO';
-      return {
-        key: `db-${p.id}`,
-        dbId: p.id,
-        source: own ? ('own' as const) : ('link' as const),
-        channel: (CHANNEL_IDS.includes(p.channel as Channel) ? p.channel : 'OUTRO') as Channel,
-        title: p.title,
-        price: Number(p.price ?? 0),
-        url: own ? undefined : (p.affiliate_url ?? undefined),
-        image: p.image_url ?? undefined,
-        category: p.category ?? undefined,
-        externalId: p.external_id ?? undefined,
-        oldPrice: p.old_price ? Number(p.old_price) : undefined,
-        commissionPct: p.commission_pct ? Number(p.commission_pct) : undefined,
-      };
-    });
+    .map(toDraft);
   return {
     slug: data.slug,
     name: data.name,

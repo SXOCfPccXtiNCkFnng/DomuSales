@@ -5,11 +5,12 @@ import { PageHeader } from '@/components/painel/ui';
 import { authEnabled, currentAccount } from '@/lib/auth/session';
 import { planById, storesLabel } from '@/lib/plans';
 import { supabaseAdmin } from '@/lib/supabase';
+import { getSavedProducts } from '@/lib/store/queries';
 
 export const metadata: Metadata = { title: 'Criar loja · Domu Sales', robots: { index: false } };
 
-export default async function NovaLojaPage({ searchParams }: { searchParams: Promise<{ link?: string }> }) {
-  const { link = '' } = await searchParams;
+export default async function NovaLojaPage({ searchParams }: { searchParams: Promise<{ link?: string; salvos?: string }> }) {
+  const { link = '', salvos } = await searchParams;
   const prefillLink = /^https?:\/\//i.test(link) ? link.slice(0, 2000) : '';
   if (!authEnabled()) return <StoreWizard demo prefillLink={prefillLink} />;
 
@@ -45,5 +46,7 @@ export default async function NovaLojaPage({ searchParams }: { searchParams: Pro
       );
     }
   }
-  return <StoreWizard demo={false} prefillLink={prefillLink} />;
+  // Salvos em Meus produtos: com ?salvos=1 já entram todos (ou ?salvos=<id>, só aquele); sem, ficam na aba para escolher.
+  const saved = account ? await getSavedProducts(account.id) : [];
+  return <StoreWizard demo={false} prefillLink={prefillLink} saved={saved} pickSaved={salvos ?? ''} />;
 }
