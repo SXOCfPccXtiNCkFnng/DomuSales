@@ -198,7 +198,7 @@ mercado: seellfy.com (construtor de loja de afiliado).
   resposta, bloqueia. Disparos (`/painel/disparos`, `DispatchView`, `campaigns-server.ts`, `sendCampaignAction`):
   3 mensagens da loja aprovadas pela Meta (novidade_loja, oferta_loja_imagem, retomar_contato_loja, criadas
   sozinhas ao conectar), "preencher com um produto", agendar, para todos os contatos que conversaram com a loja
-  (opt-out fica de fora); limite `whatsappMessages` em plans.ts (Pro 1000/mês, provisório). No PainelDomu:
+  (opt-out fica de fora); limite `whatsappMessages` em plans.ts (Pro 1000/mês, provisório). Em Disparos também fica o "Grupo de achadinhos" (`GroupKit.tsx`, todos os planos): dicas para montar o grupo e post pronto (até 5 produtos, negrito/riscado do WhatsApp, links com `o=grupo`) para copiar ou abrir no WhatsApp; a API da Meta não posta em grupo, quem posta é a pessoa. No PainelDomu:
   `/api/internal/sales/campaigns` e `lib/campaignCreate.ts` (criação de campanha separada da rota).
 - No ar em `sales.domutech.digital` (Vercel), repositório no git.
 

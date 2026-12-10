@@ -25,7 +25,16 @@ export type CampaignRow = {
   scheduled_at: string | null;
 };
 
-export type ProductOption = { id: string; title: string; price: number; link: string; image: string | null };
+export type ProductOption = {
+  id: string;
+  title: string;
+  price: number;
+  oldPrice: number | null;
+  link: string;
+  /** Mesmo link, contado como clique do grupo de achadinhos. */
+  groupLink: string;
+  image: string | null;
+};
 
 export type CampaignsState = {
   allowed: boolean;

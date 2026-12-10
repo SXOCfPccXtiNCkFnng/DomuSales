@@ -6,6 +6,7 @@ import { productPath, SITE_URL } from '@/lib/seo';
 import { clickHref } from '@/lib/track';
 import { metaConfig, panelEnabled, panelFetch } from './client';
 import { whatsappAllowed } from './access';
+import { DEMO_STORES, isOwn, productsOf } from '@/lib/demo';
 import type { CampaignRow, CampaignsState, CampaignTemplate, ProductOption } from './campaigns';
 
 const absolute = (u: string | null) => (!u ? null : u.startsWith('http') ? u : `${SITE_URL}${u}`);
@@ -16,19 +17,38 @@ type ProductRow = {
   id: string;
   title: string;
   price: number | string | null;
+  old_price: number | string | null;
   image_url: string | null;
   channel: string;
   store_products: { stores: { slug: string; published: boolean } | null }[] | null;
 };
 
+/** Demonstração: produtos da loja de exemplo. */
+function demoOptions(): { products: ProductOption[]; storeUrl: string } {
+  const s = DEMO_STORES[0];
+  const products = productsOf(s).map((p) => {
+    const page = `${SITE_URL}${productPath(s, p)}`;
+    return {
+      id: p.id,
+      title: p.title,
+      price: p.price,
+      oldPrice: p.oldPrice && p.oldPrice > p.price ? p.oldPrice : null,
+      link: isOwn(p) ? page : `${SITE_URL}${clickHref(p.id, s.slug, 'whatsapp')}`,
+      groupLink: isOwn(p) ? page : `${SITE_URL}${clickHref(p.id, s.slug, 'grupo')}`,
+      image: null,
+    };
+  });
+  return { products, storeUrl: `${SITE_URL}/${s.slug}` };
+}
+
 /** Produtos das lojas no ar, para preencher a mensagem com um clique. */
 async function productOptions(accountId: string): Promise<{ products: ProductOption[]; storeUrl: string | null }> {
   const db = supabaseAdmin();
-  if (!db) return { products: [], storeUrl: null };
+  if (!db) return demoOptions();
   const [{ data: rows }, { data: store }] = await Promise.all([
     db
       .from('products')
-      .select('id, title, price, image_url, channel, store_products(stores(slug, published))')
+      .select('id, title, price, old_price, image_url, channel, store_products(stores(slug, published))')
       .eq('account_id', accountId)
       .order('created_at', { ascending: false })
       .limit(300)
@@ -39,12 +59,17 @@ async function productOptions(accountId: string): Promise<{ products: ProductOpt
     const s = (p.store_products ?? []).map((x) => x.stores).find((x) => x?.published);
     if (!s) return [];
     const own = p.channel === 'ESTOQUE_PROPRIO';
+    const page = `${SITE_URL}${productPath(s, p)}`;
+    const price = Number(p.price ?? 0);
+    const old = Number(p.old_price ?? 0);
     return [
       {
         id: p.id,
         title: p.title,
-        price: Number(p.price ?? 0),
-        link: own ? `${SITE_URL}${productPath(s, p)}` : `${SITE_URL}${clickHref(p.id, s.slug, 'whatsapp')}`,
+        price,
+        oldPrice: old > price ? old : null,
+        link: own ? page : `${SITE_URL}${clickHref(p.id, s.slug, 'whatsapp')}`,
+        groupLink: own ? page : `${SITE_URL}${clickHref(p.id, s.slug, 'grupo')}`,
         image: metaImage(absolute(p.image_url)),
       },
     ];
@@ -65,7 +90,7 @@ export async function getCampaignsState(account: Account | null): Promise<Campai
     products: [],
     storeUrl: null,
   };
-  if (!account) return base;
+  if (!account) return supabaseAdmin() ? base : { ...base, ...demoOptions() };
   const [access, options] = await Promise.all([whatsappAllowed(account.id), productOptions(account.id)]);
   const state = { ...base, allowed: access.allowed || (!supabaseAdmin() && account.plan === 'PRO'), ...options };
   if (!state.configured) return state;

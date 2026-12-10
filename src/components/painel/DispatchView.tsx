@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { GroupKit } from '@/components/painel/GroupKit';
 import { PageHeader, PanelTitle, ProGate } from '@/components/painel/ui';
 import { sendCampaignAction } from '@/lib/painel-domu/actions';
 import { CAMPAIGN_STATUS, fillPreview, TEMPLATE_STATUS, VARIABLE_LABEL, type CampaignsState } from '@/lib/painel-domu/campaigns';
@@ -286,6 +287,7 @@ export function DispatchView({ state, isPro, storeName }: { state: CampaignsStat
           <History state={state} />
         </>
       )}
+      <GroupKit products={state.products} storeName={storeName} storeUrl={state.storeUrl} />
     </>
   );
 }
