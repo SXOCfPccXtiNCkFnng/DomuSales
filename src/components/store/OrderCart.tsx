@@ -127,7 +127,8 @@ export function StickyOffer({ slug, price, href, label, color }: { slug: string;
           <p className="font-display text-lg font-bold text-domu-navy">{brl(price)}</p>
           <a
             href={href}
-            rel="nofollow sponsored"
+            target="_blank"
+            rel="nofollow sponsored noopener"
             className="ml-auto flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-lg px-4 text-[15px] font-semibold text-white active:scale-[.98]"
             style={{ background: color }}
           >

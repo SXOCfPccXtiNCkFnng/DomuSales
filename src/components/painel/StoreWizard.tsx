@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, ArrowRight, Camera, Check, CheckCircle2, Copy, ExternalLink, Eye, Link2, Loader2, MessageCircle, Package, Plus, Trash2, X } from 'lucide-react';
 import StoreView, { markShowsFullName, StoreMark } from '@/components/store/StoreView';
 import SharePreview from './SharePreview';
+import { BusyStatus } from './BusyStatus';
 import { prepareAndUpload } from '@/lib/store/image-client';
 import StoreLookStep, { padHighlights, type Look } from './StoreLookStep';
 import { aiStatusAction } from '@/lib/store/ai-actions';
@@ -94,7 +95,17 @@ export default function StoreWizard({
     const picked = pickSaved === '1' ? saved : saved.filter((p) => p.dbId === pickSaved);
     return [...base, ...picked.filter((p) => !base.some((b) => b.dbId === p.dbId))].slice(0, MAX_PRODUCTS);
   });
-  const [whatsapp, setWhatsapp] = useState(initial?.whatsapp ?? '');
+  const [whatsapp, setWhatsapp] = useState(formatPhone(initial?.whatsapp ?? ''));
+  // Ao trocar de passo, a tela volta para o começo do passo (no celular, a lista de produtos é longa).
+  const topRef = useRef<HTMLOListElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [step]);
   const [errors, setErrors] = useState<StoreErrors>({});
   const [slugState, setSlugState] = useState<SlugState>({ state: 'idle' });
   const [done, setDone] = useState<Done | null>(null);
@@ -283,7 +294,7 @@ export default function StoreWizard({
         <p className="mt-1 text-sm text-slate-500">{editing ? 'Mude o que quiser e salve. Os passos são os mesmos da criação.' : 'Quatro passos. Você pode mudar tudo depois.'}</p>
 
         {/* Etapas */}
-        <ol className="mt-6 grid grid-cols-4 gap-2" aria-label="Etapas">
+        <ol ref={topRef} className="mt-6 grid scroll-mt-4 grid-cols-4 gap-2" aria-label="Etapas">
           {STEPS.map((label, i) => {
             const state = i < step ? 'done' : i === step ? 'now' : 'next';
             return (
@@ -302,6 +313,30 @@ export default function StoreWizard({
         </ol>
 
         <section className="panel mt-5 p-5 sm:p-7">
+          {/* Atalho no topo dos passos longos: não precisa descer a página toda para continuar. */}
+          {(step === 1 || step === 2) && (
+            <div className="sticky top-14 z-20 -mx-5 -mt-5 md:top-0 mb-5 flex items-center justify-between gap-3 rounded-t-lg border-b border-slate-100 bg-white/95 px-5 py-3 backdrop-blur sm:-mx-7 sm:-mt-7 sm:px-7">
+              <p className="text-[13px] text-slate-500">
+                {step === 1 ? (
+                  <>
+                    <span className="font-semibold text-domu-navy">{products.length}</span>{' '}
+                    <span className="hidden sm:inline">{products.length === 1 ? 'produto ' : 'produtos '}</span>
+                    {products.length === 1 ? 'escolhido' : 'escolhidos'}
+                  </>
+                ) : (
+                  'Visual e textos da loja'
+                )}
+              </p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setStep((s) => s - 1)} className="btn h-9 min-h-0 px-3 text-[13px] text-slate-600 hover:bg-slate-100">
+                  <ArrowLeft className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Voltar</span>
+                </button>
+                <button type="button" onClick={next} className="btn-primary h-9 min-h-0 px-3.5 text-[13px]">
+                  Continuar <ArrowRight className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+            </div>
+          )}
           {step === 0 && (
             <div className="grid gap-5">
               <StepTitle n={1} title="Como sua loja vai se chamar?" hint="É o nome que aparece no topo da loja e no link que você divulga." />
@@ -384,12 +419,13 @@ export default function StoreWizard({
                     id="store-wa"
                     value={whatsapp}
                     onChange={(e) => {
-                      setWhatsapp(e.target.value);
+                      setWhatsapp(formatPhone(e.target.value));
                       setErrors(({ whatsapp: _w, ...rest }) => rest);
                     }}
                     inputMode="tel"
                     autoComplete="tel"
                     placeholder="(11) 98765-4321"
+                    maxLength={16}
                     aria-invalid={Boolean(errors.whatsapp)}
                     aria-describedby={errors.whatsapp ? 'store-wa-error' : 'store-wa-hint'}
                     className={`${input} pl-9`}
@@ -471,6 +507,17 @@ export default function StoreWizard({
               </div>
             )}
           </div>
+          {saving && (
+            <BusyStatus
+              className="mt-4"
+              expected={8}
+              messages={
+                editing
+                  ? ['Salvando as mudanças…', 'Atualizando os produtos…', 'Atualizando a vitrine…', 'Deixando tudo pronto…']
+                  : ['Criando a sua loja…', 'Salvando os produtos…', 'Montando a vitrine…', 'Preparando a página para o Google…', 'Deixando tudo pronto…']
+              }
+            />
+          )}
         </section>
       </div>
 
@@ -1434,4 +1481,15 @@ function Success({ done, name, color, editing }: { done: Done; name: string; col
       )}
     </div>
   );
+}
+
+/** "11934430659" → "(11) 93443-0659" enquanto a pessoa digita (tira o 55 do começo, se vier). */
+function formatPhone(v: string): string {
+  let d = v.replace(/\D/g, '');
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  d = d.slice(0, 11);
+  if (d.length <= 2) return d ? `(${d}` : '';
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }

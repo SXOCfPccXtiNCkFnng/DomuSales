@@ -88,7 +88,8 @@ export default function ProductPage({ store, product: p, products }: { store: St
             ) : (
               <a
                 href={clickHref(p.id, store.slug, 'produto')}
-                rel="nofollow sponsored"
+                target="_blank"
+                rel="nofollow sponsored noopener"
                 className="mt-8 flex min-h-[56px] items-center justify-center gap-2 rounded-lg px-6 text-base font-semibold text-white transition hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.98]"
                 style={{ background: c }}
               >

@@ -94,7 +94,12 @@ export function ProductCard({ p, store, preview }: { p: Product; store: Store; p
   const href = preview ? undefined : own ? productPath(store, p) : clickHref(p.id, store.slug, 'vitrine');
   return (
     <div className="group flex h-full min-w-0 flex-col overflow-hidden rounded-xl bg-white shadow-[0_1px_2px_rgb(15_23_42/0.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-lift">
-      <a href={href} rel={own ? undefined : 'nofollow sponsored'} className="flex flex-1 cursor-pointer flex-col focus-visible:outline-offset-[-4px]">
+      <a
+        href={href}
+        target={own ? undefined : '_blank'}
+        rel={own ? undefined : 'nofollow sponsored noopener'}
+        className="flex flex-1 cursor-pointer flex-col focus-visible:outline-offset-[-4px]"
+      >
         <div className="relative overflow-hidden">
           <ProductThumb product={p} className="aspect-square rounded-none" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw" />
           {off > 0 && <span className="absolute left-2.5 top-2.5 rounded-md bg-domu-navy px-2 py-1 text-[11px] font-bold text-white">-{off}%</span>}
@@ -304,7 +309,8 @@ function ShowcaseHero({ store, title, items, count, preview, center }: { store: 
             <a
               key={p.id}
               href={preview ? undefined : isOwn(p) ? productPath(store, p) : clickHref(p.id, store.slug, 'destaque')}
-              rel={isOwn(p) ? undefined : 'nofollow sponsored'}
+              target={isOwn(p) ? undefined : '_blank'}
+              rel={isOwn(p) ? undefined : 'nofollow sponsored noopener'}
               className={`group relative block aspect-square overflow-hidden rounded-xl bg-white shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-lift lg:aspect-auto ${i === 0 ? 'lg:row-span-2' : ''}`}
             >
               <ProductThumb product={p} className="h-full w-full rounded-none" sizes={i === 0 ? '(max-width: 1024px) 33vw, 28vw' : '(max-width: 1024px) 33vw, 14vw'} priority />
@@ -529,7 +535,8 @@ export default function StoreView({
           <section className="pt-12">
             <a
               href={preview ? undefined : isOwn(featured) ? productPath(store, featured) : clickHref(featured.id, store.slug, 'destaque')}
-              rel={isOwn(featured) ? undefined : 'nofollow sponsored'}
+              target={isOwn(featured) ? undefined : '_blank'}
+              rel={isOwn(featured) ? undefined : 'nofollow sponsored noopener'}
               className="group grid cursor-pointer overflow-hidden rounded-xl bg-white shadow-card transition duration-300 hover:-translate-y-0.5 hover:shadow-lift md:grid-cols-2"
             >
               <ProductThumb product={featured} className="aspect-[4/3] rounded-none md:aspect-auto md:min-h-[360px]" sizes="(max-width: 768px) 100vw, 50vw" />

@@ -2,11 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Check, Clapperboard, Copy, Download, ImagePlus, Loader2, Sparkles, Trash2 } from 'lucide-react';
+import { Camera, Check, Clapperboard, ClipboardPaste, Copy, Download, ImagePlus, Loader2, Sparkles, Trash2 } from 'lucide-react';
+import { BusyStatus } from '@/components/painel/BusyStatus';
 import { PageHeader, PanelTitle, ProGate, Segmented } from '@/components/painel/ui';
 import { deleteVideoAction, writeVideoScriptAction } from '@/lib/video/actions';
 import type { AiVideo, VideoState } from '@/lib/video/queries';
 import { CAPTION_MAX, countWords, NOTES_MAX, PHOTO_MAX_BYTES, SCRIPT_MAX, VIDEO_DURATIONS, VIDEO_STYLES, wordsFor, type VideoDuration, type VideoStyle } from '@/lib/video/rules';
+
+/** Etapas mostradas enquanto o vídeo é criado (a IA não informa o progresso: seguem o tempo). */
+const VIDEO_STEPS = [
+  'Preparando as fotos…',
+  'Montando a cena com você e o produto…',
+  'Dando movimento ao vídeo…',
+  'Criando a sua voz e a fala…',
+  'Acertando a boca com a fala…',
+  'Finalizando o vídeo…',
+];
 
 export type VideoProduct = { id: string; title: string; image: string; channel: string };
 
@@ -32,24 +43,72 @@ async function shrink(file: File): Promise<File> {
 function PhotoPicker({ label, hint, file, onFile, icon: Icon }: { label: string; hint: string; file: File | null; onFile: (f: File | null) => void; icon: typeof Camera }) {
   const ref = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pasteHint, setPasteHint] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url]);
+  const take = async (f: Blob | File | null | undefined) => {
+    if (!f) return setError('Não achei imagem copiada. Tire o print (ou copie a imagem) e tente de novo.');
+    setError(null);
+    setPasteHint(false);
+    try {
+      onFile(await shrink(f instanceof File ? f : new File([f], 'print.png', { type: f.type })));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não deu para ler essa imagem.');
+    }
+  };
+  // "Colar print": lê a imagem copiada. Se o navegador não deixar, a pessoa aperta Ctrl+V no quadro.
+  const paste = async () => {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const it of items) {
+        const type = it.types.find((t) => /^image\/(png|jpeg|webp)$/.test(t));
+        if (type) return take(await it.getType(type));
+      }
+      take(null);
+    } catch {
+      setPasteHint(true);
+      box.current?.focus();
+    }
+  };
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => ref.current?.click()}
-        className="flex w-full items-center gap-3 rounded-lg bg-slate-50 p-3 text-left ring-1 ring-slate-200 transition hover:ring-slate-300"
-      >
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white ring-1 ring-slate-200">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <Icon className="h-6 w-6 text-slate-400" aria-hidden />}
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold text-domu-navy">{file ? 'Trocar foto' : label}</span>
-          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{hint}</span>
-        </span>
-      </button>
+    <div
+      ref={box}
+      tabIndex={-1}
+      onPaste={(e) => {
+        const f = [...e.clipboardData.items].find((i) => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile();
+        if (!f) return;
+        e.preventDefault();
+        take(f);
+      }}
+      className={`rounded-lg outline-none ${pasteHint ? 'ring-2 ring-domu-blue ring-offset-2' : ''}`}
+    >
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => ref.current?.click()}
+          className="flex w-full items-center gap-3 rounded-lg bg-slate-50 p-3 text-left ring-1 ring-slate-200 transition hover:ring-slate-300"
+        >
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white ring-1 ring-slate-200">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <Icon className="h-6 w-6 text-slate-400" aria-hidden />}
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-domu-navy">{file ? 'Trocar foto' : label}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{hint}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={paste}
+          title="Tire um print ou copie uma imagem e cole aqui (Ctrl+V)"
+          className="flex w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-lg bg-slate-50 px-2 text-center text-xs font-semibold text-domu-navy ring-1 ring-slate-200 transition hover:ring-slate-300"
+        >
+          <ClipboardPaste className="h-5 w-5 text-slate-500" aria-hidden />
+          Colar print
+        </button>
+      </div>
+      {pasteHint && <p className="mt-1.5 text-xs font-medium text-domu-blue">Agora aperte Ctrl+V (no celular, segure e toque em Colar).</p>}
       <input
         ref={ref}
         type="file"
@@ -110,6 +169,8 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
   const maxWords = wordsFor(duration);
   const left = Math.max(0, state.limit - state.used);
   const busy = state.videos.some((v) => v.status === 'PROCESSING');
+  const processing = state.videos.find((v) => v.status === 'PROCESSING');
+  const processingSince = processing ? new Date(processing.createdAt).getTime() : undefined;
 
   const write = () =>
     startWrite(async () => {
@@ -241,6 +302,13 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
               {writing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />} Escrever com IA
             </button>
           </div>
+          {writing && (
+            <BusyStatus
+              className="mt-2"
+              expected={8}
+              messages={['Lendo o produto…', 'Pensando no começo que prende…', 'Escrevendo o que você fala…', 'Escrevendo a legenda e as hashtags…']}
+            />
+          )}
           <textarea
             value={script}
             maxLength={SCRIPT_MAX}
@@ -276,6 +344,13 @@ function Creator({ state, products, demo }: { state: VideoState; products: Video
             {demo ? 'Demonstração: o vídeo não é criado.' : `${left} de ${state.limit} vídeos ainda neste mês.`} O vídeo sai vertical, com som e a sua voz criada pela IA.
           </p>
         </div>
+        {sending && <BusyStatus expected={6} messages={['Enviando as fotos…', 'Conferindo tudo…', 'Começando o vídeo…']} />}
+        {!sending && processingSince && (
+          <div>
+            <BusyStatus startedAt={processingSince} expected={150} messages={VIDEO_STEPS} />
+            <p className="mt-1.5 text-xs text-slate-500">Pode sair desta tela: o vídeo continua sendo criado e aparece em &quot;Seus vídeos&quot;.</p>
+          </div>
+        )}
         {msg && (
           <p role="status" className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>
             {msg.text}
@@ -325,9 +400,10 @@ function VideoCard({ v }: { v: AiVideo }) {
         {v.status === 'DONE' && v.url ? (
           <video src={v.url} controls playsInline preload="metadata" className="h-full w-full object-cover" />
         ) : v.status === 'PROCESSING' ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-slate-300">
+          <div className="flex h-full flex-col items-center justify-center gap-3 px-3 text-center text-xs text-slate-300">
             <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
-            Criando o vídeo… leva de 1 a 5 minutos.
+            <BusyStatus dark className="w-full text-left" startedAt={new Date(v.createdAt).getTime()} expected={150} messages={VIDEO_STEPS} />
+            <span>Leva de 1 a 5 minutos.</span>
           </div>
         ) : (
           <div className="flex h-full items-center justify-center px-4 text-center text-xs text-red-300">{v.error ?? 'Não deu certo.'}</div>

@@ -4,19 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ImageOff, Loader2, PenLine, RefreshCw, Upload, Wand2 } from 'lucide-react';
 import { createStoreImageAction, writeStoreTextsAction } from '@/lib/store/ai-actions';
 import { prepareAndUpload } from '@/lib/store/image-client';
-import {
-  ABOUT_MAX,
-  HEADLINE_MAX,
-  HIGHLIGHT_TEXT_MAX,
-  HIGHLIGHT_TITLE_MAX,
-  STORE_COLORS,
-  TAGLINE_MAX,
-  type Highlight,
-  type StoreErrors,
-} from '@/lib/store/rules';
+import { ABOUT_MAX, HEADLINE_MAX, HIGHLIGHT_TEXT_MAX, HIGHLIGHT_TITLE_MAX, STORE_COLORS, TAGLINE_MAX, type Highlight, type StoreErrors } from '@/lib/store/rules';
 import { HINT_MAX, type StoreBrief } from '@/lib/ai/store-ai';
 import { HERO_STYLES, STORE_FONTS, type HeroStyle, type StoreFont } from '@/lib/store/look';
 import { fontSet } from '@/components/store/fonts';
+import { BusyStatus } from './BusyStatus';
 
 /** Frases que vão rodando enquanto a imagem demora (pode levar até ~1 min). */
 const IMAGE_STEPS = [
@@ -284,11 +276,7 @@ export default function StoreLookStep({
             <div className="relative overflow-hidden rounded-md">
               {look.heroImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={look.heroImage}
-                  alt="Imagem de fundo escolhida"
-                  className={`aspect-[16/7] w-full object-cover transition ${imgBusy ? 'scale-[1.02] opacity-40' : ''}`}
-                />
+                <img src={look.heroImage} alt="Imagem de fundo escolhida" className={`aspect-[16/7] w-full object-cover transition ${imgBusy ? 'scale-[1.02] opacity-40' : ''}`} />
               ) : (
                 <div className="flex aspect-[16/7] w-full items-center justify-center bg-white text-sm text-slate-400 ring-1 ring-dashed ring-slate-300">
                   {mode === 'ia' ? 'A imagem criada aparece aqui' : 'A foto enviada aparece aqui'}
@@ -317,7 +305,13 @@ export default function StoreLookStep({
             <div className="flex flex-wrap items-center gap-2">
               {mode === 'ia' ? (
                 <button type="button" onClick={makeImage} disabled={imgBusy || !brief.name.trim()} className="btn-dark h-11 min-h-0 disabled:opacity-60">
-                  {imgBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : look.heroImage ? <RefreshCw className="h-4 w-4" aria-hidden /> : <Wand2 className="h-4 w-4" aria-hidden />}
+                  {imgBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  ) : look.heroImage ? (
+                    <RefreshCw className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <Wand2 className="h-4 w-4" aria-hidden />
+                  )}
                   {imgBusy ? 'Criando…' : look.heroImage ? 'Criar outra' : 'Criar imagem com IA'}
                 </button>
               ) : (
@@ -331,7 +325,11 @@ export default function StoreLookStep({
                 </>
               )}
             </div>
-            {imgError && <p className="text-[13px] text-red-600" role="alert">{imgError}</p>}
+            {imgError && (
+              <p className="text-[13px] text-red-600" role="alert">
+                {imgError}
+              </p>
+            )}
             {!imgError && !imgBusy && imgNote && <p className="text-[13px] text-slate-600">{imgNote}</p>}
             {errors.heroImage && <p className="text-[13px] text-red-600">{errors.heroImage}</p>}
           </div>
@@ -350,21 +348,49 @@ export default function StoreLookStep({
             {txtBusy ? 'Escrevendo…' : look.headline ? 'Escrever de novo com IA' : 'Escrever com IA'}
           </button>
         </div>
-        {txtError && <p className="text-[13px] text-red-600" role="alert">{txtError}</p>}
-        {!txtError && txtNote && <p className="rounded-md bg-domu-blue-soft/60 px-3.5 py-2.5 text-[13px] text-domu-navy">{txtNote}</p>}
+        {txtBusy && (
+          <BusyStatus
+            expected={14}
+            messages={['Lendo o nome e os produtos da loja…', 'Escrevendo a frase do topo…', 'Escrevendo o "Sobre a loja"…', 'Criando os destaques…', 'Revisando os textos…']}
+          />
+        )}
+        {!txtBusy && txtError && (
+          <p className="text-[13px] text-red-600" role="alert">
+            {txtError}
+          </p>
+        )}
+        {!txtBusy && !txtError && txtNote && <p className="rounded-md bg-domu-blue-soft/60 px-3.5 py-2.5 text-[13px] text-domu-navy">{txtNote}</p>}
 
-        <TextField id="look-headline" label="Frase do topo" value={look.headline} max={HEADLINE_MAX} error={errors.headline} placeholder="Ex.: Os achados que eu uso e indico de verdade" onChange={(v) => set('headline', v)} />
-        <TextField id="look-tagline" label="Frase de apoio" value={look.tagline} max={TAGLINE_MAX} error={errors.tagline} placeholder="Ex.: Beleza e cuidados para o dia a dia, escolhidos com carinho." onChange={(v) => set('tagline', v)} />
-        <TextField
-          id="look-about"
-          label="Sobre a loja"
-          value={look.about}
-          max={ABOUT_MAX}
-          error={errors.about}
-          rows={4}
-          placeholder="Conte quem você é e por que escolheu esses produtos."
-          onChange={(v) => set('about', v)}
-        />
+        <div aria-busy={txtBusy} className={`grid gap-4 transition ${txtBusy ? 'pointer-events-none animate-pulse opacity-50' : ''}`}>
+          <TextField
+            id="look-headline"
+            label="Frase do topo"
+            value={look.headline}
+            max={HEADLINE_MAX}
+            error={errors.headline}
+            placeholder="Ex.: Os achados que eu uso e indico de verdade"
+            onChange={(v) => set('headline', v)}
+          />
+          <TextField
+            id="look-tagline"
+            label="Frase de apoio"
+            value={look.tagline}
+            max={TAGLINE_MAX}
+            error={errors.tagline}
+            placeholder="Ex.: Beleza e cuidados para o dia a dia, escolhidos com carinho."
+            onChange={(v) => set('tagline', v)}
+          />
+          <TextField
+            id="look-about"
+            label="Sobre a loja"
+            value={look.about}
+            max={ABOUT_MAX}
+            error={errors.about}
+            rows={4}
+            placeholder="Conte quem você é e por que escolheu esses produtos."
+            onChange={(v) => set('about', v)}
+          />
+        </div>
 
         <div className="grid gap-3">
           <div>
@@ -456,7 +482,16 @@ function TextField({
         </span>
       </div>
       {rows ? (
-        <textarea id={id} value={value} maxLength={max} rows={rows} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} aria-invalid={Boolean(error)} className={`${input} h-auto resize-none py-2.5 leading-relaxed`} />
+        <textarea
+          id={id}
+          value={value}
+          maxLength={max}
+          rows={rows}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={Boolean(error)}
+          className={`${input} h-auto resize-none py-2.5 leading-relaxed`}
+        />
       ) : (
         <input id={id} value={value} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} aria-invalid={Boolean(error)} className={input} />
       )}
