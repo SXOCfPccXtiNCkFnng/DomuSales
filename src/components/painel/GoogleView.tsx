@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, Lightbulb, Monitor, RefreshCw, Smartphone } from 'lucide-react';
 import { PageHeader, PanelTitle, Delta } from './ui';
 import { BusyStatus } from './BusyStatus';
-import { measureStoreAction } from '@/lib/google/actions';
 import { googleTips, type GoogleTip } from '@/lib/google/tips';
 import { scoreRating, type PageSpeedPair, type PageSpeedResult, type Rating, type SearchData, type StoreFacts, type Strategy } from '@/lib/google/types';
 
@@ -60,18 +59,39 @@ export default function GoogleView({
   const [ps, setPs] = useState<PageSpeedPair | null>(pagespeed);
   const [strategy, setStrategy] = useState<Strategy>('mobile');
   const [error, setError] = useState<string | null>(null);
-  const [measuring, start] = useTransition();
+  const [measuring, setMeasuring] = useState(false);
   const auto = useRef(false);
+  const abort = useRef<AbortController | null>(null);
 
-  const measure = () => {
-    if (!store) return;
+  // Rota comum (não server action), para não travar a navegação do painel enquanto o Google mede.
+  const measure = async () => {
+    if (!store || abort.current) return;
+    const ctrl = new AbortController();
+    abort.current = ctrl;
     setError(null);
-    start(async () => {
-      const r = await measureStoreAction(store.slug);
-      if (r.ok) setPs(r.data);
-      else setError(r.error);
-    });
+    setMeasuring(true);
+    try {
+      const res = await fetch('/api/google/medir', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ slug: store.slug }),
+        signal: ctrl.signal,
+      });
+      const r = (await res.json().catch(() => null)) as { ok: true; data: PageSpeedPair } | { ok: false; error: string } | null;
+      if (r?.ok) setPs(r.data);
+      else setError(r?.error ?? 'O Google não conseguiu medir agora. Tente de novo em alguns minutos.');
+    } catch {
+      if (!ctrl.signal.aborted) setError('A conexão caiu durante a medição. Tente de novo.');
+    } finally {
+      if (abort.current === ctrl) {
+        abort.current = null;
+        setMeasuring(false);
+      }
+    }
   };
+
+  // Saiu da tela no meio da medição: cancela o pedido (o resultado fica salvo no servidor mesmo assim).
+  useEffect(() => () => abort.current?.abort(), []);
 
   // Sem nota ainda (ou de mais de 7 dias): mede sozinho ao abrir.
   useEffect(() => {

@@ -1,4 +1,4 @@
-'use server';
+import 'server-only';
 
 import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount } from '@/lib/auth/session';
@@ -7,8 +7,12 @@ import { pagespeedEnabled, PageSpeedError } from './pagespeed';
 import { getSavedPageSpeed, measurePageSpeed, PS_MIN_MINUTES } from './queries';
 import type { PageSpeedPair } from './types';
 
-/** Mede a nota do Google de uma loja da própria conta (celular e computador). Leva uns 30 s. */
-export async function measureStoreAction(slug: string): Promise<{ ok: true; data: PageSpeedPair } | { ok: false; error: string }> {
+/**
+ * Mede a nota do Google de uma loja da própria conta (celular e computador). Leva de 30 s a 1 min.
+ * Chamado pela rota /api/google/medir, não por server action: uma server action pendente segura a
+ * navegação do painel até terminar (a pessoa não conseguia sair da tela enquanto media).
+ */
+export async function measureStore(slug: string): Promise<{ ok: true; data: PageSpeedPair } | { ok: false; error: string }> {
   if (!pagespeedEnabled()) return { ok: false, error: 'A nota do Google ainda não está ligada.' };
   const db = supabaseAdmin();
   const account = await currentAccount();
