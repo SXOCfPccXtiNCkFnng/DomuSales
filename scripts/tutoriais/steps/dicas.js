@@ -1,0 +1,17 @@
+await h.go('/painel/dicas');
+await h.title('Tutorial · Pro', 'Dicas da IA', 'O que mudar na loja, a partir dos seus números');
+await h.untitle();
+await h.cap('Toda semana a IA olha os seus números e diz o que fazer', 1500);
+await h.scroll(300, 10);
+await h.cap('Cada dica tem um botão para resolver na hora', 300);
+await h.move(p.getByRole('link', { name: 'Ver parecidos' }).first());
+await h.wait(1000);
+await h.cap('Fez? Marque como feita', 300);
+await h.click(p.getByRole('button', { name: 'Marcar como feita' }).first());
+await h.wait(1200);
+await h.cap('E pergunte o que quiser para a IA', 300);
+await h.click(p.getByRole('button', { name: 'O que postar esta semana?' }).first());
+await h.wait(4500);
+await h.scroll(400, 10);
+await h.wait(2200);
+return await h.done();

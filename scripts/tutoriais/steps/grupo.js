@@ -1,0 +1,16 @@
+await h.go('/painel/disparos');
+await h.title('Tutorial', 'Post para o grupo de achadinhos', 'Um post pronto, com os seus produtos e links');
+await h.untitle();
+await h.cap('Em <b>Disparos</b>, desça até <b>Grupo de achadinhos</b> (todos os planos)', 300);
+const head = p.getByRole('heading', { name: 'Grupo de achadinhos' }).first();
+await h.move(head);
+await h.wait(1200);
+await h.scroll(400, 12);
+await h.cap('As dicas mostram como montar o grupo e o post já sai pronto, com preço e link', 2200);
+await h.cap('Copie o texto e cole no seu grupo...', 300);
+await h.click(p.getByRole('button', { name: 'Copiar texto' }).first());
+await h.wait(1300);
+await h.cap('...ou abra direto no WhatsApp', 300);
+await h.move(p.getByRole('link', { name: 'Mandar no WhatsApp' }).first());
+await h.wait(2400);
+return await h.done();

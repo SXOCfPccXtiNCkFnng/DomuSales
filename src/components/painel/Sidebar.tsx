@@ -21,6 +21,7 @@ import {
   Send,
   Clapperboard,
   Search,
+  Rocket,
 } from 'lucide-react';
 import { logoutAction } from '@/lib/auth/actions';
 import { Logo } from '@/components/brand';
@@ -28,6 +29,7 @@ import { SIDEBAR_COOKIE } from '@/lib/painel-ui';
 
 const NAV = [
   { href: '/painel', label: 'Painel', icon: LayoutDashboard },
+  { href: '/painel/comece', label: 'Comece a vender', icon: Rocket },
   { href: '/painel/lojas', label: 'Minhas lojas', icon: Store },
   { href: '/painel/produtos', label: 'Produtos', icon: Flame },
   { href: '/painel/programas', label: 'Programas', icon: Plug },
