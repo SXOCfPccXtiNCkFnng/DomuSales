@@ -1,5 +1,6 @@
 'use client';
 
+import { PLANS } from '@/lib/plans';
 import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -144,7 +145,11 @@ export default function StoresView({ stores, demo, maxStores, planName }: { stor
           <div className="rounded-lg border-2 border-dashed border-slate-300 p-6 text-sm text-slate-500">
             O plano {planName} libera {maxStores === 1 ? '1 loja' : `${maxStores} lojas`}.{' '}
             <Link href="/painel/configuracoes#plano" className="font-semibold text-domu-blue hover:underline">
-              {maxStores === 1 ? 'No Essencial você tem até 3.' : 'No Pro as lojas não têm limite.'}
+              {(() => {
+                const up = PLANS.find((p) => p.stores > (maxStores ?? Infinity));
+                if (!up) return null;
+                return Number.isFinite(up.stores) ? `No ${up.name} você tem até ${up.stores}.` : `No ${up.name} as lojas não têm limite.`;
+              })()}
             </Link>
           </div>
         ) : (

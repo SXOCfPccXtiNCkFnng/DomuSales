@@ -3,7 +3,7 @@ import Link from 'next/link';
 import StoreWizard from '@/components/painel/StoreWizard';
 import { PageHeader } from '@/components/painel/ui';
 import { authEnabled, currentAccount } from '@/lib/auth/session';
-import { planById, storesLabel } from '@/lib/plans';
+import { planById, PLANS, storesLabel } from '@/lib/plans';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getSavedProducts } from '@/lib/store/queries';
 import { getPrograms } from '@/lib/painel/queries';
@@ -30,7 +30,10 @@ export default async function NovaLojaPage({ searchParams }: { searchParams: Pro
             <p className="font-display text-lg font-bold text-domu-navy">Você já usa {storesLabel(count ?? 0)} do seu plano</p>
             <p className="mt-1 text-sm leading-relaxed text-slate-500">
               {plan.id !== 'PRO'
-                ? `${plan.id === 'INICIAL' ? 'No Essencial você tem até 3 lojas' : 'No Pro as lojas não têm limite'}, por exemplo uma só de beleza e outra de casa. Enquanto isso, dá para editar as lojas que você já tem.`
+                ? `${(() => {
+                    const up = PLANS.find((p) => p.stores > plan.stores)!;
+                    return Number.isFinite(up.stores) ? `No ${up.name} você tem até ${storesLabel(up.stores)}` : `No ${up.name} as lojas não têm limite`;
+                  })()}, por exemplo uma só de beleza e outra de casa. Enquanto isso, dá para editar as lojas que você já tem.`
                 : 'Para abrir outra, exclua uma das lojas que você não usa mais.'}
             </p>
             <div className="mt-5 flex flex-wrap gap-2">

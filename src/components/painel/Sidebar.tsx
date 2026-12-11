@@ -27,7 +27,7 @@ import { logoutAction } from '@/lib/auth/actions';
 import { Logo } from '@/components/brand';
 import { SIDEBAR_COOKIE } from '@/lib/painel-ui';
 import type { Plan } from '@/lib/auth/rules';
-import { firstPlanWith, nextPlan, planById, type PlanDef } from '@/lib/plans';
+import { firstPlanWith, nextPlan, planById, storesLabel, type PlanDef } from '@/lib/plans';
 
 /** `need`: o que o plano precisa ter; sem isso, o item mostra o nome do plano que libera. */
 type NavItem = { href: string; label: string; icon: typeof Store; need?: (p: PlanDef) => boolean; badge?: string };
@@ -200,7 +200,11 @@ export default function Sidebar({ user, demo, initialMini = false, admin = false
             }`}
           >
             <p className="font-semibold text-white">Plano {planById(user.plan).name}</p>
-            <p className="mt-1">{upgrade.id === 'PRO' ? 'Atendente de IA no WhatsApp e lojas sem limite no Pro.' : 'Até 3 lojas, mais produtos e vídeos com IA no Essencial.'}</p>
+            <p className="mt-1">
+              {upgrade.id === 'PRO'
+                ? 'Atendente de IA no WhatsApp e lojas sem limite no Pro.'
+                : `Até ${storesLabel(upgrade.stores)}, mais produtos e vídeos com IA no ${upgrade.name}.`}
+            </p>
             <Link href="/painel/configuracoes#plano" className="mt-3 inline-flex font-semibold text-sky-300 hover:underline">
               Ver plano {upgrade.name}
             </Link>
