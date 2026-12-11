@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, Clock, GraduationCap, Lightbulb, MonitorPlay, Route, Sparkles } from 'lucide-react';
 import { PageHeader } from './ui';
+import { ChannelIcon } from '@/components/brand';
 import { COURSES, JOURNEY, LESSONS, SALES_VIDEO, TUTORIALS, type JourneyCheck, type Tutorial } from '@/lib/learn/content';
 import type { StartTab } from '@/app/painel/comece/page';
 
@@ -34,11 +35,13 @@ export default function StartSelling({
   auto,
   accountKey,
   pro,
+  sellerOrigin,
   tab: initialTab,
 }: {
   auto: Record<Exclude<JourneyCheck, 'manual'>, boolean>;
   accountKey: string;
   pro: boolean;
+  sellerOrigin: 'ml' | 'shopee' | null;
   tab: StartTab;
 }) {
   const [tab, setTab] = useState<StartTab>(initialTab);
@@ -228,7 +231,13 @@ export default function StartSelling({
 
       {tab === 'tutorial' && (
         <div className="grid gap-8">
-          <TutorialGroup title="Para todos os planos" hint="O básico para montar, divulgar e acompanhar a loja." items={TUTORIALS.filter((t) => !t.pro)} />
+          <TutorialGroup title="Para todos os planos" hint="O básico para montar, divulgar e acompanhar a loja." items={TUTORIALS.filter((t) => !t.pro && !t.inPerson)} />
+          <TutorialGroup
+            title="Para quem vende pessoalmente"
+            hint="Loja física, feira ou encomenda: os produtos que você tem em mãos também entram na loja."
+            items={TUTORIALS.filter((t) => t.inPerson)}
+            sellerOrigin={sellerOrigin}
+          />
           <TutorialGroup
             title="Ferramentas do Pro"
             hint={pro ? 'Incluídas no seu plano.' : 'Disponíveis no plano Pro. Veja como funcionam antes de mudar.'}
@@ -263,7 +272,20 @@ export default function StartSelling({
   );
 }
 
-function TutorialGroup({ title, hint, items, locked = false }: { title: string; hint: string; items: Tutorial[]; locked?: boolean }) {
+function TutorialGroup({
+  title,
+  hint,
+  items,
+  locked = false,
+  sellerOrigin = null,
+}: {
+  title: string;
+  hint: string;
+  items: Tutorial[];
+  locked?: boolean;
+  /** Loja do vendedor liberada (ML primeiro); null = ainda esperando a aprovação dos apps. */
+  sellerOrigin?: 'ml' | 'shopee' | null;
+}) {
   return (
     <section>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -284,28 +306,49 @@ function TutorialGroup({ title, hint, items, locked = false }: { title: string; 
         )}
       </div>
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-        {items.map((t) => (
-          <article key={t.id} className="panel flex flex-col p-4">
-            <SilentVideo src={t.video} poster={t.video.replace(/\.mp4$/, '.jpg')} title={t.title} />
-            <div className="flex flex-1 flex-col px-1 pt-4">
-              <h3 className="font-display text-[15px] font-bold text-domu-navy">{t.title}</h3>
-              <p className="mt-0.5 text-sm text-slate-500">{t.text}</p>
-              <ol className="mt-3 grid flex-1 gap-1.5 text-sm text-slate-600">
-                {t.steps.map((s, i) => (
-                  <li key={s} className="flex gap-2">
-                    <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[11px] font-bold text-slate-500">{i + 1}</span>
-                    {s}
-                  </li>
-                ))}
-              </ol>
-              {!locked && (
-                <Link href={t.href} className="mt-4 inline-flex min-h-[40px] w-fit items-center gap-1.5 text-sm font-semibold text-domu-blue hover:underline">
-                  Abrir agora <ArrowRight className="h-4 w-4" aria-hidden />
-                </Link>
+        {items.map((t) => {
+          const soon = t.seller && !sellerOrigin;
+          const href = t.seller && sellerOrigin ? `/painel/produtos?origem=${sellerOrigin}` : t.href;
+          return (
+            <article key={t.id} className="panel flex flex-col p-4">
+              {t.video ? (
+                <SilentVideo src={t.video} poster={t.video.replace(/\.mp4$/, '.jpg')} title={t.title} />
+              ) : (
+                <div className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-3 rounded-lg bg-slate-100 px-6 text-center">
+                  <div className="flex items-center gap-2">
+                    <ChannelIcon channel="MERCADO_LIVRE" size={40} />
+                    <ChannelIcon channel="SHOPEE" size={40} />
+                  </div>
+                  <p className="max-w-[260px] text-[13px] leading-relaxed text-slate-500">
+                    {soon
+                      ? 'Estamos esperando o Mercado Livre e a Shopee liberarem a conexão. Quando liberar, o botão aparece em Produtos.'
+                      : 'Já dá para conectar: abra Produtos e escolha a sua loja.'}
+                  </p>
+                </div>
               )}
-            </div>
-          </article>
-        ))}
+              <div className="flex flex-1 flex-col px-1 pt-4">
+                <h3 className="flex flex-wrap items-center gap-2 font-display text-[15px] font-bold text-domu-navy">
+                  {t.title}
+                  {soon && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">Em breve</span>}
+                </h3>
+                <p className="mt-0.5 text-sm text-slate-500">{t.text}</p>
+                <ol className="mt-3 grid flex-1 gap-1.5 text-sm text-slate-600">
+                  {t.steps.map((s, i) => (
+                    <li key={s} className="flex gap-2">
+                      <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[11px] font-bold text-slate-500">{i + 1}</span>
+                      {s}
+                    </li>
+                  ))}
+                </ol>
+                {!locked && !soon && (
+                  <Link href={href} className="mt-4 inline-flex min-h-[40px] w-fit items-center gap-1.5 text-sm font-semibold text-domu-blue hover:underline">
+                    Abrir agora <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

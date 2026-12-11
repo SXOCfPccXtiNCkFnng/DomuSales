@@ -3,6 +3,8 @@ import StartSelling from '@/components/painel/StartSelling';
 import { currentAccount } from '@/lib/auth/session';
 import { getPrograms, getStoresOverview } from '@/lib/painel/queries';
 import type { JourneyCheck } from '@/lib/learn/content';
+import { mlSellerConfigured } from '@/lib/mercadolivre/seller';
+import { shopeeSellerConfigured } from '@/lib/shopee/seller';
 
 export const metadata: Metadata = { title: 'Comece a vender · Domu Sales' };
 
@@ -27,6 +29,7 @@ export default async function ComecePage({ searchParams }: { searchParams: Promi
       auto={auto}
       accountKey={account?.id ?? 'demo'}
       pro={!account || account.plan === 'PRO'}
+      sellerOrigin={mlSellerConfigured() ? 'ml' : shopeeSellerConfigured() ? 'shopee' : null}
       tab={(TABS as readonly string[]).includes(aba ?? '') ? (aba as StartTab) : 'caminho'}
     />
   );

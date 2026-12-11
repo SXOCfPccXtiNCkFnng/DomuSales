@@ -17,25 +17,25 @@ export type JourneyStep = {
 
 export const JOURNEY: JourneyStep[] = [
   {
+    id: 'programa',
+    title: 'Conecte os seus programas de afiliado',
+    text: 'Faça isto antes de montar a loja: é o que faz a comissão de cada venda ser sua desde o primeiro clique. Shopee, Mercado Livre e Amazon têm um guia passo a passo.',
+    check: 'program',
+    action: { label: 'Abrir Programas', href: '/painel/programas' },
+  },
+  {
     id: 'loja',
     title: 'Crie a sua loja e coloque no ar',
-    text: 'Nome, endereço, produtos e visual. Leva uns 10 minutos e dá para mudar tudo depois.',
+    text: 'Nome, endereço, produtos e visual. Leva uns 10 minutos e dá para mudar tudo depois. Vende algo em mãos? Cadastre em "Produto seu".',
     check: 'store_live',
     action: { label: 'Criar loja', href: '/painel/lojas/nova' },
   },
   {
     id: 'produtos',
     title: 'Chegue a 12 produtos',
-    text: 'Com poucos produtos a loja parece vazia. Comece com 12 a 30 do mesmo assunto, todos com foto.',
+    text: 'Com poucos produtos a loja parece vazia. Comece com 12 a 30 do mesmo assunto, todos com foto. Com os programas conectados, eles já entram com o seu ID de afiliado.',
     check: 'products_12',
     action: { label: 'Escolher produtos', href: '/painel/produtos' },
-  },
-  {
-    id: 'programa',
-    title: 'Conecte um programa de afiliado',
-    text: 'É o que faz a comissão ser sua. Shopee, Mercado Livre e Amazon têm um guia passo a passo.',
-    check: 'program',
-    action: { label: 'Abrir Programas', href: '/painel/programas' },
   },
   {
     id: 'bio',
@@ -234,20 +234,78 @@ export const LESSONS: Lesson[] = [
     ],
     todo: 'Coloque "Posso ganhar comissão pelos links" na bio e use #publi nos posts.',
   },
+  {
+    id: 'loja-fisica',
+    title: 'Se você já vende pessoalmente',
+    summary: 'Loja física, feira, encomenda ou revenda: como levar o que você tem em mãos para a loja online.',
+    minutes: 4,
+    blocks: [
+      {
+        title: 'Cadastre os produtos que você tem',
+        points: [
+          'Não precisa estar no Mercado Livre nem na Shopee: na criação ou edição da loja, use a aba "Produto seu" e escreva o nome e o preço.',
+          'Toque no quadradinho ao lado do produto para pôr a foto. Foto clara, com fundo limpo, vende mais.',
+          'Na loja ele aparece com "Pronta entrega" e o botão "Adicionar ao pedido".',
+          'Dá para misturar: produtos seus e produtos das lojas parceiras na mesma loja.',
+        ],
+      },
+      {
+        title: 'Como chega o pedido',
+        points: [
+          'O cliente monta o pedido na loja e toca em "Enviar pedido": abre o WhatsApp da loja com a lista e o total já escritos.',
+          'Por isso o WhatsApp da loja é obrigatório quando há produto seu.',
+          'Pagamento e entrega você combina com o cliente na conversa, do jeito que já faz hoje.',
+        ],
+      },
+      {
+        title: 'Anote as vendas no painel',
+        points: [
+          'Em Vendas, lance cada venda: "Pessoalmente" (no balcão, na feira) ou "Pedido no WhatsApp da loja".',
+          'Assim o painel mostra tudo junto: o que você vende em mãos e as comissões das lojas parceiras.',
+          'Tem loja no Mercado Livre ou na Shopee? Em breve dá para conectar, e os anúncios e as vendas de lá entram sozinhos.',
+        ],
+      },
+      {
+        title: 'Leve os clientes de sempre para a loja',
+        points: [
+          'Imprima o QR code da loja (em Divulgar) e deixe no balcão, na sacola ou no cartão.',
+          'Mande o link para quem já compra de você: assim a pessoa vê tudo o que você tem, a qualquer hora.',
+        ],
+      },
+    ],
+    todo: 'Cadastre 5 produtos que você tem em mãos, com foto, e deixe o QR code da loja onde você atende.',
+  },
 ];
 
 export type Tutorial = {
   id: string;
   title: string;
   text: string;
-  /** Vídeo sem som em public/tutoriais/<id>.mp4 (e a capa <id>.jpg). */
-  video: string;
+  /** Vídeo sem som em public/tutoriais/<id>.mp4 (e a capa <id>.jpg). Sem vídeo, mostra um quadro "Em breve". */
+  video?: string;
   steps: string[];
   href: string;
   pro?: boolean;
+  /** Fica no grupo "Para quem vende pessoalmente". */
+  inPerson?: boolean;
+  /** Depende da conexão com a loja do vendedor (ML/Shopee): sem o app liberado, aparece como "Em breve". */
+  seller?: boolean;
 };
 
 export const TUTORIALS: Tutorial[] = [
+  {
+    id: 'programas',
+    title: 'Conectar os programas',
+    text: 'Para a comissão ser sua: Shopee, Mercado Livre e Amazon.',
+    video: '/tutoriais/programas.mp4',
+    steps: [
+      'Abra Programas.',
+      'No cartão do programa, siga o guia "Como conectar".',
+      'Cole o link, o ID ou as chaves que o guia mostra.',
+      'Pronto: os links da sua loja passam a levar o seu ID de afiliado.',
+    ],
+    href: '/painel/programas',
+  },
   {
     id: 'criar-loja',
     title: 'Criar a sua loja',
@@ -276,17 +334,46 @@ export const TUTORIALS: Tutorial[] = [
     href: '/painel/produtos',
   },
   {
-    id: 'programas',
-    title: 'Conectar os programas',
-    text: 'Para a comissão ser sua: Shopee, Mercado Livre e Amazon.',
-    video: '/tutoriais/programas.mp4',
+    id: 'produto-seu',
+    title: 'Cadastrar um produto seu',
+    text: 'O que você tem em mãos, mesmo sem anúncio em lugar nenhum.',
+    video: '/tutoriais/produto-seu.mp4',
     steps: [
-      'Abra Programas.',
-      'No cartão do programa, siga o guia "Como conectar".',
-      'Cole o link, o ID ou as chaves que o guia mostra.',
-      'Pronto: os links da sua loja passam a levar o seu ID de afiliado.',
+      'Na criação ou edição da loja, vá ao passo Produtos e abra "Produto seu".',
+      'Escreva o nome e o preço e clique em "Adicionar produto seu".',
+      'Toque no quadradinho ao lado do produto para colocar a foto.',
+      'Na loja o cliente monta o pedido, e ele chega no WhatsApp da loja com a lista e o total.',
     ],
-    href: '/painel/programas',
+    href: '/painel/lojas',
+    inPerson: true,
+  },
+  {
+    id: 'venda-presencial',
+    title: 'Lançar venda presencial ou do WhatsApp',
+    text: 'Para o painel mostrar tudo o que você vende, não só as comissões.',
+    video: '/tutoriais/venda-presencial.mp4',
+    steps: [
+      'Abra Vendas.',
+      'Escolha "Pessoalmente" ou "Pedido no WhatsApp da loja".',
+      'Escreva o que vendeu e o valor e clique em "Lançar".',
+      'A venda entra no painel junto com as outras. Lançou errado? Dá para apagar.',
+    ],
+    href: '/painel/vendas',
+    inPerson: true,
+  },
+  {
+    id: 'loja-vendedor',
+    title: 'Conectar a sua loja do Mercado Livre ou da Shopee',
+    text: 'Para quem já vende por lá: anúncios, preços e vendas entram sozinhos.',
+    steps: [
+      'Abra Produtos e escolha "Minha loja no ML" ou "Minha loja na Shopee".',
+      'Clique em "Conectar" e entre com a sua conta de vendedor.',
+      'Os seus anúncios aparecem na lista. Use "Colocar na loja" nos que quiser.',
+      'As vendas de lá entram no painel sozinhas, com o valor inteiro (não é comissão).',
+    ],
+    href: '/painel/produtos?origem=ml',
+    inPerson: true,
+    seller: true,
   },
   {
     id: 'divulgar',
@@ -304,7 +391,7 @@ export const TUTORIALS: Tutorial[] = [
     steps: [
       'No Painel você vê visitas, cliques e vendas de todos os programas.',
       'Troque o período e veja os produtos mais clicados.',
-      'Em Vendas, lance as vendas presenciais ou pelo WhatsApp.',
+      'Em Vendas ficam todas as vendas, de cada programa.',
     ],
     href: '/painel',
   },

@@ -6,11 +6,13 @@ import { authEnabled, currentAccount } from '@/lib/auth/session';
 import { planById, storesLabel } from '@/lib/plans';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getSavedProducts } from '@/lib/store/queries';
+import { getPrograms } from '@/lib/painel/queries';
+import { ChannelIcon } from '@/components/brand';
 
 export const metadata: Metadata = { title: 'Criar loja · Domu Sales', robots: { index: false } };
 
-export default async function NovaLojaPage({ searchParams }: { searchParams: Promise<{ link?: string; salvos?: string }> }) {
-  const { link = '', salvos } = await searchParams;
+export default async function NovaLojaPage({ searchParams }: { searchParams: Promise<{ link?: string; salvos?: string; seguir?: string }> }) {
+  const { link = '', salvos, seguir } = await searchParams;
   const prefillLink = /^https?:\/\//i.test(link) ? link.slice(0, 2000) : '';
   if (!authEnabled()) return <StoreWizard demo prefillLink={prefillLink} />;
 
@@ -40,6 +42,42 @@ export default async function NovaLojaPage({ searchParams }: { searchParams: Pro
                   Conhecer o Pro
                 </Link>
               )}
+            </div>
+          </section>
+        </>
+      );
+    }
+  }
+  // Nenhum programa conectado: avisa antes, para a comissão ser da pessoa desde o primeiro clique.
+  // "Seguir mesmo assim" volta aqui com ?seguir=1 (e mantém o link e os salvos que vieram no endereço).
+  if (account && seguir !== '1') {
+    const programs = await getPrograms(account);
+    const linked = Object.keys(programs.tags).length > 0 || Object.values(programs.connections).some((c) => c.status === 'CONNECTED');
+    if (!linked) {
+      const next = new URLSearchParams({ seguir: '1' });
+      if (prefillLink) next.set('link', prefillLink);
+      if (salvos) next.set('salvos', salvos);
+      return (
+        <>
+          <PageHeader title="Criar loja" subtitle="Antes de começar, um passo rápido." />
+          <section className="panel max-w-2xl p-6">
+            <div className="flex items-center gap-2">
+              <ChannelIcon channel="SHOPEE" size={36} />
+              <ChannelIcon channel="MERCADO_LIVRE" size={36} />
+              <ChannelIcon channel="AMAZON" size={36} />
+            </div>
+            <p className="mt-4 font-display text-lg font-bold text-domu-navy">Conecte a Shopee ou o Mercado Livre antes</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-500">
+              Assim a comissão é sua desde o primeiro clique: os produtos já entram na loja com o seu ID de afiliado. Leva poucos minutos e cada programa tem um guia passo a passo.
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">Vai vender só produtos seus, que você tem em mãos? Pode seguir direto.</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link href="/painel/programas" className="btn-dark">
+                Conectar programas
+              </Link>
+              <Link href={`/painel/lojas/nova?${next.toString()}`} className="btn-ghost">
+                Seguir mesmo assim
+              </Link>
             </div>
           </section>
         </>

@@ -1,0 +1,16 @@
+await h.go('/painel/vendas');
+await h.title('Tutorial', 'Lançar venda presencial ou do WhatsApp', 'O painel mostra tudo o que você vende');
+await h.untitle();
+await h.cap('Em <b>Vendas</b>, escolha como foi a venda', 300);
+await h.click(p.locator('main button', { hasText: 'Pessoalmente' }).first());
+await h.wait(500);
+await h.move(p.locator('main button', { hasText: 'Pedido no WhatsApp da loja' }).first());
+await h.wait(800);
+await h.cap('Escreva o que vendeu e o valor', 300);
+await h.type(p.getByPlaceholder('Ex.: 2 vasos de suculenta').first(), '2 vasos de cerâmica');
+await h.type(p.getByPlaceholder('0,00').first(), '90,00');
+await h.cap('Clique em <b>Lançar</b>', 300);
+await h.click(p.locator('main button', { hasText: 'Lançar' }).first());
+await h.wait(1200);
+await h.cap('Pronto: entra no painel junto com as comissões das lojas parceiras', 2200);
+return await h.done();
