@@ -29,17 +29,17 @@ export default async function NovaLojaPage({ searchParams }: { searchParams: Pro
           <section className="panel max-w-2xl p-6">
             <p className="font-display text-lg font-bold text-domu-navy">Você já usa {storesLabel(count ?? 0)} do seu plano</p>
             <p className="mt-1 text-sm leading-relaxed text-slate-500">
-              {plan.id === 'ESSENCIAL'
-                ? 'No Pro você tem até 3 lojas, por exemplo uma só de beleza e outra de casa. Enquanto isso, dá para editar a loja que você já tem.'
+              {plan.id !== 'PRO'
+                ? `${plan.id === 'INICIAL' ? 'No Essencial você tem até 3 lojas' : 'No Pro as lojas não têm limite'}, por exemplo uma só de beleza e outra de casa. Enquanto isso, dá para editar as lojas que você já tem.`
                 : 'Para abrir outra, exclua uma das lojas que você não usa mais.'}
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Link href="/painel/lojas" className="btn-dark">
                 Ver minhas lojas
               </Link>
-              {plan.id === 'ESSENCIAL' && (
+              {plan.id !== 'PRO' && (
                 <Link href="/painel/configuracoes#plano" className="btn-ghost">
-                  Conhecer o Pro
+                  Ver os planos
                 </Link>
               )}
             </div>

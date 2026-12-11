@@ -1,5 +1,6 @@
 'use server';
 
+import { planById } from '@/lib/plans';
 import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount } from '@/lib/auth/session';
@@ -22,7 +23,7 @@ export async function writeVideoScriptAction(input: { productId: string; style: 
   let storeName = 'minha loja';
   let own = false;
   if (db && account) {
-    if (account.plan !== 'PRO') return { ok: false, error: 'Os vídeos com IA são do plano Pro.' };
+    if (planById(account.plan).aiVideos === 0) return { ok: false, error: 'Os vídeos com IA começam no plano Essencial.' };
     const day = new Date().toISOString().slice(0, 10);
     const u = scriptUse.get(account.id);
     const n = u?.day === day ? u.n : 0;

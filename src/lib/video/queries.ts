@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Account } from '@/lib/auth/session';
 import { supabaseAdmin } from '@/lib/supabase';
-import { planById } from '@/lib/plans';
+import { planById, videoCredits } from '@/lib/plans';
 import { videoAiEnabled } from './ai';
 import type { VideoStatus, VideoStyle } from './rules';
 
@@ -43,7 +43,7 @@ type Row = {
 };
 
 export type VideoState = {
-  /** Plano Pro. */
+  /** O plano libera vídeos (Essencial e Pro). */
   allowed: boolean;
   /** Banco e chave da IA ligados (sem isso, só a demonstração da tela). */
   enabled: boolean;
@@ -58,16 +58,25 @@ export function monthStartBR(now = new Date()) {
   return new Date(Date.UTC(br.getUTCFullYear(), br.getUTCMonth(), 1, 3)).toISOString();
 }
 
-/** Vídeos que contam no mês: os prontos e os que estão sendo criados (os que falharam não contam). */
+/**
+ * Créditos gastos no mês: os vídeos prontos e os que estão sendo criados (os que falharam não contam).
+ * Vídeo de até 10 s gasta 1 crédito, o de 15 s gasta 2 (videoCredits).
+ */
 export async function videosUsed(db: NonNullable<ReturnType<typeof supabaseAdmin>>, accountId: string) {
-  const { count } = await db.from('ai_videos').select('id', { count: 'exact', head: true }).eq('account_id', accountId).neq('status', 'FAILED').gte('created_at', monthStartBR());
-  return count ?? 0;
+  const { data } = await db
+    .from('ai_videos')
+    .select('duration')
+    .eq('account_id', accountId)
+    .neq('status', 'FAILED')
+    .gte('created_at', monthStartBR())
+    .returns<{ duration: number }[]>();
+  return (data ?? []).reduce((s, v) => s + videoCredits(Number(v.duration) || 10), 0);
 }
 
 export async function getVideoState(account: Account | null): Promise<VideoState> {
   const db = supabaseAdmin();
   const limit = planById(account?.plan ?? 'PRO').aiVideos;
-  const base: VideoState = { allowed: !account || account.plan === 'PRO', enabled: Boolean(db && account && videoAiEnabled()), limit, used: 0, videos: [] };
+  const base: VideoState = { allowed: !account || planById(account.plan).aiVideos > 0, enabled: Boolean(db && account && videoAiEnabled()), limit, used: 0, videos: [] };
   if (!db || !account) return base;
   // Os que travaram no meio viram falha (não contam no mês).
   await db

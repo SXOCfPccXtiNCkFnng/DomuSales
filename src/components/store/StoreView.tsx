@@ -741,6 +741,10 @@ export default function StoreView({
               {shown.length} {shown.length === 1 ? 'produto' : 'produtos'}
               {pages > 1 && ` · página ${page} de ${pages}`}
             </p>
+            {/* Aviso perto dos produtos, não só no rodapé (CONAR, mai/2026: link de afiliado é publicidade). */}
+            {products.some(paysCommission) && (
+              <p className="mt-2 text-xs text-slate-500">Os links das lojas parceiras são de afiliado: a loja pode ganhar uma comissão pela compra, sem custo a mais para você.</p>
+            )}
           </div>
 
           {/* Celular: filtrar e ordenar em duas listas que abrem */}
@@ -907,6 +911,9 @@ export default function StoreView({
   );
 }
 
+/** Produto de loja parceira que paga comissão (anúncio da própria loja no ML ou na Shopee não é comissão). */
+const paysCommission = (p: Product) => !isOwn(p) && p.channel !== 'ML_LOJA' && p.channel !== 'SHOPEE_LOJA';
+
 /** Rodapé da loja (vitrine e páginas de produto): colunas em cima e a faixa final com as lojas onde se compra. */
 export function StoreFooter({ store, products, preview = false, hideCredit = false }: { store: Store; products: Product[]; preview?: boolean; hideCredit?: boolean }) {
   const c = store.color;
@@ -917,7 +924,7 @@ export function StoreFooter({ store, products, preview = false, hideCredit = fal
   const partnerChannels = [...new Set(products.filter((p) => !isOwn(p)).map((p) => p.channel))] as Channel[];
   const partners = partnerChannels.map((ch) => CHANNEL_LABELS[ch]);
   // Anúncio da própria loja no ML ou na Shopee (ML_LOJA, SHOPEE_LOJA) não é comissão.
-  const commission = products.some((p) => !isOwn(p) && p.channel !== 'ML_LOJA' && p.channel !== 'SHOPEE_LOJA');
+  const commission = products.some(paysCommission);
   const credit = hideCredit ? undefined : backgroundCredit(store.heroImage);
   const head = 'text-[13px] font-bold uppercase tracking-[.12em] text-white';
   const link = 'inline-flex min-h-[34px] items-center text-sm text-white/65 transition hover:text-white';
@@ -1008,7 +1015,7 @@ export function StoreFooter({ store, products, preview = false, hideCredit = fal
           <div className="grid gap-1">
             <p>
               © {new Date().getFullYear()} {store.name}.{commission && ' Posso ganhar uma comissão pelas compras feitas nos links das lojas parceiras.'}
-              {products.some((p) => p.channel === 'AMAZON') && ' Como Associado da Amazon, ganho com compras qualificadas.'}
+              {products.some((p) => p.channel === 'AMAZON') && ' Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas.'}
             </p>
             {credit && (
               <p className="text-white/35">

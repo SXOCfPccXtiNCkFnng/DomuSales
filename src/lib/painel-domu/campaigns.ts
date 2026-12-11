@@ -34,6 +34,8 @@ export type ProductOption = {
   /** Mesmo link, contado como clique do grupo de achadinhos. */
   groupLink: string;
   image: string | null;
+  /** Produto da própria pessoa (sem comissão): o post do grupo não leva o aviso de publicidade. */
+  own?: boolean;
 };
 
 export type CampaignsState = {

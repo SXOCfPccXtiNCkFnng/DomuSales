@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Plan } from '@/lib/auth/rules';
+import { parsePlan, type Plan } from '@/lib/auth/rules';
 
 /** Resultado de uma função do banco: as linhas, ou o motivo de não ter vindo. */
 export type Rows<T> = { rows: T[]; missing: boolean; error: string | null };
@@ -69,7 +69,7 @@ export const getAccounts = (db: SupabaseClient, search: string, limit = 500) =>
     id: String(r.id),
     name: String(r.name ?? ''),
     email: String(r.email ?? ''),
-    plan: (r.plan === 'PRO' ? 'PRO' : 'ESSENCIAL') as Plan,
+    plan: parsePlan(r.plan),
     phone: (r.phone as string) || null,
     createdAt: String(r.created_at),
     lastLoginAt: (r.last_login_at as string) || null,
@@ -115,7 +115,7 @@ export const getStores = (db: SupabaseClient, search: string, limit = 500) =>
     accountId: String(r.account_id),
     ownerName: String(r.owner_name ?? ''),
     ownerEmail: String(r.owner_email ?? ''),
-    ownerPlan: (r.owner_plan === 'PRO' ? 'PRO' : 'ESSENCIAL') as Plan,
+    ownerPlan: parsePlan(r.owner_plan),
     products: num(r.products),
     ownProducts: num(r.own_products),
     visits7: num(r.visits_7),

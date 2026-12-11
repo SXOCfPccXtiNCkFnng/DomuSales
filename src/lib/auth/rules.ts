@@ -12,7 +12,7 @@ export const SESSION_COOKIE = 'ds_sessao';
 /** Modo demonstração: plano já escolhido nesta sessão do navegador. */
 export const DEMO_PLAN_COOKIE = 'ds_plano';
 
-export type Plan = 'ESSENCIAL' | 'PRO';
+export type Plan = 'INICIAL' | 'ESSENCIAL' | 'PRO';
 
 export type AuthField = 'name' | 'email' | 'password' | 'terms' | 'form';
 export type AuthState = {
@@ -53,7 +53,10 @@ export function checkNewPassword(password: string, email: string): string | null
   return null;
 }
 
-export const parsePlan = (v: unknown): Plan => (String(v).toUpperCase() === 'PRO' ? 'PRO' : 'ESSENCIAL');
+export const parsePlan = (v: unknown): Plan => {
+  const p = String(v).toUpperCase();
+  return p === 'PRO' || p === 'INICIAL' ? p : 'ESSENCIAL';
+};
 
 /** Só aceita voltar para uma página do próprio site (evita redirecionar para fora). */
 export function safeNext(v: unknown, fallback = '/painel'): string {

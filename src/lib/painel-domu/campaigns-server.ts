@@ -36,6 +36,7 @@ function demoOptions(): { products: ProductOption[]; storeUrl: string } {
       link: isOwn(p) ? page : `${SITE_URL}${clickHref(p.id, s.slug, 'whatsapp')}`,
       groupLink: isOwn(p) ? page : `${SITE_URL}${clickHref(p.id, s.slug, 'grupo')}`,
       image: null,
+      own: isOwn(p),
     };
   });
   return { products, storeUrl: `${SITE_URL}/${s.slug}` };
@@ -71,6 +72,7 @@ async function productOptions(accountId: string): Promise<{ products: ProductOpt
         link: own ? page : `${SITE_URL}${clickHref(p.id, s.slug, 'whatsapp')}`,
         groupLink: own ? page : `${SITE_URL}${clickHref(p.id, s.slug, 'grupo')}`,
         image: metaImage(absolute(p.image_url)),
+        own,
       },
     ];
   });

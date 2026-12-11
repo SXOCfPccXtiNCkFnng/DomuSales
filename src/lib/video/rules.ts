@@ -1,5 +1,5 @@
 /**
- * Vídeos com IA (plano Pro): a pessoa manda uma foto dela, escolhe um produto e a IA cria um vídeo
+ * Vídeos com IA (planos Essencial e Pro, em créditos): a pessoa manda uma foto dela, escolhe um produto e a IA cria um vídeo
  * vertical dela falando do produto, no estilo dos vídeos de achadinhos do TikTok e do Reels.
  * Regras usadas na tela e no servidor (sem segredo).
  */

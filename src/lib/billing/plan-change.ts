@@ -14,6 +14,8 @@ import { priceFor } from './coupons';
 export async function changeSubscriptionPlan(sub: SubscriptionRow, plan: Plan): Promise<string | null> {
   const db = supabaseAdmin();
   if (!db || !sub.asaas_subscription_id) return 'Assinatura não encontrada.';
+  // No anual o ano já foi pago com o valor do plano: a troca é feita pelo suporte, com a diferença calculada.
+  if (sub.cycle === 'YEARLY') return 'No plano anual, a troca de plano é feita pelo suporte: escreva para contato@domutech.digital.';
   const next = planById(plan);
   // Cupom que ainda vale continua valendo no plano novo (se o cupom aceitar esse plano).
   const value = await priceFor(db, plan, sub);

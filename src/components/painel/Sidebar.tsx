@@ -26,8 +26,13 @@ import {
 import { logoutAction } from '@/lib/auth/actions';
 import { Logo } from '@/components/brand';
 import { SIDEBAR_COOKIE } from '@/lib/painel-ui';
+import type { Plan } from '@/lib/auth/rules';
+import { firstPlanWith, nextPlan, planById, type PlanDef } from '@/lib/plans';
 
-const NAV = [
+/** `need`: o que o plano precisa ter; sem isso, o item mostra o nome do plano que libera. */
+type NavItem = { href: string; label: string; icon: typeof Store; need?: (p: PlanDef) => boolean; badge?: string };
+
+const NAV: NavItem[] = [
   { href: '/painel', label: 'Painel', icon: LayoutDashboard },
   { href: '/painel/comece', label: 'Comece a vender', icon: Rocket },
   { href: '/painel/lojas', label: 'Minhas lojas', icon: Store },
@@ -35,17 +40,17 @@ const NAV = [
   { href: '/painel/programas', label: 'Programas', icon: Plug },
   { href: '/painel/vendas', label: 'Vendas', icon: BarChart3 },
   { href: '/painel/google', label: 'Loja no Google', icon: Search },
-  { href: '/painel/dicas', label: 'Dicas da IA', icon: Sparkles, badge: 'Pro' },
-  { href: '/painel/atendente', label: 'Atendente IA', icon: MessageCircle, badge: 'Pro' },
-  { href: '/painel/disparos', label: 'Disparos', icon: Send, badge: 'Pro' },
-  { href: '/painel/videos', label: 'Vídeos com IA', icon: Clapperboard, badge: 'Pro' },
+  { href: '/painel/dicas', label: 'Dicas da IA', icon: Sparkles },
+  { href: '/painel/atendente', label: 'Atendente IA', icon: MessageCircle, need: (p) => p.whatsapp },
+  { href: '/painel/disparos', label: 'Disparos', icon: Send, need: (p) => p.whatsapp },
+  { href: '/painel/videos', label: 'Vídeos com IA', icon: Clapperboard, need: (p) => p.aiVideos > 0 },
   { href: '/painel/configuracoes', label: 'Configurações', icon: Settings },
 ];
 
 /** Só aparece para os e-mails de PLATFORM_ADMIN_EMAILS. */
-const INTERNO = { href: '/interno', label: 'Interno', icon: ShieldCheck, badge: undefined as string | undefined };
+const INTERNO: NavItem = { href: '/interno', label: 'Interno', icon: ShieldCheck };
 
-type User = { name: string; email: string; plan: 'ESSENCIAL' | 'PRO' };
+type User = { name: string; email: string; plan: Plan };
 
 /*
  * Barra encolhida: fica com 76px (só os ícones) e, com o mouse em cima (ou o foco do teclado
@@ -99,6 +104,7 @@ function Account({ user, demo, mini = false }: { user: User; demo: boolean; mini
 export default function Sidebar({ user, demo, initialMini = false, admin = false }: { user: User; demo: boolean; initialMini?: boolean; admin?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const upgrade = nextPlan(user.plan);
   const [mini, setMini] = useState(initialMini);
 
   const toggle = () => {
@@ -125,7 +131,9 @@ export default function Sidebar({ user, demo, initialMini = false, admin = false
   /** fade: os nomes aparecem quando a barra encolhida abre com o mouse. */
   const links = (fade: boolean) => (
     <nav className="grid gap-1" aria-label="Painel">
-      {(admin ? [...NAV, INTERNO] : NAV).map((n) => {
+      {(admin ? [...NAV, INTERNO] : NAV).map((item) => {
+        // Item que o plano ainda não libera: mostra o nome do plano que libera.
+        const n = { ...item, badge: item.need && !item.need(planById(user.plan)) ? firstPlanWith(item.need).name : undefined };
         const active = n.href === '/painel' ? pathname === '/painel' : pathname.startsWith(n.href);
         return (
           <Link
@@ -185,16 +193,16 @@ export default function Sidebar({ user, demo, initialMini = false, admin = false
           </button>
         </div>
         <div className="mt-6 flex-1">{links(mini)}</div>
-        {user.plan === 'ESSENCIAL' && (
+        {upgrade && (
           <div
             className={`mb-3 w-56 shrink-0 rounded-lg bg-white/5 p-4 text-xs text-slate-300 ${
               mini ? `hidden opacity-0 transition-opacity duration-200 group-has-[:focus-visible]/side:block group-hover/side:block ${OPEN}` : ''
             }`}
           >
-            <p className="font-semibold text-white">Plano Essencial</p>
-            <p className="mt-1">Ligue a atendente de IA e as Dicas no Pro.</p>
+            <p className="font-semibold text-white">Plano {planById(user.plan).name}</p>
+            <p className="mt-1">{upgrade.id === 'PRO' ? 'Atendente de IA no WhatsApp e lojas sem limite no Pro.' : 'Até 3 lojas, mais produtos e vídeos com IA no Essencial.'}</p>
             <Link href="/painel/configuracoes#plano" className="mt-3 inline-flex font-semibold text-sky-300 hover:underline">
-              Ver plano Pro
+              Ver plano {upgrade.name}
             </Link>
           </div>
         )}

@@ -28,7 +28,7 @@ export default async function ComecePage({ searchParams }: { searchParams: Promi
     <StartSelling
       auto={auto}
       accountKey={account?.id ?? 'demo'}
-      pro={!account || account.plan === 'PRO'}
+      plan={account?.plan ?? 'PRO'}
       sellerOrigin={mlSellerConfigured() ? 'ml' : shopeeSellerConfigured() ? 'shopee' : null}
       tab={(TABS as readonly string[]).includes(aba ?? '') ? (aba as StartTab) : 'caminho'}
     />

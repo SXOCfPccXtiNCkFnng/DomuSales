@@ -7,6 +7,7 @@ import { FEATURED_PROGRAMS } from '@/lib/channels';
 import { AddressVisual, ChannelList, ChatMock, ClicksVisual, DashboardMock, PasteLinkVisual, ProgramMarquee, ThemeVisual, TipStack } from '@/components/landing/mocks';
 import { brl, DEMO_PRODUCTS, TRENDING } from '@/lib/demo';
 import { PLANS } from '@/lib/plans';
+import { GUARANTEE_DAYS } from '@/lib/billing/rules';
 
 const STEPS = [
   {
@@ -97,11 +98,19 @@ const FAQ = [
   },
   {
     q: 'Posso lançar as vendas que faço pessoalmente?',
-    a: 'Pode. No plano Pro você lança a venda em segundos e ela entra nos mesmos números das vendas online.',
+    a: 'Pode, em todos os planos. Você lança a venda em segundos e ela entra nos mesmos números das vendas online.',
   },
   {
     q: 'Tem fidelidade?',
-    a: 'Não. A assinatura é mensal e você cancela quando quiser pelo painel.',
+    a: `Não. Você cancela quando quiser pelo painel. E nos primeiros ${GUARANTEE_DAYS} dias depois do primeiro pagamento, se não gostar, cancela e devolvemos o valor.`,
+  },
+  {
+    q: 'Tem desconto no anual?',
+    a: 'Tem: no anual você paga 10 meses e usa 12. Dá para pagar por Pix ou cartão.',
+  },
+  {
+    q: 'Quem paga as mensagens dos disparos no WhatsApp?',
+    a: 'A Meta cobra cada mensagem de oferta direto no cartão da sua conta do WhatsApp Business, como em qualquer ferramenta oficial. Responder quem chamou você não é cobrado à parte.',
   },
 ];
 
@@ -425,7 +434,7 @@ export default function Home() {
                   <p className="max-w-md font-display text-3xl font-extrabold leading-tight tracking-tight">
                     Lance também o que você vende <span className="font-serif font-normal italic">no balcão.</span>
                   </p>
-                  <span className="theme-keep rounded-md bg-white px-3.5 py-1.5 text-xs font-semibold text-domu-navy">Plano Pro</span>
+                  <span className="theme-keep rounded-md bg-white px-3.5 py-1.5 text-xs font-semibold text-domu-navy">Todos os planos</span>
                 </div>
               </div>
             </div>
@@ -438,22 +447,25 @@ export default function Home() {
             <div className="mx-auto max-w-2xl text-center">
               <Eyebrow>Planos</Eyebrow>
               <Title accent="sem fidelidade." className="mt-5">
-                Planos mensais,
+                Planos simples,
               </Title>
-              <p className="mt-5 text-lg text-slate-600">Comece pelo Essencial e mude para o Pro quando a loja pegar ritmo.</p>
+              <p className="mt-5 text-lg text-slate-600">
+                Comece pelo Inicial e suba de plano quando a loja pegar ritmo. No anual você ganha 2 meses, e tem {GUARANTEE_DAYS} dias para pedir o dinheiro de volta.
+              </p>
             </div>
-            <div className="mx-auto mt-16 grid max-w-5xl gap-5 md:grid-cols-2">
+            <div className="mx-auto mt-16 grid max-w-6xl gap-5 lg:grid-cols-3">
               {PLANS.map((p) => (
-                <div key={p.name} className={`relative flex flex-col overflow-hidden rounded-xl p-9 ${p.highlight ? 'bg-domu-navy text-white shadow-lift' : 'bg-domu-paper'}`}>
+                <div key={p.name} className={`relative flex flex-col overflow-hidden rounded-xl p-8 ${p.highlight ? 'bg-domu-navy text-white shadow-lift' : 'bg-domu-paper'}`}>
                   <div className="relative flex items-center justify-between">
                     <p className={`font-serif text-3xl italic ${p.highlight ? 'text-white' : 'text-domu-navy'}`}>{p.name}</p>
-                    {p.highlight && <span className="rounded-md bg-white/10 px-3 py-1 text-[11px] font-semibold ring-1 ring-white/20">Com IA</span>}
+                    {p.highlight && <span className="rounded-md bg-white/10 px-3 py-1 text-[11px] font-semibold ring-1 ring-white/20">Recomendado</span>}
                   </div>
-                  <p className="relative mt-8 font-display text-5xl font-extrabold tracking-tight sm:text-6xl">
+                  <p className="relative mt-8 font-display text-5xl font-extrabold tracking-tight">
                     {brl(p.price)}
                     <span className={`ml-1 text-base font-medium ${p.highlight ? 'text-slate-300' : 'text-slate-500'}`}>/mês</span>
                   </p>
-                  <p className={`relative mt-2 text-sm ${p.highlight ? 'text-slate-300' : 'text-slate-600'}`}>{p.blurb}</p>
+                  <p className={`relative mt-1 text-sm ${p.highlight ? 'text-slate-300' : 'text-slate-500'}`}>ou {brl(p.yearly)} por ano (2 meses grátis)</p>
+                  <p className={`relative mt-3 text-sm ${p.highlight ? 'text-slate-300' : 'text-slate-600'}`}>{p.blurb}</p>
                   <div className={`relative my-8 h-px ${p.highlight ? 'bg-white/10' : 'bg-slate-200'}`} />
                   <ul className="relative grid gap-3.5 text-[15px]">
                     {p.features.map((f) => (

@@ -14,10 +14,11 @@ export default async function InternoOverview() {
   const since7 = new Date(Date.now() - 7 * 864e5).toISOString();
   const head = { count: 'exact' as const, head: true };
 
-  const [accounts, new7, pro, stores, published, products, own, locked, daily, accList, storeList] = await Promise.all([
+  const [accounts, new7, pro, inicial, stores, published, products, own, locked, daily, accList, storeList] = await Promise.all([
     countOf(db.from('accounts').select('*', head)),
     countOf(db.from('accounts').select('*', head).gte('created_at', since7)),
     countOf(db.from('accounts').select('*', head).eq('plan', 'PRO')),
+    countOf(db.from('accounts').select('*', head).eq('plan', 'INICIAL')),
     countOf(db.from('stores').select('*', head)),
     countOf(db.from('stores').select('*', head).eq('published', true)),
     countOf(db.from('products').select('*', head)),
@@ -28,9 +29,9 @@ export default async function InternoOverview() {
     getStores(db, '', 2000),
   ]);
 
-  const essencial = accounts - pro;
+  const essencial = accounts - pro - inicial;
   const priceOf = (id: string) => PLANS.find((p) => p.id === id)?.price ?? 0;
-  const expected = essencial * priceOf('ESSENCIAL') + pro * priceOf('PRO');
+  const expected = inicial * priceOf('INICIAL') + essencial * priceOf('ESSENCIAL') + pro * priceOf('PRO');
   const last7 = daily.rows.slice(-7);
   const sum = (rows: typeof daily.rows, k: 'visits' | 'clicks' | 'sales' | 'amount' | 'signups') => rows.reduce((s, r) => s + r[k], 0);
 
@@ -63,7 +64,7 @@ export default async function InternoOverview() {
       <DataNotice missing={missing} error={error} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Contas" value={int(accounts)} hint={`${int(new7)} nos últimos 7 dias · ${int(essencial)} Essencial, ${int(pro)} Pro`} />
+        <Stat label="Contas" value={int(accounts)} hint={`${int(new7)} nos últimos 7 dias · ${int(inicial)} Inicial, ${int(essencial)} Essencial, ${int(pro)} Pro`} />
         <Stat label="Lojas no ar" value={int(published)} hint={`de ${int(stores)} criadas`} />
         <Stat label="Produtos" value={int(products)} hint={`${int(own)} próprios, ${int(products - own)} de lojas parceiras`} />
         <Stat label="Receita prevista por mês" value={brl(expected)} hint="Se todas as contas pagassem. A cobrança ainda não existe." />

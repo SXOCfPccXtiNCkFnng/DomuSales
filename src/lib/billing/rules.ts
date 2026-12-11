@@ -45,6 +45,11 @@ export function formatCpfCnpj(v: string): string {
     .replace(/(\d{4})(\d)/, '$1-$2');
 }
 
+/** Garantia: nos primeiros dias depois do 1º pagamento, cancelar devolve o valor (uma vez por conta). */
+export const GUARANTEE_DAYS = 7;
+
+export const CYCLE_LABEL: Record<string, string> = { MONTHLY: 'Mensal', YEARLY: 'Anual' };
+
 export const METHOD_LABEL: Record<string, string> = { PIX: 'Pix', CREDIT_CARD: 'Cartão de crédito' };
 
 export const STATUS_LABEL: Record<string, string> = {

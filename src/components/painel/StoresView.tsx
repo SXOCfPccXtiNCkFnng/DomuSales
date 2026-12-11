@@ -31,7 +31,7 @@ const HOST = APP_URL.replace(/^https?:\/\//, '');
 
 export default function StoresView({ stores, demo, maxStores, planName }: { stores: StoreOverview[]; demo: boolean; maxStores: number | null; planName: string }) {
   const [local, setLocal] = useState<LocalStore[]>([]);
-  const [share, setShare] = useState<{ name: string; slug: string; hasOwn: boolean; published: boolean } | null>(null);
+  const [share, setShare] = useState<{ name: string; slug: string; hasOwn: boolean; affiliate: boolean; published: boolean } | null>(null);
   // Lojas criadas na demonstração (guardadas só neste navegador).
   useEffect(() => {
     if (!demo) return;
@@ -104,7 +104,15 @@ export default function StoresView({ stores, demo, maxStores, planName }: { stor
                 </Link>
                 <button
                   type="button"
-                  onClick={() => setShare({ name: s.name, slug: s.slug, hasOwn: s.products.some((p) => p.source === 'own'), published: s.published })}
+                  onClick={() =>
+                    setShare({
+                      name: s.name,
+                      slug: s.slug,
+                      hasOwn: s.products.some((p) => p.source === 'own'),
+                      affiliate: s.products.some((p) => p.source !== 'own'),
+                      published: s.published,
+                    })
+                  }
                   className="btn-ghost"
                 >
                   <Send className="h-4 w-4" aria-hidden /> Divulgar
@@ -121,17 +129,23 @@ export default function StoresView({ stores, demo, maxStores, planName }: { stor
             key={s.slug}
             store={s}
             demo={demo}
-            onShare={() => setShare({ name: s.name, slug: s.slug, hasOwn: s.channels.includes('ESTOQUE_PROPRIO'), published: s.published })}
+            onShare={() =>
+              setShare({
+                name: s.name,
+                slug: s.slug,
+                hasOwn: s.channels.includes('ESTOQUE_PROPRIO'),
+                affiliate: s.channels.some((ch) => ch !== 'ESTOQUE_PROPRIO' && ch !== 'ML_LOJA' && ch !== 'SHOPEE_LOJA'),
+                published: s.published,
+              })
+            }
           />
         ))}
         {atLimit ? (
           <div className="rounded-lg border-2 border-dashed border-slate-300 p-6 text-sm text-slate-500">
             O plano {planName} libera {maxStores === 1 ? '1 loja' : `${maxStores} lojas`}.{' '}
-            {maxStores === 1 && (
-              <Link href="/painel/configuracoes#plano" className="font-semibold text-domu-blue hover:underline">
-                No Pro você tem até 3.
-              </Link>
-            )}
+            <Link href="/painel/configuracoes#plano" className="font-semibold text-domu-blue hover:underline">
+              {maxStores === 1 ? 'No Essencial você tem até 3.' : 'No Pro as lojas não têm limite.'}
+            </Link>
           </div>
         ) : (
           <Link
@@ -142,7 +156,9 @@ export default function StoresView({ stores, demo, maxStores, planName }: { stor
           </Link>
         )}
       </div>
-      {share && <ShareKit name={share.name} url={`${APP_URL}/${share.slug}`} hasOwn={share.hasOwn} published={share.published} onClose={() => setShare(null)} />}
+      {share && (
+        <ShareKit name={share.name} url={`${APP_URL}/${share.slug}`} hasOwn={share.hasOwn} affiliate={share.affiliate} published={share.published} onClose={() => setShare(null)} />
+      )}
     </>
   );
 }

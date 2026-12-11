@@ -14,7 +14,7 @@ export type SettingsData = {
   sessions: { key: string; device: string; since: string; current: boolean }[];
   counts: { stores: number; products: number };
   /** Assinatura no Asaas (null: cobrança desligada ou conta liberada sem cobrança). */
-  billing: { status: string; method: string; paidUntil: string | null; value: number; openInvoice: boolean; coupon: string | null } | null;
+  billing: { status: string; method: string; paidUntil: string | null; value: number; openInvoice: boolean; coupon: string | null; cycle: 'MONTHLY' | 'YEARLY' } | null;
   demo: boolean;
 };
 
@@ -68,6 +68,7 @@ export async function getSettingsData(account: Account | null): Promise<Settings
           value: Number(sub.value),
           openInvoice: Boolean(sub.current_payment_id),
           coupon: sub.coupon_code ?? null,
+          cycle: sub.cycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY',
         }
       : null,
     demo: false,

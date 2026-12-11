@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, Clock, GraduationCap, Lightbulb, MonitorPlay, Route, Sparkles } from 'lucide-react';
 import { PageHeader } from './ui';
 import { ChannelIcon } from '@/components/brand';
+import type { Plan } from '@/lib/auth/rules';
+import { PLAN_IDS } from '@/lib/plans';
 import { COURSES, JOURNEY, LESSONS, SALES_VIDEO, TUTORIALS, type JourneyCheck, type Tutorial } from '@/lib/learn/content';
 import type { StartTab } from '@/app/painel/comece/page';
 
@@ -34,13 +36,14 @@ function SilentVideo({ src, poster, title, className = '' }: { src: string; post
 export default function StartSelling({
   auto,
   accountKey,
-  pro,
+  plan,
   sellerOrigin,
   tab: initialTab,
 }: {
   auto: Record<Exclude<JourneyCheck, 'manual'>, boolean>;
   accountKey: string;
-  pro: boolean;
+  /** Plano da conta (na demonstração, tudo liberado). */
+  plan: Plan;
   sellerOrigin: 'ml' | 'shopee' | null;
   tab: StartTab;
 }) {
@@ -231,7 +234,7 @@ export default function StartSelling({
 
       {tab === 'tutorial' && (
         <div className="grid gap-8">
-          <TutorialGroup title="Para todos os planos" hint="O básico para montar, divulgar e acompanhar a loja." items={TUTORIALS.filter((t) => !t.pro && !t.inPerson)} />
+          <TutorialGroup title="Para todos os planos" hint="O básico para montar, divulgar e acompanhar a loja." items={TUTORIALS.filter((t) => !t.plan && !t.inPerson)} />
           <TutorialGroup
             title="Para quem vende pessoalmente"
             hint="Loja física, feira ou encomenda: os produtos que você tem em mãos também entram na loja."
@@ -239,10 +242,10 @@ export default function StartSelling({
             sellerOrigin={sellerOrigin}
           />
           <TutorialGroup
-            title="Ferramentas do Pro"
-            hint={pro ? 'Incluídas no seu plano.' : 'Disponíveis no plano Pro. Veja como funcionam antes de mudar.'}
-            items={TUTORIALS.filter((t) => t.pro)}
-            locked={!pro}
+            title="Vídeos e WhatsApp"
+            hint="Vídeos com IA a partir do Essencial; atendente e disparos no Pro. Veja como funcionam antes de mudar."
+            items={TUTORIALS.filter((t) => t.plan)}
+            isLocked={(t) => Boolean(t.plan && PLAN_IDS.indexOf(plan) < PLAN_IDS.indexOf(t.plan))}
           />
         </div>
       )}
@@ -276,38 +279,38 @@ function TutorialGroup({
   title,
   hint,
   items,
-  locked = false,
+  isLocked = () => false,
   sellerOrigin = null,
 }: {
   title: string;
   hint: string;
   items: Tutorial[];
-  locked?: boolean;
+  /** Ferramenta que o plano da pessoa ainda não libera. */
+  isLocked?: (t: Tutorial) => boolean;
   /** Loja do vendedor liberada (ML primeiro); null = ainda esperando a aprovação dos apps. */
   sellerOrigin?: 'ml' | 'shopee' | null;
 }) {
+  const anyLocked = items.some(isLocked);
   return (
     <section>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-domu-navy">
-            {title}
-            {items.some((t) => t.pro) && <span className="rounded-md bg-domu-navy px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Pro</span>}
-          </h2>
+          <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-domu-navy">{title}</h2>
           <p className="text-sm text-slate-500">{hint}</p>
         </div>
-        {locked && (
+        {anyLocked && (
           <Link
             href="/painel/configuracoes#plano"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-domu-navy px-4 text-sm font-semibold text-white hover:brightness-125"
           >
-            <Sparkles className="h-4 w-4" aria-hidden /> Conhecer o Pro
+            <Sparkles className="h-4 w-4" aria-hidden /> Ver os planos
           </Link>
         )}
       </div>
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {items.map((t) => {
           const soon = t.seller && !sellerOrigin;
+          const locked = isLocked(t);
           const href = t.seller && sellerOrigin ? `/painel/produtos?origem=${sellerOrigin}` : t.href;
           return (
             <article key={t.id} className="panel flex flex-col p-4">
@@ -330,6 +333,9 @@ function TutorialGroup({
                 <h3 className="flex flex-wrap items-center gap-2 font-display text-[15px] font-bold text-domu-navy">
                   {t.title}
                   {soon && <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">Em breve</span>}
+                  {t.plan && (
+                    <span className="rounded-md bg-domu-navy px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">{t.plan === 'PRO' ? 'Pro' : 'Essencial e Pro'}</span>
+                  )}
                 </h3>
                 <p className="mt-0.5 text-sm text-slate-500">{t.text}</p>
                 <ol className="mt-3 grid flex-1 gap-1.5 text-sm text-slate-600">

@@ -5,7 +5,7 @@ import { after } from 'next/server';
 import { describeMissing } from '@/lib/ai/describe';
 import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount, type Account } from '@/lib/auth/session';
-import { planById, storesLabel } from '@/lib/plans';
+import { nextPlan, planById, PLANS, storesLabel } from '@/lib/plans';
 import { DEMO_PRODUCTS, DEMO_STORES } from '@/lib/demo';
 import {
   checkDraftProduct,
@@ -85,7 +85,8 @@ async function planLimitError(db: NonNullable<ReturnType<typeof supabaseAdmin>>,
   if (!storeId) {
     const { count } = await db.from('stores').select('id', { count: 'exact', head: true }).eq('account_id', account.id);
     if ((count ?? 0) >= plan.stores) {
-      return { form: `O plano ${plan.name} libera ${storesLabel(plan.stores)}.${plan.id === 'ESSENCIAL' ? ' Para ter mais lojas, passe para o Pro.' : ''}` };
+      const more = PLANS.find((p) => p.stores > plan.stores);
+      return { form: `O plano ${plan.name} libera ${storesLabel(plan.stores)}.${more ? ` Para ter mais lojas, passe para o ${more.name}.` : ''}` };
     }
   }
   if (plan.products === null) return null;
@@ -98,7 +99,10 @@ async function planLimitError(db: NonNullable<ReturnType<typeof supabaseAdmin>>,
   const after = (total ?? 0) - mine + productCount;
   if (after > plan.products) {
     const left = Math.max(0, plan.products - ((total ?? 0) - mine));
-    return { products: `O plano ${plan.name} vai até ${plan.products} produtos somando todas as lojas. Nesta loja cabem mais ${left}.` };
+    const up = nextPlan(plan.id);
+    return {
+      products: `O plano ${plan.name} vai até ${plan.products} produtos somando todas as lojas. Nesta loja cabem mais ${left}.${up ? ` No ${up.name} cabem ${up.products === null ? 'quantos quiser' : up.products}.` : ''}`,
+    };
   }
   return null;
 }

@@ -77,8 +77,18 @@ export async function findOrCreateCustomer(input: { accountId: string; name: str
 
 export type AsaasSubscription = { id: string; status: string; value: number; nextDueDate?: string };
 
-/** `firstDueDate`: vencimento da 1ª cobrança (padrão: hoje; no fim dos meses grátis, a data em que acabam). */
-export function createSubscription(input: { customer: string; billingType: BillingType; value: number; description: string; accountId: string; firstDueDate?: string }) {
+export type Cycle = 'MONTHLY' | 'YEARLY';
+
+/** `firstDueDate`: vencimento da 1ª cobrança (padrão: hoje; no fim dos meses grátis, a data em que acabam). `cycle`: mensal ou anual. */
+export function createSubscription(input: {
+  customer: string;
+  billingType: BillingType;
+  value: number;
+  description: string;
+  accountId: string;
+  firstDueDate?: string;
+  cycle?: Cycle;
+}) {
   return call<AsaasSubscription>('/subscriptions', {
     method: 'POST',
     body: JSON.stringify({
@@ -86,14 +96,14 @@ export function createSubscription(input: { customer: string; billingType: Billi
       billingType: input.billingType,
       value: Number(input.value.toFixed(2)),
       nextDueDate: input.firstDueDate ?? new Date().toISOString().slice(0, 10),
-      cycle: 'MONTHLY',
+      cycle: input.cycle ?? 'MONTHLY',
       description: input.description,
       externalReference: `ds:${input.accountId}`,
     }),
   });
 }
 
-export function updateSubscription(id: string, input: { value?: number; description?: string; billingType?: BillingType }) {
+export function updateSubscription(id: string, input: { value?: number; description?: string; billingType?: BillingType; cycle?: Cycle }) {
   return call<AsaasSubscription>(`/subscriptions/${id}`, {
     method: 'PUT',
     body: JSON.stringify({ ...input, ...(input.value !== undefined ? { value: Number(input.value.toFixed(2)) } : {}), updatePendingPayments: true }),
@@ -104,7 +114,19 @@ export async function cancelSubscription(id: string): Promise<void> {
   await call(`/subscriptions/${id}`, { method: 'DELETE' });
 }
 
-export type AsaasPayment = { id: string; status: string; value: number; dueDate: string; invoiceUrl?: string; billingType?: string; subscription?: string };
+export type AsaasPayment = {
+  id: string;
+  status: string;
+  value: number;
+  dueDate: string;
+  invoiceUrl?: string;
+  billingType?: string;
+  subscription?: string;
+  /** Dia em que o dinheiro caiu (Pix) ou a compra foi aprovada (cartão). */
+  paymentDate?: string | null;
+  confirmedDate?: string | null;
+  clientPaymentDate?: string | null;
+};
 
 export async function subscriptionPayments(id: string): Promise<AsaasPayment[]> {
   const r = await call<{ data?: AsaasPayment[] }>(`/subscriptions/${id}/payments?limit=10`);
@@ -115,6 +137,11 @@ export const getPayment = (id: string) => call<AsaasPayment>(`/payments/${id}`);
 
 export type PixQr = { encodedImage?: string; payload?: string; expirationDate?: string };
 export const pixQrCode = (paymentId: string) => call<PixQr>(`/payments/${paymentId}/pixQrCode`);
+
+/** Devolve o valor de uma cobrança paga (garantia de 7 dias). Pix volta para a conta; cartão, na fatura. */
+export async function refundPayment(id: string): Promise<void> {
+  await call(`/payments/${id}/refund`, { method: 'POST', body: JSON.stringify({}) });
+}
 
 /** Pagamento que conta como pago. */
 export const isPaidStatus = (s: string) => ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(s);

@@ -39,6 +39,10 @@ export type SubscriptionRow = {
   coupon_code?: string | null;
   coupon_months_left?: number | null;
   coupon_last_payment_id?: string | null;
+  /** MONTHLY | YEARLY (migração 0020; sem ela, sempre mensal). */
+  cycle?: string | null;
+  /** Quando a garantia de 7 dias devolveu o valor (uma vez por conta). */
+  refunded_at?: string | null;
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -99,11 +103,11 @@ export const billingAccess = cache(async (account: Account | null): Promise<Acce
 });
 
 /**
- * Pagamento confirmado: libera o plano por um mês a partir do vencimento da cobrança.
+ * Pagamento confirmado: libera o plano por um mês (ou um ano, no anual) a partir do vencimento da cobrança.
  * Chamado pelo aviso do Asaas (webhook) e pela conferência da tela de pagamento.
  */
 export async function markPaid(db: SupabaseClient, sub: SubscriptionRow, payment: Pick<AsaasPayment, 'id' | 'dueDate'>): Promise<void> {
-  const until = addMonth(payment.dueDate || today());
+  const until = addMonths(payment.dueDate || today(), sub.cycle === 'YEARLY' ? 12 : 1);
   const paidUntil = sub.paid_until && sub.paid_until > until ? sub.paid_until : until;
   await db
     .from('subscriptions')

@@ -71,7 +71,7 @@ export function Delta({ value, invert = false }: { value: number | null; invert?
   );
 }
 
-export function ProGate({ title, body }: { title: string; body: string }) {
+export function ProGate({ title, body, plan = 'Pro' }: { title: string; body: string; /** Nome do plano que libera. */ plan?: string }) {
   return (
     <div className="panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-domu-blue-soft text-domu-blue">
@@ -81,8 +81,8 @@ export function ProGate({ title, body }: { title: string; body: string }) {
         <p className="font-display font-bold text-domu-navy">{title}</p>
         <p className="mt-1 text-sm text-slate-500">{body}</p>
       </div>
-      <Link href="/painel/configuracoes" className="btn-primary shrink-0">
-        Ver plano Pro
+      <Link href="/painel/configuracoes#plano" className="btn-primary shrink-0">
+        Ver plano {plan}
       </Link>
     </div>
   );

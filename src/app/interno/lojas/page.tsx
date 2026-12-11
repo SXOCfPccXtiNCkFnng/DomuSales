@@ -1,3 +1,4 @@
+import { planById } from '@/lib/plans';
 import { ExternalLink } from 'lucide-react';
 import { PageHeader } from '@/components/painel/ui';
 import { ActionButton } from '@/components/interno/ActionButton';
@@ -111,7 +112,7 @@ export default async function InternoLojas({ searchParams }: { searchParams: Pro
                   <td className={TD}>
                     <p className="text-domu-navy">{s.ownerName}</p>
                     <p className="text-xs text-slate-500">
-                      {s.ownerEmail} · {s.ownerPlan === 'PRO' ? 'Pro' : 'Essencial'}
+                      {s.ownerEmail} · {planById(s.ownerPlan).name}
                     </p>
                   </td>
                   <td className={`${TD} text-right tabular-nums`}>

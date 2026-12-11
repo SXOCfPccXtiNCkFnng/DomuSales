@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { currentAccount } from '@/lib/auth/session';
 import { supabaseAdmin } from '@/lib/supabase';
 import { billingAccess } from '@/lib/billing/access';
-import { planById } from '@/lib/plans';
+import { planById, videoCredits } from '@/lib/plans';
 import { fetchImage } from '@/lib/links/fetch-page';
 import { generateVideo, VideoAiError, videoAiEnabled, videoPrompt } from '@/lib/video/ai';
 import { VIDEO_BUCKET, videosUsed } from '@/lib/video/queries';
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (!db) return fail('Na demonstração o vídeo não é criado de verdade.');
   const account = await currentAccount();
   if (!account) return fail('Sua sessão terminou. Entre de novo.', 401);
-  if (account.plan !== 'PRO') return fail('Os vídeos com IA são do plano Pro.', 403);
+  if (planById(account.plan).aiVideos === 0) return fail('Os vídeos com IA começam no plano Essencial.', 403);
   if (!(await billingAccess(account)).ok) return fail('Sua assinatura está pendente. Regularize em Assinatura para criar vídeos.', 403);
   if (!videoAiEnabled()) return fail('A criação de vídeos ainda não está ligada. Avisamos quando estiver.');
 
@@ -77,7 +77,13 @@ export async function POST(req: NextRequest) {
 
   // Limite do mês e um vídeo por vez.
   const plan = planById(account.plan);
-  if ((await videosUsed(db, account.id)) >= plan.aiVideos) return fail(`Você já criou os ${plan.aiVideos} vídeos do mês. No começo do mês que vem libera de novo.`);
+  const used = await videosUsed(db, account.id);
+  if (used + videoCredits(duration) > plan.aiVideos)
+    return fail(
+      used >= plan.aiVideos
+        ? `Você já usou os ${plan.aiVideos} créditos de vídeo do mês. No começo do mês que vem libera de novo.`
+        : `Resta ${plan.aiVideos - used} crédito neste mês, e o vídeo de 15 s usa 2. Escolha 8 ou 10 segundos.`,
+    );
   const { count: running } = await db
     .from('ai_videos')
     .select('id', { count: 'exact', head: true })

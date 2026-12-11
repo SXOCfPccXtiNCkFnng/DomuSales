@@ -16,6 +16,8 @@ export function groupPost(products: ProductOption[], storeName: string, storeUrl
     return [`🔥 *${p.title}*`, price, `👉 ${p.groupLink}`].filter(Boolean).join('\n');
   });
   const head = products.length > 1 ? [`🛍️ *Achadinhos de hoje | ${storeName}*`] : [];
+  // Aviso de publicidade no começo do post (CONAR, mai/2026), só quando há produto de loja parceira.
+  if (products.some((p) => !p.own)) head.unshift('_#publi · links de afiliado_');
   const foot = storeUrl ? [`Ver a loja toda: ${storeUrl}`] : [];
   return [...head, ...items, ...foot].join('\n\n');
 }

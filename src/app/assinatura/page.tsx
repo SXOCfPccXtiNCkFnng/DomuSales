@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: 'Assinatura · Domu Sales', robots: {
  * - Pagamento atrasado ou pendente: paga a cobrança em aberto.
  * - Assinatura cancelada e vencida: assina de novo.
  */
-export default async function AssinaturaPage({ searchParams }: { searchParams: Promise<{ plano?: string; cupom?: string }> }) {
+export default async function AssinaturaPage({ searchParams }: { searchParams: Promise<{ plano?: string; cupom?: string; ciclo?: string }> }) {
   if (!billingEnabled()) redirect('/painel');
   const account = await currentAccount();
   if (!account) redirect('/entrar?next=/assinatura');
@@ -46,6 +46,7 @@ export default async function AssinaturaPage({ searchParams }: { searchParams: P
       initialCoupon={normalizeCode(sp.cupom || jar.get('ds_cupom')?.value || '')}
       mode={hasOpenInvoice && sub?.status === 'OVERDUE' ? 'overdue' : freeUntil ? 'free' : sub?.status === 'CANCELED' ? 'again' : 'new'}
       freeUntil={freeUntil}
+      initialCycle={sub?.cycle === 'YEARLY' || sp.ciclo === 'anual' ? 'YEARLY' : 'MONTHLY'}
     />
   );
 }

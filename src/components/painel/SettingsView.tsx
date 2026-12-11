@@ -19,10 +19,10 @@ import {
 import { DELETE_WORD, PREFERENCE_ITEMS, type Preferences } from '@/lib/account/rules';
 import type { SettingsData } from '@/lib/account/queries';
 import { passwordChecks, type Plan } from '@/lib/auth/rules';
-import { PLANS, planById } from '@/lib/plans';
+import { PLANS, planById, storesLimit } from '@/lib/plans';
 import { brl } from '@/lib/demo';
-import { cancelSubscriptionAction } from '@/lib/billing/actions';
-import { METHOD_LABEL, STATUS_LABEL } from '@/lib/billing/rules';
+import { cancelSubscriptionAction, guaranteeInfoAction } from '@/lib/billing/actions';
+import { GUARANTEE_DAYS, METHOD_LABEL, STATUS_LABEL } from '@/lib/billing/rules';
 
 const input =
   'h-11 w-full rounded-md bg-white px-3 text-[15px] text-domu-ink outline-none ring-1 ring-slate-300 transition placeholder:text-slate-400 focus:ring-2 focus:ring-domu-blue aria-[invalid=true]:ring-red-400 disabled:bg-slate-50 disabled:text-slate-500';
@@ -450,7 +450,9 @@ function PlanSection({ data, storeCount }: { data: SettingsData; storeCount: num
       title="Plano"
       text={
         data.billing
-          ? 'Sua assinatura mensal. Trocar de plano libera os limites na hora; o novo valor vale a partir da próxima cobrança.'
+          ? data.billing.cycle === 'YEARLY'
+            ? 'Sua assinatura anual. Para trocar de plano no anual, fale com o suporte.'
+            : 'Sua assinatura mensal. Trocar de plano libera os limites na hora; o novo valor vale a partir da próxima cobrança.'
           : 'Escolha o plano que combina com você. A troca libera os limites na hora.'
       }
     >
@@ -465,12 +467,12 @@ function PlanSection({ data, storeCount }: { data: SettingsData; storeCount: num
           </div>
         </div>
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          <Usage label="Lojas" used={storeCount} limit={plan.stores} />
+          <Usage label="Lojas" used={storeCount} limit={storesLimit(plan)} />
           <Usage label="Produtos" used={data.counts.products} limit={productLimit} />
         </div>
       </div>
 
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
+      <div className="mt-5 grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
         {PLANS.map((p) => {
           const mine = p.id === current;
           const loading = pending && pendingPlan === p.id;
@@ -522,6 +524,7 @@ function BillingBox({ billing }: { billing: NonNullable<SettingsData['billing']>
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [guarantee, setGuarantee] = useState<{ eligible: boolean; value: number | null } | null>(null);
   const until = billing.paidUntil ? new Date(`${billing.paidUntil}T12:00:00`).toLocaleDateString('pt-BR') : null;
   const today = new Date().toISOString().slice(0, 10);
   const covered = Boolean(billing.paidUntil && billing.paidUntil >= today);
@@ -578,7 +581,7 @@ function BillingBox({ billing }: { billing: NonNullable<SettingsData['billing']>
         <div>
           <dt className="text-xs text-slate-500">Forma de pagamento</dt>
           <dd className="mt-0.5 font-semibold text-domu-navy">
-            {METHOD_LABEL[billing.method] ?? billing.method} · {brl(billing.value)}/mês
+            {METHOD_LABEL[billing.method] ?? billing.method} · {brl(billing.value)}/{billing.cycle === 'YEARLY' ? 'ano' : 'mês'}
           </dd>
         </div>
         <div>
@@ -593,23 +596,39 @@ function BillingBox({ billing }: { billing: NonNullable<SettingsData['billing']>
           </Link>
         )}
         {!canceled && !open && (
-          <button type="button" onClick={() => setOpen(true)} className="text-[13px] font-semibold text-slate-500 hover:text-red-600">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(true);
+              setGuarantee(null);
+              guaranteeInfoAction()
+                .then(setGuarantee)
+                .catch(() => setGuarantee({ eligible: false, value: null }));
+            }}
+            className="text-[13px] font-semibold text-slate-500 hover:text-red-600"
+          >
             Cancelar assinatura
           </button>
         )}
       </div>
       {open && (
         <div className="mt-4 rounded-lg bg-white p-4 ring-1 ring-red-200">
-          <p className="text-sm text-slate-700">
-            A cobrança para
-            {until ? (
-              <>
-                {' '}
-                e você continua usando até <strong>{until}</strong>
-              </>
-            ) : null}
-            . Suas lojas saem do painel depois disso, mas os dados ficam guardados se quiser voltar.
-          </p>
+          {guarantee?.eligible ? (
+            <p className="mb-3 rounded-md bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+              Você está nos {GUARANTEE_DAYS} dias da garantia: ao cancelar, devolvemos {guarantee.value !== null ? brl(guarantee.value) : 'o valor pago'} e o acesso acaba na hora.
+            </p>
+          ) : (
+            <p className="text-sm text-slate-700">
+              A cobrança para
+              {until ? (
+                <>
+                  {' '}
+                  e você continua usando até <strong>{until}</strong>
+                </>
+              ) : null}
+              . Suas lojas saem do painel depois disso, mas os dados ficam guardados se quiser voltar.
+            </p>
+          )}
           <label className="mt-3 grid gap-1.5 text-xs font-medium text-slate-600">
             Para confirmar, digite CANCELAR
             <input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" className="h-10 rounded-md border border-slate-200 px-3 text-sm" />

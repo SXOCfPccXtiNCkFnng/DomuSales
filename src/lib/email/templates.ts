@@ -58,7 +58,7 @@ function layout({ preheader, body }: { preheader: string; body: string }) {
 export function welcomeEmail(name: string) {
   const first = firstName(name);
   const steps = [
-    ['Escolha o plano', 'Essencial para começar ou Pro para vender todo dia.'],
+    ['Escolha o plano', 'Inicial para testar, Essencial com vídeos de IA ou Pro com o WhatsApp no automático.'],
     ['Monte a loja', 'Dê um nome, escolha o visual e a IA escreve os textos.'],
     ['Cole os links', 'Shopee, Mercado Livre, Amazon e mais: nome, preço e foto vêm sozinhos.'],
     ['Divulgue', 'Coloque o link na bio, no status e nos vídeos. Cada clique aparece no painel.'],

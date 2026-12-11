@@ -8,9 +8,10 @@ import { choosePlanAction, type PlanPickState } from '@/lib/auth/plan-actions';
 import type { Plan } from '@/lib/auth/rules';
 import { PLANS } from '@/lib/plans';
 import { brl } from '@/lib/demo';
+import { GUARANTEE_DAYS } from '@/lib/billing/rules';
 
 /**
- * Primeira vez depois do login: a pessoa escolhe Essencial ou Pro.
+ * Primeira vez depois do login: a pessoa escolhe Inicial, Essencial ou Pro.
  * Com a cobrança ligada, o botão leva ao pagamento (/assinatura); sem ela, só confirma o plano.
  */
 export default function PlanPicker({ initial, demo, billing = false }: { initial: Plan; demo: boolean; billing?: boolean }) {
@@ -19,21 +20,23 @@ export default function PlanPicker({ initial, demo, billing = false }: { initial
 
   return (
     <div className="min-h-screen bg-domu-paper">
-      <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-5 py-6 sm:px-8">
+      <div className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-5 py-6 sm:px-8">
         <Logo />
 
-        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center py-12">
+        <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center py-12">
           <p className="text-xs font-semibold uppercase tracking-[.14em] text-domu-blue">Quase lá</p>
           <h1 className="mt-3 font-display text-[2.2rem] font-extrabold leading-[1.08] tracking-[-0.035em] text-domu-navy sm:text-[2.6rem]">
             Escolha o <span className="whitespace-nowrap font-serif text-[1.1em] font-normal italic tracking-[-0.01em] text-domu-blue">seu plano.</span>
           </h1>
           <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-slate-600">
-            {billing ? 'Você pode mudar depois. No próximo passo, pague por Pix ou cartão.' : 'Você pode mudar depois. Por enquanto, só confirme com qual plano quer começar.'}
+            {billing
+              ? 'Você pode mudar depois. No próximo passo, escolha mensal ou anual (2 meses grátis) e pague por Pix ou cartão.'
+              : 'Você pode mudar depois. Por enquanto, só confirme com qual plano quer começar.'}
           </p>
 
           <form action={action} className="mt-10 grid gap-4">
             <input type="hidden" name="plan" value={selected} />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-3">
               {PLANS.map((p) => {
                 const on = selected === p.id;
                 return (
@@ -46,7 +49,7 @@ export default function PlanPicker({ initial, demo, billing = false }: { initial
                       on ? 'bg-white ring-2 ring-domu-blue shadow-[0_8px_24px_-12px_rgb(5_96_240/0.45)]' : 'bg-white/70 ring-1 ring-slate-200 hover:ring-slate-300'
                     }`}
                   >
-                    {p.highlight && <span className="absolute right-4 top-4 rounded-md bg-domu-blue-soft px-2 py-0.5 text-[11px] font-semibold text-domu-blue">Com IA</span>}
+                    {p.highlight && <span className="absolute right-4 top-4 rounded-md bg-domu-blue-soft px-2 py-0.5 text-[11px] font-semibold text-domu-blue">Recomendado</span>}
                     <p className="font-serif text-2xl italic text-domu-navy">{p.name}</p>
                     <p className="mt-4 font-display text-3xl font-extrabold tracking-tight text-domu-navy">
                       {brl(p.price)}
@@ -54,7 +57,7 @@ export default function PlanPicker({ initial, demo, billing = false }: { initial
                     </p>
                     <p className="mt-1 text-sm text-slate-500">{p.blurb}</p>
                     <ul className="mt-5 grid gap-2 text-[13px] text-slate-600">
-                      {p.features.slice(0, 4).map((f) => (
+                      {p.features.map((f) => (
                         <li key={f} className="flex items-start gap-2">
                           <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-domu-blue" aria-hidden />
                           {f}
@@ -81,7 +84,7 @@ export default function PlanPicker({ initial, demo, billing = false }: { initial
             </button>
 
             <p className="text-center text-xs text-slate-500">
-              Sem fidelidade. Cancele quando quiser.{' '}
+              Sem fidelidade. Cancele quando quiser, e nos {GUARANTEE_DAYS} primeiros dias devolvemos o valor.{' '}
               <Link href="/termos" className="font-medium text-domu-blue hover:underline">
                 Termos de uso
               </Link>

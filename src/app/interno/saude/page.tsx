@@ -54,6 +54,7 @@ export default async function InternoSaude() {
     ['0016 (vídeos com IA)', db.from('ai_videos').select('id', { head: true, count: 'exact' })],
     ['0017 (lugar e detalhes da cena dos vídeos)', db.from('ai_videos').select('scene', { head: true, count: 'exact' })],
     ['0019 (nota do Google das lojas)', db.from('store_pagespeed').select('store_id', { head: true, count: 'exact' })],
+    ['0020 (plano Inicial e assinatura anual)', db.from('subscriptions').select('cycle', { head: true, count: 'exact' })],
   ];
   const results = await Promise.all(probes.map(([, p]) => p));
   const migrations: Check[] = probes.map(([label], i) => ({

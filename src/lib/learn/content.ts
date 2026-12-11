@@ -285,7 +285,8 @@ export type Tutorial = {
   video?: string;
   steps: string[];
   href: string;
-  pro?: boolean;
+  /** Plano mínimo que libera a ferramenta (sem isso: todos os planos). */
+  plan?: 'ESSENCIAL' | 'PRO';
   /** Fica no grupo "Para quem vende pessoalmente". */
   inPerson?: boolean;
   /** Depende da conexão com a loja do vendedor (ML/Shopee): sem o app liberado, aparece como "Em breve". */
@@ -418,7 +419,6 @@ export const TUTORIALS: Tutorial[] = [
     video: '/tutoriais/dicas.mp4',
     steps: ['Abra Dicas da IA.', 'Leia as dicas da semana, feitas com os números da sua loja.', 'Pergunte o que quiser no campo de perguntas.'],
     href: '/painel/dicas',
-    pro: true,
   },
   {
     id: 'atendente',
@@ -431,7 +431,7 @@ export const TUTORIALS: Tutorial[] = [
       'Ajuste o jeito de falar e ligue a atendente.',
     ],
     href: '/painel/atendente',
-    pro: true,
+    plan: 'PRO',
   },
   {
     id: 'disparos',
@@ -440,7 +440,7 @@ export const TUTORIALS: Tutorial[] = [
     video: '/tutoriais/disparos.mp4',
     steps: ['Abra Disparos.', 'Escolha a mensagem e preencha com um produto.', 'Mande agora ou agende. Quem pediu para sair fica de fora.'],
     href: '/painel/disparos',
-    pro: true,
+    plan: 'PRO',
   },
   {
     id: 'videos',
@@ -453,7 +453,7 @@ export const TUTORIALS: Tutorial[] = [
       'A IA escreve o roteiro e cria o vídeo. Baixe e poste com a legenda pronta.',
     ],
     href: '/painel/videos',
-    pro: true,
+    plan: 'ESSENCIAL',
   },
 ];
 

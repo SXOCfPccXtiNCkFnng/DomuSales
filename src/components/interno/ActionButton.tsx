@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import type { Plan } from '@/lib/auth/rules';
+import { PLANS } from '@/lib/plans';
 import type { InternoResult } from '@/lib/interno/actions';
 
 /** Botão que chama uma ação do servidor (já com os argumentos), pede confirmação e mostra o resultado. */
@@ -37,7 +39,7 @@ export function ActionButton({ action, label, confirm, tone = 'ghost' }: { actio
 }
 
 /** Troca de plano na lista de contas. */
-export function PlanSelect({ value, onChange }: { value: 'ESSENCIAL' | 'PRO'; onChange: (plan: string) => Promise<InternoResult> }) {
+export function PlanSelect({ value, onChange }: { value: Plan; onChange: (plan: string) => Promise<InternoResult> }) {
   const [pending, start] = useTransition();
   const [plan, setPlan] = useState(value);
   const [err, setErr] = useState('');
@@ -48,7 +50,7 @@ export function PlanSelect({ value, onChange }: { value: 'ESSENCIAL' | 'PRO'; on
         value={plan}
         disabled={pending}
         onChange={(e) => {
-          const next = e.target.value as 'ESSENCIAL' | 'PRO';
+          const next = e.target.value as Plan;
           const prev = plan;
           setPlan(next);
           setErr('');
@@ -62,8 +64,11 @@ export function PlanSelect({ value, onChange }: { value: 'ESSENCIAL' | 'PRO'; on
         }}
         className={`h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold disabled:opacity-50 ${plan === 'PRO' ? 'text-domu-blue' : 'text-domu-ink'}`}
       >
-        <option value="ESSENCIAL">Essencial</option>
-        <option value="PRO">Pro</option>
+        {PLANS.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
       </select>
       {err && <span className="text-[11px] text-red-600">{err}</span>}
     </span>

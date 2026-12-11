@@ -49,9 +49,24 @@ function templateScript(i: ScriptInput): { script: string; caption: string } {
   };
 }
 
+/**
+ * Aviso no começo da legenda (CONAR, mai/2026): "#publi" quando o produto é de loja parceira (link de
+ * afiliado é publicidade) e que o vídeo foi feito com IA. Não repete se a legenda já tiver.
+ */
+export function discloseCaption(caption: string, own: boolean): string {
+  const parts: string[] = [];
+  if (!own && !/#publi|publicidade/i.test(caption)) parts.push('#publi');
+  if (!/feito com ia|gerado por ia/i.test(caption)) parts.push('Vídeo feito com IA');
+  const head = parts.join(' · ');
+  return (head ? `${head}\n${caption}` : caption).slice(0, CAPTION_MAX);
+}
+
 /** Roteiro curto para a pessoa falar e a legenda do post (com hashtags). Sem IA: modelos prontos. */
 export async function writeScript(i: ScriptInput): Promise<{ script: string; caption: string; source: 'ia' | 'modelo' }> {
-  if (!aiEnabled()) return { ...templateScript(i), source: 'modelo' };
+  if (!aiEnabled()) {
+    const t = templateScript(i);
+    return { ...t, caption: discloseCaption(t.caption, i.own), source: 'modelo' };
+  }
   const style = VIDEO_STYLES.find((s) => s.id === i.style)!;
   const prompt = `Você escreve roteiros de vídeos curtos de "achadinhos" para TikTok e Reels, no Brasil.
 A dona de uma loja online vai aparecer no vídeo falando do produto para a câmera, como uma amiga indicando.
@@ -84,13 +99,12 @@ ${clean(i.notes, NOTES_MAX) ? `- O que ela quer falar: ${clean(i.notes, NOTES_MA
     if (!script) throw new Error('vazio');
     return {
       script,
-      caption: String(raw.caption ?? '')
-        .trim()
-        .slice(0, CAPTION_MAX),
+      caption: discloseCaption(String(raw.caption ?? '').trim(), i.own),
       source: 'ia',
     };
   } catch {
-    return { ...templateScript(i), source: 'modelo' };
+    const t = templateScript(i);
+    return { ...t, caption: discloseCaption(t.caption, i.own), source: 'modelo' };
   }
 }
 

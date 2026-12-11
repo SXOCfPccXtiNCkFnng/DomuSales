@@ -12,7 +12,7 @@ export const SLUG_MIN = 3;
 export const SLUG_MAX = 40;
 export const PRODUCT_TITLE_MAX = 160;
 /** Limite técnico por loja (a vitrine fica pesada acima disso). O limite da conta vem do plano (plans.ts). */
-export const MAX_PRODUCTS = 100;
+export const MAX_PRODUCTS = 200;
 export const HEADLINE_MAX = 80;
 export const ABOUT_MAX = 480;
 export const HIGHLIGHT_TITLE_MAX = 40;
@@ -31,12 +31,51 @@ export const STORE_COLORS = ['#0560F0', '#0B0C10', '#E0457B', '#E85D2A', '#0E9F6
  * confundem o cliente (ex.: alguém criar sales.domutech.digital/suporte).
  */
 export const RESERVED_SLUGS = new Set([
-  'painel', 'entrar', 'cadastro', 'sair', 'r', 'api', 'admin', 'app', 'loja', 'lojas', 'nova', 'conta', 'ajuda',
-  'suporte', 'contato', 'termos', 'privacidade', 'planos', 'precos', 'blog', 'sobre', 'domu', 'domutech', 'sales',
-  'login', 'signup', 'checkout', 'pagamento', 'escolher-plano', 'static', 'public', 'assets', 'logos', 'produtos', 'favicon', 'robots', 'sitemap',
-  'interno', 'guias', 'esqueci-senha', 'redefinir-senha', 'escolher-plano',
+  'painel',
+  'entrar',
+  'cadastro',
+  'sair',
+  'r',
+  'api',
+  'admin',
+  'app',
+  'loja',
+  'lojas',
+  'nova',
+  'conta',
+  'ajuda',
+  'suporte',
+  'contato',
+  'termos',
+  'privacidade',
+  'planos',
+  'precos',
+  'blog',
+  'sobre',
+  'domu',
+  'domutech',
+  'sales',
+  'login',
+  'signup',
+  'checkout',
+  'pagamento',
+  'escolher-plano',
+  'static',
+  'public',
+  'assets',
+  'logos',
+  'produtos',
+  'favicon',
+  'robots',
+  'sitemap',
+  'interno',
+  'guias',
+  'esqueci-senha',
+  'redefinir-senha',
+  'escolher-plano',
   // Lojas de exemplo (src/lib/demo.ts): continuam abrindo mesmo com o banco ligado.
-  'achadinhos-da-ana', 'beleza-e-cursos',
+  'achadinhos-da-ana',
+  'beleza-e-cursos',
 ]);
 
 /** "Achadinhos da Ana!" → "achadinhos-da-ana" */

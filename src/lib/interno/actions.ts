@@ -20,10 +20,10 @@ function done(message: string): InternoResult {
 export async function setPlanAction(accountId: string, plan: string): Promise<InternoResult> {
   const gate = await adminOrNull();
   if (!gate) return NO_ACCESS;
-  if (!UUID.test(accountId) || (plan !== 'ESSENCIAL' && plan !== 'PRO')) return { ok: false, error: 'Dados inválidos.' };
+  if (!UUID.test(accountId) || !PLANS.some((p) => p.id === plan)) return { ok: false, error: 'Dados inválidos.' };
   const { data, error } = await gate.db.from('accounts').update({ plan }).eq('id', accountId).select('name').maybeSingle();
   if (error || !data) return { ok: false, error: 'Não foi possível trocar o plano.' };
-  return done(`${data.name} agora está no plano ${plan === 'PRO' ? 'Pro' : 'Essencial'}.`);
+  return done(`${data.name} agora está no plano ${PLANS.find((p) => p.id === plan)?.name ?? plan}.`);
 }
 
 /** Isenta (ou volta a cobrar) uma conta: parceiro, teste ou cortesia usa o painel sem assinar. */
@@ -110,7 +110,7 @@ export async function createCouponAction(input: CouponInput): Promise<InternoRes
   const months = input?.months ? Math.trunc(Number(input.months)) : null;
   if (months !== null && (!Number.isFinite(months) || months < 1 || months > 36))
     return { ok: false, error: kind === 'FREE' ? 'Meses grátis: de 1 a 36 (ou "para sempre").' : 'Meses com desconto: de 1 a 36 (ou "todo mês").' };
-  const plan = input?.plan === 'ESSENCIAL' || input?.plan === 'PRO' ? input.plan : null;
+  const plan = PLANS.some((p) => p.id === input?.plan) ? input.plan : null;
   const maxUses = input?.maxUses ? Math.trunc(Number(input.maxUses)) : null;
   if (maxUses !== null && (!Number.isFinite(maxUses) || maxUses < 1)) return { ok: false, error: 'Limite de usos: um número a partir de 1 (ou deixe vazio).' };
   const expiresOn = input?.expiresOn?.trim() || null;

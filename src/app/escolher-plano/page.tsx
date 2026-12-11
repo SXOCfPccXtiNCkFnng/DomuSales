@@ -8,7 +8,7 @@ import { billingEnabled } from '@/lib/billing/asaas';
 export const metadata: Metadata = { title: 'Escolher plano · Domu Sales', robots: { index: false } };
 
 /**
- * Conta nova, depois do login: escolhe Essencial ou Pro.
+ * Conta nova, depois do login: escolhe Inicial, Essencial ou Pro.
  * Sem sessão (e com banco ligado) volta para o login.
  */
 export default async function EscolherPlanoPage() {

@@ -6,6 +6,7 @@ import { Camera, Check, Clapperboard, ClipboardPaste, Copy, Download, ImagePlus,
 import { BusyStatus } from '@/components/painel/BusyStatus';
 import { PageHeader, PanelTitle, ProGate, Segmented } from '@/components/painel/ui';
 import { deleteVideoAction, writeVideoScriptAction } from '@/lib/video/actions';
+import { videoCredits } from '@/lib/plans';
 import type { AiVideo, VideoState } from '@/lib/video/queries';
 import {
   CAPTION_MAX,
@@ -234,7 +235,7 @@ function Creator({ state, products, demo, seed }: { state: VideoState; products:
     if (style === 'custom' && direction.trim().length < 10) return setMsg({ ok: false, text: 'No "Do meu jeito", descreva a cena: onde você está e o que faz com o produto.' });
     if (!script.trim()) return setMsg({ ok: false, text: 'Escreva o que você vai falar (ou toque em "Escrever com IA").' });
     if (words > maxWords + 6) return setMsg({ ok: false, text: `Texto longo demais para ${duration} segundos. Use até ${maxWords} palavras.` });
-    if (demo) return setMsg({ ok: false, text: 'Na demonstração o vídeo não é criado de verdade. Crie a sua conta no plano Pro para usar.' });
+    if (demo) return setMsg({ ok: false, text: 'Na demonstração o vídeo não é criado de verdade. Crie a sua conta no plano Essencial ou Pro para usar.' });
     const data = new FormData();
     data.append('productId', product.id);
     data.append('style', style);
@@ -434,12 +435,13 @@ function Creator({ state, products, demo, seed }: { state: VideoState; products:
         </Step>
 
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
-          <button type="button" onClick={create} disabled={sending || busy || (!demo && left === 0)} className="btn-primary h-12 min-h-0 disabled:opacity-60">
+          <button type="button" onClick={create} disabled={sending || busy || (!demo && left < videoCredits(duration))} className="btn-primary h-12 min-h-0 disabled:opacity-60">
             {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Clapperboard className="h-4 w-4" aria-hidden />}
             {sending ? 'Enviando…' : busy ? 'Espere o vídeo atual' : 'Criar vídeo'}
           </button>
           <p className="text-xs text-slate-500">
-            {demo ? 'Demonstração: o vídeo não é criado.' : `${left} de ${state.limit} vídeos ainda neste mês.`} O vídeo sai vertical, com som e a sua voz criada pela IA.
+            {demo ? 'Demonstração: o vídeo não é criado.' : `${left} de ${state.limit} créditos ainda neste mês (vídeo de até 10 s usa 1, o de 15 s usa 2).`} O vídeo sai vertical,
+            com som e a sua voz criada pela IA.
           </p>
         </div>
         {sending && <BusyStatus expected={6} messages={['Enviando as fotos…', 'Conferindo tudo…', 'Começando o vídeo…']} />}
@@ -580,7 +582,11 @@ export function VideoStudio({ state, products, demo }: { state: VideoState; prod
       <PageHeader title="Vídeos com IA" subtitle="Você manda uma foto sua, escolhe o produto e a IA cria um vídeo seu falando dele, pronto para o TikTok e o Reels." />
       {!state.allowed ? (
         <>
-          <ProGate title="Os vídeos com IA são do plano Pro" body="Crie vídeos seus falando dos produtos da loja, no estilo dos vídeos de achadinhos, sem gravar nada." />
+          <ProGate
+            plan="Essencial"
+            title="Os vídeos com IA começam no plano Essencial"
+            body="Crie vídeos seus falando dos produtos da loja, no estilo dos vídeos de achadinhos, sem gravar nada."
+          />
           <HowItWorks />
         </>
       ) : (

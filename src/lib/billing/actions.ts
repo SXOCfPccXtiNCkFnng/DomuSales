@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase';
 import { currentAccount } from '@/lib/auth/session';
 import { parsePlan, type Plan } from '@/lib/auth/rules';
-import { planById, storesLabel } from '@/lib/plans';
+import { parseCycle, planById, priceFor as planPrice, storesLabel, type BillingCycle } from '@/lib/plans';
 import {
   AsaasError,
   billingEnabled,
@@ -14,13 +14,14 @@ import {
   getPayment,
   isPaidStatus,
   pixQrCode,
+  refundPayment,
   subscriptionPayments,
   updateSubscription,
   type BillingType,
 } from './asaas';
-import { addMonths, getSubscription, markPaid } from './access';
+import { addDays, addMonths, getSubscription, markPaid } from './access';
 import { checkCoupon, priceFor } from './coupons';
-import { couponLabel, onlyDigits, validCpfCnpj, type CouponTerms } from './rules';
+import { couponLabel, GUARANTEE_DAYS, onlyDigits, validCpfCnpj, type CouponTerms } from './rules';
 
 export type CheckoutResult =
   | { ok: true; method: 'PIX'; pix: { image: string | null; payload: string }; value: number }
@@ -35,7 +36,7 @@ async function ctx() {
   return { db, account } as const;
 }
 
-const description = (plan: Plan) => `Domu Sales · plano ${planById(plan).name}`;
+const description = (plan: Plan, cycle: BillingCycle = 'MONTHLY') => `Domu Sales · plano ${planById(plan).name}${cycle === 'YEARLY' ? ' (anual)' : ''}`;
 
 /** Cobrança em aberto da assinatura (a primeira, ou a do mês atrasado). */
 async function openPayment(subscriptionId: string) {
@@ -135,8 +136,9 @@ export async function redeemFreeCouponAction(input: { code: string; plan: string
   return { ok: true, message: `Pronto: plano ${next.name} liberado de graça${when}.` };
 }
 
-export async function startCheckoutAction(input: { plan: string; cpfCnpj: string; method: string; coupon?: string }): Promise<CheckoutResult> {
+export async function startCheckoutAction(input: { plan: string; cpfCnpj: string; method: string; coupon?: string; cycle?: string }): Promise<CheckoutResult> {
   const plan = parsePlan(input?.plan) as Plan;
+  const cycle = parseCycle(input?.cycle);
   const method: BillingType = input?.method === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX';
   const doc = onlyDigits(String(input?.cpfCnpj ?? ''));
   if (!validCpfCnpj(doc)) return { ok: false, error: 'Confira o CPF (ou CNPJ): o número não está certo.' };
@@ -159,14 +161,18 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
 
     // Cupom novo digitado agora; sem ele, a assinatura retomada mantém o cupom que já tinha.
     let couponPatch: Record<string, unknown> = {};
-    let value = next.price;
-    if (input?.coupon?.trim()) {
+    let value = planPrice(next, cycle);
+    if (cycle === 'YEARLY') {
+      // O anual já vem com 2 meses de desconto: cupom vale só no mensal.
+      if (input?.coupon?.trim()) return { ok: false, error: 'O cupom vale só no plano mensal. O anual já sai com 2 meses de graça.' };
+      couponPatch = { coupon_code: null, coupon_months_left: null, coupon_last_payment_id: null };
+    } else if (input?.coupon?.trim()) {
       const check = await checkCoupon(db, input.coupon, plan, account.id);
       if (!check.ok) return { ok: false, error: check.error };
       if (check.coupon.kind === 'FREE') return { ok: false, error: 'Este cupom libera meses grátis: use o botão de ativar, sem pagar.' };
       value = check.value;
       couponPatch = { coupon_code: check.coupon.code, coupon_months_left: check.coupon.months, coupon_last_payment_id: null };
-    } else if (sub && sub.status !== 'CANCELED') {
+    } else if (sub && sub.status !== 'CANCELED' && sub.cycle !== 'YEARLY') {
       value = await priceFor(db, plan, sub);
     } else {
       couponPatch = { coupon_code: null, coupon_months_left: null, coupon_last_payment_id: null };
@@ -179,9 +185,17 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
     let subscriptionId = sub?.status !== 'CANCELED' ? sub?.asaas_subscription_id : null;
     if (subscriptionId) {
       // Retomando: ajusta plano e forma de pagamento da assinatura que já existe.
-      await updateSubscription(subscriptionId, { value, description: description(plan), billingType: method });
+      await updateSubscription(subscriptionId, { value, description: description(plan, cycle), billingType: method, cycle });
     } else {
-      const created = await createSubscription({ customer: customer.id, billingType: method, value, description: description(plan), accountId: account.id, firstDueDate });
+      const created = await createSubscription({
+        customer: customer.id,
+        billingType: method,
+        value,
+        description: description(plan, cycle),
+        accountId: account.id,
+        firstDueDate,
+        cycle,
+      });
       subscriptionId = created.id;
     }
 
@@ -192,6 +206,8 @@ export async function startCheckoutAction(input: { plan: string; cpfCnpj: string
       billing_type: method,
       value,
       ...couponPatch,
+      // Coluna da 0020: só vai junto quando precisa (anual) ou quando já existe na linha.
+      ...(cycle === 'YEARLY' || (sub && 'cycle' in sub) ? { cycle } : {}),
       asaas_customer_id: customer.id,
       asaas_subscription_id: subscriptionId,
       canceled_at: null,
@@ -256,7 +272,38 @@ export async function openInvoiceAction(): Promise<CheckoutResult> {
   }
 }
 
-/** Cancela a assinatura: não cobra mais; o acesso continua até o fim do mês já pago. */
+/**
+ * Garantia de 7 dias: a 1ª cobrança paga há até GUARANTEE_DAYS dias, numa conta que nunca usou a garantia.
+ * Devolve a cobrança a reembolsar, ou null.
+ */
+async function guaranteePayment(sub: NonNullable<Awaited<ReturnType<typeof getSubscription>>>) {
+  if (!sub.asaas_subscription_id || sub.refunded_at) return null;
+  const paid = (await subscriptionPayments(sub.asaas_subscription_id)).filter((p) => isPaidStatus(p.status));
+  if (paid.length !== 1) return null;
+  const p = paid[0];
+  const day = (p.paymentDate || p.confirmedDate || p.clientPaymentDate || p.dueDate || '').slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  return day && addDays(day, GUARANTEE_DAYS) >= today ? p : null;
+}
+
+/** Pode usar a garantia agora? (a tela de Configurações mostra o aviso antes de cancelar) */
+export async function guaranteeInfoAction(): Promise<{ eligible: boolean; value: number | null }> {
+  const c = await ctx();
+  if ('error' in c) return { eligible: false, value: null };
+  const sub = await getSubscription(c.db, c.account.id);
+  if (!sub || sub.status === 'CANCELED' || sub.status === 'FREE') return { eligible: false, value: null };
+  try {
+    const p = await guaranteePayment(sub);
+    return p ? { eligible: true, value: p.value } : { eligible: false, value: null };
+  } catch {
+    return { eligible: false, value: null };
+  }
+}
+
+/**
+ * Cancela a assinatura: não cobra mais; o acesso continua até o fim do período já pago.
+ * Dentro da garantia (7 dias do 1º pagamento), devolve o valor e o acesso acaba na hora.
+ */
 export async function cancelSubscriptionAction(input: { confirm: string }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   if (
     String(input?.confirm ?? '')
@@ -268,10 +315,40 @@ export async function cancelSubscriptionAction(input: { confirm: string }): Prom
   if ('error' in c) return { ok: false, error: c.error! };
   const sub = await getSubscription(c.db, c.account.id);
   if (!sub?.asaas_subscription_id || sub.status === 'CANCELED') return { ok: false, error: 'Não há assinatura ativa para cancelar.' };
+  let refund: Awaited<ReturnType<typeof guaranteePayment>> = null;
+  try {
+    refund = await guaranteePayment(sub);
+  } catch {
+    refund = null;
+  }
   try {
     await cancelSubscription(sub.asaas_subscription_id);
   } catch (e) {
     if (!(e instanceof AsaasError && e.status === 404)) return { ok: false, error: e instanceof AsaasError ? e.message : 'Não deu para cancelar agora. Tente de novo.' };
+  }
+  if (refund) {
+    try {
+      await refundPayment(refund.id);
+    } catch (e) {
+      console.error('[garantia] não deu para devolver', sub.account_id, e);
+      refund = null;
+    }
+  }
+  if (refund) {
+    const now = new Date().toISOString();
+    const ended = { status: 'CANCELED', canceled_at: now, current_payment_id: null, invoice_url: null, paid_until: addDays(now.slice(0, 10), -1) };
+    // refunded_at é da 0020; sem ela, grava o resto.
+    const { error } = await c.db
+      .from('subscriptions')
+      .update({ ...ended, refunded_at: now })
+      .eq('account_id', c.account.id);
+    if (error) await c.db.from('subscriptions').update(ended).eq('account_id', c.account.id);
+    revalidatePath('/painel', 'layout');
+    const how = refund.billingType === 'CREDIT_CARD' ? 'O estorno aparece na fatura do cartão.' : 'O Pix volta para a sua conta em até 1 dia útil.';
+    return {
+      ok: true,
+      message: `Assinatura cancelada pela garantia de ${GUARANTEE_DAYS} dias: devolvemos ${refund.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}. ${how}`,
+    };
   }
   await c.db
     .from('subscriptions')

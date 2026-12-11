@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation';
 import { Check, Copy, CreditCard, ExternalLink, Loader2, QrCode, ShieldCheck, X } from 'lucide-react';
 import { Logo } from '@/components/brand';
 import type { Plan } from '@/lib/auth/rules';
-import { PLANS, planById } from '@/lib/plans';
+import { PLANS, planById, priceFor, yearlyPerMonth, type BillingCycle } from '@/lib/plans';
 import { brl } from '@/lib/demo';
 import { checkPaymentAction, openInvoiceAction, previewCouponAction, redeemFreeCouponAction, startCheckoutAction, type CheckoutResult } from '@/lib/billing/actions';
-import { discounted, formatCpfCnpj, normalizeCode, validCpfCnpj, type CouponTerms } from '@/lib/billing/rules';
+import { discounted, formatCpfCnpj, GUARANTEE_DAYS, normalizeCode, validCpfCnpj, type CouponTerms } from '@/lib/billing/rules';
 
 type Method = 'PIX' | 'CREDIT_CARD';
 type Ready = Extract<CheckoutResult, { ok: true }>;
@@ -26,6 +26,7 @@ export default function Checkout({
   initialCoupon = '',
   mode,
   freeUntil = null,
+  initialCycle = 'MONTHLY',
 }: {
   firstName: string;
   initialPlan: Plan;
@@ -35,10 +36,12 @@ export default function Checkout({
   mode: 'new' | 'overdue' | 'again' | 'free';
   /** Nos meses grátis: data em que acabam (a 1ª cobrança vence nela). */
   freeUntil?: string | null;
+  initialCycle?: BillingCycle;
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState<Plan>(initialPlan);
   const [method, setMethod] = useState<Method>(initialMethod);
+  const [cycle, setCycle] = useState<BillingCycle>(initialCycle);
   const [doc, setDoc] = useState(initialDoc);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState<Ready | null>(null);
@@ -78,7 +81,7 @@ export default function Checkout({
   const pay = () => {
     setError(null);
     if (!validCpfCnpj(doc)) return setError('Confira o CPF (ou CNPJ): o número não está certo.');
-    start(async () => show(await startCheckoutAction({ plan, cpfCnpj: doc, method, coupon: couponFits ? coupon?.terms.code : undefined })));
+    start(async () => show(await startCheckoutAction({ plan, cpfCnpj: doc, method, cycle, coupon: couponFits ? coupon?.terms.code : undefined })));
   };
 
   const applyCoupon = (code: string) => {
@@ -132,9 +135,12 @@ export default function Checkout({
   };
 
   const chosen = planById(plan);
-  const couponFits = Boolean(coupon && (!coupon.terms.plan || coupon.terms.plan === plan));
-  const price = coupon && couponFits ? discounted(chosen.price, coupon.terms) : chosen.price;
-  const isFree = Boolean(coupon && couponFits && coupon.terms.kind === 'FREE');
+  const yearly = cycle === 'YEARLY';
+  // Cupom de desconto vale só no mensal (o anual já tem 2 meses de graça); o de meses grátis vale sempre.
+  const couponPlanOk = Boolean(coupon && (!coupon.terms.plan || coupon.terms.plan === plan));
+  const isFree = Boolean(coupon && couponPlanOk && coupon.terms.kind === 'FREE');
+  const couponFits = couponPlanOk && (!yearly || isFree);
+  const price = coupon && couponFits && !yearly ? discounted(chosen.price, coupon.terms) : priceFor(chosen, cycle);
   const freeDate = freeUntil ? new Date(`${freeUntil}T12:00:00`).toLocaleDateString('pt-BR') : null;
   const title =
     mode === 'overdue' ? (
@@ -227,7 +233,7 @@ export default function Checkout({
                   ? 'Pague a cobrança em aberto para continuar usando o painel. Suas lojas e produtos estão guardados.'
                   : mode === 'free' && freeDate
                     ? `Você está nos meses grátis até ${freeDate}. A primeira cobrança só vence nesse dia, e o painel segue sem parar.`
-                    : 'Assinatura mensal, sem fidelidade. Cancele quando quiser, em Configurações.'}
+                    : `Sem fidelidade. Não gostou? Cancele em até ${GUARANTEE_DAYS} dias do primeiro pagamento e devolvemos o valor.`}
               </p>
 
               {mode === 'overdue' ? (
@@ -239,9 +245,31 @@ export default function Checkout({
                 </div>
               ) : (
                 <div className="mt-8 grid gap-5">
+                  {!isFree && (
+                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="Como pagar">
+                      {(
+                        [
+                          { id: 'MONTHLY', label: 'Mensal', hint: null },
+                          { id: 'YEARLY', label: 'Anual', hint: '2 meses grátis' },
+                        ] as const
+                      ).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setCycle(c.id)}
+                          aria-pressed={cycle === c.id}
+                          className={`flex h-10 items-center justify-center gap-2 rounded-md text-sm font-semibold transition ${cycle === c.id ? 'bg-white text-domu-navy shadow-sm' : 'text-slate-500 hover:text-domu-navy'}`}
+                        >
+                          {c.label}
+                          {c.hint && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">{c.hint}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   <fieldset>
                     <legend className="text-sm font-semibold text-domu-navy">Plano</legend>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
                       {PLANS.map((p) => (
                         <button
                           key={p.id}
@@ -252,9 +280,10 @@ export default function Checkout({
                         >
                           <p className="font-serif text-lg italic text-domu-navy">{p.name}</p>
                           <p className="mt-1 font-display text-xl font-extrabold text-domu-navy">
-                            {brl(p.price)}
+                            {brl(yearly && !isFree ? yearlyPerMonth(p) : p.price)}
                             <span className="ml-1 text-xs font-medium text-slate-500">/mês</span>
                           </p>
+                          {yearly && !isFree && <p className="text-[11px] text-slate-500">{brl(p.yearly)} por ano</p>}
                         </button>
                       ))}
                     </div>
@@ -315,6 +344,8 @@ export default function Checkout({
                               {coupon.label} no plano {chosen.name}
                               {coupon.terms.months !== null && <>, depois {brl(chosen.price)}/mês</>}. Não precisa de CPF nem cartão agora.
                             </p>
+                          ) : yearly && couponPlanOk ? (
+                            <p className="mt-0.5 text-amber-700">O cupom vale só no mensal. O anual já sai com 2 meses de graça.</p>
                           ) : couponFits ? (
                             <p className="mt-0.5 text-emerald-700">
                               {coupon.label}: {brl(price)}/mês{coupon.terms.months !== null && <>, depois {brl(chosen.price)}</>}.
@@ -382,6 +413,7 @@ export default function Checkout({
                     <button type="button" onClick={pay} disabled={pending} className="btn-primary h-12 w-full text-[15px] disabled:opacity-70">
                       {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
                       {pending ? 'Gerando a cobrança…' : method === 'PIX' ? `Gerar Pix de ${brl(price)}` : `Pagar ${brl(price)} no cartão`}
+                      {!pending && yearly && <span className="font-normal opacity-80">· 1 ano</span>}
                     </button>
                   )}
                 </div>

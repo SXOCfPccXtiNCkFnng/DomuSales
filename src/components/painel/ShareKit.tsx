@@ -4,19 +4,24 @@ import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, Download, MessageCircle, X } from 'lucide-react';
 
-/** Textos prontos para divulgar a loja (bio, status, legenda). */
-export function shareTexts(name: string, url: string, hasOwn: boolean) {
+/**
+ * Textos prontos para divulgar a loja (bio, status, legenda).
+ * Com produto de loja parceira, o aviso de publicidade vem logo no começo, visível sem clicar em
+ * "mais" (Guia de Publicidade por Influenciadores do CONAR, mai/2026: link de afiliado é publicidade).
+ */
+export function shareTexts(name: string, url: string, hasOwn: boolean, affiliate = true) {
+  const ad = affiliate ? '#publi ' : '';
   return [
-    { id: 'bio', label: 'Bio do Instagram e do TikTok', text: `🛍️ Minha loja: ${url}` },
+    { id: 'bio', label: 'Bio do Instagram e do TikTok', text: `🛍️ Minha loja: ${url}${affiliate ? '\nLinks de afiliado: posso ganhar comissão' : ''}` },
     {
       id: 'status',
       label: 'Status do WhatsApp',
-      text: `Montei a ${name}! Separei os achados que eu uso e indico de verdade${hasOwn ? ', e tem coisa minha a pronta entrega' : ''}. Dá uma olhada: ${url}`,
+      text: `${ad}Montei a ${name}! Separei os achados que eu uso e indico de verdade${hasOwn ? ', e tem coisa minha a pronta entrega' : ''}. Dá uma olhada: ${url}`,
     },
     {
       id: 'legenda',
       label: 'Legenda de post ou vídeo',
-      text: `Os produtos deste vídeo estão todos na minha loja, com o link certinho de cada um 👉 ${url}\n\nSalva para não perder!`,
+      text: `${ad}Os produtos deste vídeo estão todos na minha loja, com o link certinho de cada um 👉 ${url}\n\nSalva para não perder!`,
     },
   ];
 }
@@ -45,14 +50,29 @@ function CopyButton({ text, label = 'Copiar' }: { text: string; label?: string }
 }
 
 /** Janela "Divulgar a loja": link, textos prontos e compartilhar no WhatsApp. */
-export default function ShareKit({ name, url, hasOwn, published, onClose }: { name: string; url: string; hasOwn: boolean; published: boolean; onClose: () => void }) {
+export default function ShareKit({
+  name,
+  url,
+  hasOwn,
+  affiliate = true,
+  published,
+  onClose,
+}: {
+  name: string;
+  url: string;
+  hasOwn: boolean;
+  /** Tem produto de loja parceira (comissão): os textos levam o aviso de publicidade. */
+  affiliate?: boolean;
+  published: boolean;
+  onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   // Abre como janela (com fundo escuro e Esc para fechar). Ao desmontar, sai da página junto.
   useEffect(() => {
     const d = dialog.current;
     if (d && !d.open) d.showModal();
   }, []);
-  const texts = shareTexts(name, url, hasOwn);
+  const texts = shareTexts(name, url, hasOwn, affiliate);
   // QR code da loja (para cartão, embalagem, balcão). Feito no navegador, sem serviço de fora.
   const [qr, setQr] = useState('');
   useEffect(() => {

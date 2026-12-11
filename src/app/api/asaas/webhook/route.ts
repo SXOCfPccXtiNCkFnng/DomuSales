@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
       // Estorno: o mês deixa de estar pago.
       await db
         .from('subscriptions')
-        .update({ status: 'OVERDUE', paid_until: now.slice(0, 10), updated_at: now })
+        .update({ status: sub.status === 'CANCELED' ? 'CANCELED' : 'OVERDUE', paid_until: now.slice(0, 10), updated_at: now })
         .eq('account_id', sub.account_id);
       break;
     case 'SUBSCRIPTION_DELETED':
