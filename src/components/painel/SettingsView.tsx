@@ -18,6 +18,7 @@ import {
 } from '@/lib/account/actions';
 import { DELETE_WORD, PREFERENCE_ITEMS, type Preferences } from '@/lib/account/rules';
 import type { SettingsData } from '@/lib/account/queries';
+import type { Integration } from '@/lib/account/integrations';
 import { passwordChecks, type Plan } from '@/lib/auth/rules';
 import { PLANS, planById, storesLimit } from '@/lib/plans';
 import { brl } from '@/lib/demo';
@@ -43,7 +44,7 @@ const date = (iso: string | null) => {
   return `${d.getDate()} de ${m} de ${d.getFullYear()}`;
 };
 
-export default function SettingsView({ data, storeCount }: { data: SettingsData; storeCount: number }) {
+export default function SettingsView({ data, storeCount, integrations = [] }: { data: SettingsData; storeCount: number; integrations?: Integration[] }) {
   const [active, setActive] = useState('perfil');
 
   // Marca no menu a parte que está na tela.
@@ -84,7 +85,7 @@ export default function SettingsView({ data, storeCount }: { data: SettingsData;
         <Security data={data} />
         <PlanSection data={data} storeCount={storeCount} />
         <Notices data={data} />
-        <Connections plan={data.plan} />
+        <Connections plan={data.plan} integrations={integrations} />
         <YourData />
       </div>
     </div>
@@ -732,12 +733,18 @@ function Notices({ data }: { data: SettingsData }) {
 
 /* ---------- Conexões ---------- */
 
-function Connections({ plan }: { plan: SettingsData['plan'] }) {
+const TONE: Record<Integration['status'], string> = {
+  on: 'bg-emerald-50 text-emerald-700',
+  off: 'bg-slate-100 text-slate-500',
+  dev: 'bg-amber-50 text-amber-800',
+};
+
+function Connections({ plan, integrations }: { plan: SettingsData['plan']; integrations: Integration[] }) {
   const isPro = plan === 'PRO';
   const rows = [
     {
-      title: 'Programas de afiliados',
-      text: 'Shopee, Mercado Livre, Amazon e os outros: liga, desliga e coloca seu ID de afiliado.',
+      title: 'Outros programas de afiliados',
+      text: 'Magalu, Shein, Hotmart e mais: liga, desliga e coloca seu ID de afiliado.',
       href: '/painel/programas',
       cta: 'Abrir programas',
     },
@@ -745,8 +752,26 @@ function Connections({ plan }: { plan: SettingsData['plan'] }) {
     { title: 'Domínio próprio', text: 'Sua loja num endereço só seu, como www.sualoja.com.br.', status: isPro ? 'Em breve' : 'Pro · em breve' },
   ];
   return (
-    <Section id="conexoes" title="Conexões" text="O que liga a sua conta a outros serviços.">
-      <ul className="divide-y divide-slate-100">
+    <Section id="conexoes" title="Conexões" text="O que liga a sua conta a outros serviços, e a situação de cada um.">
+      {integrations.length > 0 && (
+        <ul className="mb-2 divide-y divide-slate-100">
+          {integrations.map((i) => (
+            <li key={i.name} className="flex flex-col gap-3 py-3.5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-800">{i.name}</p>
+                <p className="mt-0.5 text-[13px] text-slate-500">{i.detail}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className={`w-fit rounded-md px-2.5 py-1 text-xs font-semibold ${TONE[i.status]}`}>{i.label}</span>
+                <Link href={i.href} className="btn-ghost h-9 min-h-0 px-3 text-[13px]" aria-label={`Abrir ${i.name}`}>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ul className="divide-y divide-slate-100 border-t border-slate-100 pt-3.5">
         {rows.map((r) => (
           <li key={r.title} className="flex flex-col gap-3 py-3.5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">

@@ -103,7 +103,13 @@ export function SellerConnectCard({ state, demo, notice }: { state: SellerState;
             <RefreshCw className={`h-4 w-4 ${pending ? 'animate-spin' : ''}`} aria-hidden /> {pending ? 'Atualizando…' : 'Atualizar agora'}
           </button>
         )}
+        {!state.connected && !demo && !state.configured && !state.failed ? (
+          <span className="inline-flex h-10 items-center rounded-md bg-amber-50 px-3 text-[13px] font-semibold text-amber-800">
+            Em desenvolvimento · aguardando aprovação {state.provider === 'SHOPEE' ? 'da Shopee' : 'do Mercado Livre'}
+          </span>
+        ) : null}
         {!state.connected &&
+          (state.configured || demo || state.failed) &&
           (demo ? (
             <span className="btn-dark h-10 min-h-0 cursor-not-allowed text-[13px] opacity-60">{label}</span>
           ) : (
